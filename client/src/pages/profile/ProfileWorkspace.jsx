@@ -1,0 +1,1513 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Save,
+  ShieldCheck,
+  BookUser,
+  GraduationCap,
+  Camera,
+  Eye,
+  EyeOff,
+  Plus,
+  Pencil,
+  Trash2,
+  FileText,
+  Search,
+  BookOpenCheck,
+  Upload,
+  X,
+} from 'lucide-react';
+import { EmployeeAvatar } from '../../components/layout/BrandAssets';
+import { EMPLOYEE_DOCUMENTS, PERSONAL_DOCUMENTS } from '../../data/mockHrmsData';
+
+const OFFICIAL_TYPE_OPTIONS = [
+  'All Types',
+  'Onboarding',
+  'Career',
+  'Payroll',
+  'Tax',
+  'Transfer Letter',
+];
+
+const GRADUATION_OPTIONS = ['UG', 'PG', 'HSC / 12th', 'SSC / 10th', 'Diploma'];
+
+function formatMaskedAadhaar(digits = '') {
+  const clean = digits.replace(/\s+/g, '');
+  if (clean.length <= 4) return clean || '—';
+  return `XXXXXXXX${clean.slice(-4)}`;
+}
+
+function resolvePersonalTab(activeSub) {
+  if (activeSub === 'personal-bank') return 'bank';
+  if (activeSub === 'personal-family') return 'family';
+  if (activeSub === 'personal-documents') return 'documents';
+  return 'profile';
+}
+
+export function DocumentsSectionPanel({
+  documents,
+  onOpenDoc,
+  onShowToast,
+  onSaveDocs,
+  onSaveDocuments,
+}) {
+  const [docTab, setDocTab] = useState('personal');
+  const [personalDocs, setPersonalDocs] = useState(documents || PERSONAL_DOCUMENTS);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [newDoc, setNewDoc] = useState({ title: '', category: 'KYC', fileType: 'PDF' });
+  const [officialTypeDraft, setOfficialTypeDraft] = useState('All Types');
+  const [appliedOfficialType, setAppliedOfficialType] = useState('All Types');
+
+  useEffect(() => {
+    if (Array.isArray(documents)) {
+      setPersonalDocs(documents);
+    }
+  }, [documents]);
+
+  const filteredOfficial =
+    appliedOfficialType === 'All Types'
+      ? EMPLOYEE_DOCUMENTS
+      : EMPLOYEE_DOCUMENTS.filter((d) => d.category === appliedOfficialType);
+
+  const handleUploadSubmit = (e) => {
+    e.preventDefault();
+    if (!newDoc.title.trim()) return;
+    const colorMap = { PDF: '#2563eb', IMG: '#ef4444', ZIP: '#eab308' };
+    const created = {
+      id: `pdoc-${Date.now()}`,
+      date: '01 DEC, 2026',
+      title: newDoc.title.trim(),
+      fileType: newDoc.fileType,
+      category: newDoc.category,
+      size: '340 KB',
+      type: newDoc.fileType,
+      color: colorMap[newDoc.fileType] || '#2563eb',
+    };
+    const nextDocs = [created, ...personalDocs];
+    setPersonalDocs(nextDocs);
+    onSaveDocuments?.(nextDocs);
+    setNewDoc({ title: '', category: 'KYC', fileType: 'PDF' });
+    setUploadOpen(false);
+    onShowToast(`Uploaded "${created.title}" to Personal Documents`);
+  };
+
+  return (
+    <div className="hrms-card pf-panel-card">
+      <div className="pf-doc-header">
+        <div>
+          <h3>Employee Documents</h3>
+        </div>
+        <button
+          type="button"
+          className="btn-primary btn-sm-pad"
+          onClick={() => (onSaveDocs ? onSaveDocs() : onShowToast('Document preferences saved'))}
+        >
+          <Save size={14} /> Save
+        </button>
+      </div>
+
+      <div className="pf-subtabs-bar">
+        <div className="pf-subtabs">
+          <button
+            type="button"
+            className={`pf-subtab-btn ${docTab === 'personal' ? 'active' : ''}`}
+            onClick={() => setDocTab('personal')}
+          >
+            <FileText size={14} />
+            <span>Personal Documents</span>
+          </button>
+          <button
+            type="button"
+            className={`pf-subtab-btn ${docTab === 'official' ? 'active' : ''}`}
+            onClick={() => setDocTab('official')}
+          >
+            <BookOpenCheck size={14} />
+            <span>Official Documents</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          className="pf-statutory-link"
+          onClick={() => onShowToast('Downloading statutory PF / Form-11 / Nomination bundle (PDF)...')}
+        >
+          Click here <span>to download the statutory forms</span>
+        </button>
+      </div>
+
+      {docTab === 'personal' && (
+        <div className="pf-doc-body">
+          <div className="pf-doc-upload-bar">
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              onClick={() => setUploadOpen((v) => !v)}
+            >
+              <Upload size={13} /> Upload Docs
+            </button>
+          </div>
+
+          {uploadOpen && (
+            <form className="pf-inline-form" onSubmit={handleUploadSubmit}>
+              <input
+                type="text"
+                placeholder="Document file name (e.g. Passport_Front.pdf)"
+                value={newDoc.title}
+                onChange={(e) => setNewDoc({ ...newDoc, title: e.target.value })}
+                required
+              />
+              <select
+                value={newDoc.category}
+                onChange={(e) => setNewDoc({ ...newDoc, category: e.target.value })}
+              >
+                <option value="KYC">KYC</option>
+                <option value="Identity">Identity</option>
+                <option value="Education">Education</option>
+                <option value="Others">Others</option>
+              </select>
+              <select
+                value={newDoc.fileType}
+                onChange={(e) => setNewDoc({ ...newDoc, fileType: e.target.value })}
+              >
+                <option value="PDF">PDF</option>
+                <option value="IMG">IMG</option>
+                <option value="ZIP">ZIP</option>
+              </select>
+              <button type="submit" className="btn-primary btn-sm-pad">Add File</button>
+              <button type="button" className="btn-outline btn-sm" onClick={() => setUploadOpen(false)}>
+                <X size={13} />
+              </button>
+            </form>
+          )}
+
+          {personalDocs.length === 0 ? (
+            <div className="pf-empty-state">No personal documents uploaded yet. Click &quot;Upload Docs&quot; to add one.</div>
+          ) : (
+            <div className="pf-personal-doc-list">
+              {personalDocs.map((doc) => (
+              <div key={doc.id} className="pf-personal-doc-item">
+                <div className="pf-doc-date-lbl">{doc.date}</div>
+                <div className="pf-doc-row">
+                  <div className={`pf-file-badge ${doc.fileType.toLowerCase()}`}>
+                    {doc.fileType}
+                  </div>
+                  <div className="pf-doc-info">
+                    <div className="pf-doc-title">{doc.title}</div>
+                    <span className={`pf-doc-cat-pill ${doc.category.toLowerCase()}`}>
+                      {doc.category}
+                    </span>
+                  </div>
+                  <div className="pf-doc-actions">
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => onShowToast(`Downloading ${doc.title} (${doc.size})...`)}
+                    >
+                      Download
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      onClick={() => onOpenDoc?.(doc)}
+                    >
+                      View
+                    </button>
+                  </div>
+                </div>
+              </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {docTab === 'official' && (
+        <div className="pf-doc-body">
+          <div className="pf-official-filter">
+            <label className="pf-official-select-wrap">
+              <span>Type</span>
+              <select
+                value={officialTypeDraft}
+                onChange={(e) => setOfficialTypeDraft(e.target.value)}
+              >
+                {OFFICIAL_TYPE_OPTIONS.map((t) => (
+                  <option key={t} value={t}>{t === 'All Types' ? 'Type (All)' : t}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="btn-primary btn-sm-pad"
+              onClick={() => setAppliedOfficialType(officialTypeDraft)}
+            >
+              <Search size={14} /> Search Now
+            </button>
+          </div>
+
+          {filteredOfficial.length === 0 ? (
+            <div className="pf-empty-state">No letter transactions found!</div>
+          ) : (
+            <div className="pf-personal-doc-list">
+              {filteredOfficial.map((doc) => (
+                <div key={doc.id} className="pf-personal-doc-item">
+                  <div className="pf-doc-date-lbl">{doc.date.toUpperCase()}</div>
+                  <div className="pf-doc-row">
+                    <div className="pf-file-badge pdf">{doc.type}</div>
+                    <div className="pf-doc-info">
+                      <div className="pf-doc-title">{doc.title}</div>
+                      <span className="pill-blue-soft">{doc.category}</span>
+                    </div>
+                    <div className="pf-doc-actions">
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        onClick={() => onShowToast(`Downloading ${doc.title} (${doc.size})...`)}
+                      >
+                        Download
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        onClick={() => onOpenDoc?.(doc)}
+                      >
+                        View
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ProfileWorkspace({
+  persona,
+  activeSub,
+  onSaveProfile,
+  onOpenDoc,
+  onShowToast,
+}) {
+  const [sectionTab, setSectionTab] = useState(() => resolvePersonalTab(activeSub));
+  const [profileSubTab, setProfileSubTab] = useState('general');
+  const [showAadhaar, setShowAadhaar] = useState(false);
+
+  const [generalForm, setGeneralForm] = useState({
+    name: persona.name || '',
+    mobileDigits: persona.mobileDigits || '9876543210',
+    gender: persona.gender || 'Male',
+    personalEmail: persona.personalEmail || '',
+    email: persona.email || '',
+    dobDisplay: persona.dobDisplay || '14-05-1998',
+    fatherName: persona.fatherName || '',
+    bloodGroup: persona.bloodGroup || 'O+',
+    aadhaarNumber: persona.aadhaarNumber || '541289014829',
+    pan: persona.bank?.pan || 'ABCPJ7412K',
+    uan: persona.bank?.uan || '101458293012',
+    esicNumber: persona.esicNumber || '—',
+    pfNumber: persona.pfNumber || 'GNGGN3622193000001042',
+    differentlyAbled: Boolean(persona.differentlyAbled),
+  });
+
+  const [commForm, setCommForm] = useState({
+    emergencyPhone: persona.emergencyPhone || '9811022334',
+    emergencyContactName: persona.emergencyContactName || 'Ramesh Kumar Jena',
+    sameAsPresent: false,
+    presentAddress: { ...(persona.presentAddress || {}) },
+    permanentAddress: { ...(persona.permanentAddress || {}) },
+  });
+
+  const [educationList, setEducationList] = useState(persona.education || []);
+  const [eduFormOpen, setEduFormOpen] = useState(false);
+  const [eduEditingId, setEduEditingId] = useState(null);
+  const [eduDraft, setEduDraft] = useState({
+    graduationType: 'UG',
+    degree: '',
+    year: '',
+    score: '',
+  });
+
+  const [bankList, setBankList] = useState(persona.bankAccounts || []);
+  const [bankFormOpen, setBankFormOpen] = useState(false);
+  const [bankEditingId, setBankEditingId] = useState(null);
+  const [bankDraft, setBankDraft] = useState({
+    bankName: '',
+    accountNo: '',
+    ifsc: '',
+    branch: '',
+    isDefault: false,
+  });
+
+  const [familyList, setFamilyList] = useState(persona.family || []);
+  const [familyFormOpen, setFamilyFormOpen] = useState(false);
+  const [familyDraft, setFamilyDraft] = useState({
+    name: '',
+    relation: 'Spouse',
+    dob: '',
+    contact: '',
+    nominee: false,
+  });
+
+  useEffect(() => {
+    setSectionTab(resolvePersonalTab(activeSub));
+  }, [activeSub]);
+
+  useEffect(() => {
+    setGeneralForm({
+      name: persona.name || '',
+      mobileDigits: persona.mobileDigits || '9876543210',
+      gender: persona.gender || 'Male',
+      personalEmail: persona.personalEmail || '',
+      email: persona.email || '',
+      dobDisplay: persona.dobDisplay || '14-05-1998',
+      fatherName: persona.fatherName || '',
+      bloodGroup: persona.bloodGroup || 'O+',
+      aadhaarNumber: persona.aadhaarNumber || '541289014829',
+      pan: persona.bank?.pan || 'ABCPJ7412K',
+      uan: persona.bank?.uan || '101458293012',
+      esicNumber: persona.esicNumber || '—',
+      pfNumber: persona.pfNumber || 'GNGGN3622193000001042',
+      differentlyAbled: Boolean(persona.differentlyAbled),
+    });
+    setCommForm({
+      emergencyPhone: persona.emergencyPhone || '9811022334',
+      emergencyContactName: persona.emergencyContactName || 'Ramesh Kumar Jena',
+      sameAsPresent: false,
+      presentAddress: { ...(persona.presentAddress || {}) },
+      permanentAddress: { ...(persona.permanentAddress || {}) },
+    });
+    setEducationList(persona.education || []);
+    setBankList(persona.bankAccounts || []);
+    setFamilyList(persona.family || []);
+  }, [persona]);
+
+  const handleSaveProfileSection = () => {
+    const formattedPhone = generalForm.mobileDigits.startsWith('+')
+      ? generalForm.mobileDigits
+      : `+91 ${generalForm.mobileDigits}`;
+    const present = commForm.presentAddress;
+    const combinedAddress = [present.line1, present.city, present.state, present.pincode]
+      .filter(Boolean)
+      .join(', ');
+
+    onSaveProfile({
+      name: generalForm.name,
+      mobileDigits: generalForm.mobileDigits,
+      phone: formattedPhone,
+      gender: generalForm.gender,
+      personalEmail: generalForm.personalEmail,
+      email: generalForm.email,
+      dobDisplay: generalForm.dobDisplay,
+      fatherName: generalForm.fatherName,
+      bloodGroup: generalForm.bloodGroup,
+      aadhaarNumber: generalForm.aadhaarNumber,
+      esicNumber: generalForm.esicNumber,
+      pfNumber: generalForm.pfNumber,
+      differentlyAbled: generalForm.differentlyAbled,
+      emergencyPhone: commForm.emergencyPhone,
+      emergencyContactName: commForm.emergencyContactName,
+      presentAddress: commForm.presentAddress,
+      permanentAddress: commForm.sameAsPresent ? commForm.presentAddress : commForm.permanentAddress,
+      address: combinedAddress || persona.address,
+      education: educationList,
+      bank: {
+        ...persona.bank,
+        pan: generalForm.pan,
+        uan: generalForm.uan,
+      },
+    });
+    onShowToast('Profile details saved successfully');
+  };
+
+  const handleSameAsPresentToggle = (checked) => {
+    setCommForm((prev) => ({
+      ...prev,
+      sameAsPresent: checked,
+      permanentAddress: checked ? { ...prev.presentAddress } : prev.permanentAddress,
+    }));
+  };
+
+  const handlePresentAddrChange = (field, val) => {
+    setCommForm((prev) => {
+      const nextPresent = { ...prev.presentAddress, [field]: val };
+      return {
+        ...prev,
+        presentAddress: nextPresent,
+        permanentAddress: prev.sameAsPresent ? nextPresent : prev.permanentAddress,
+      };
+    });
+  };
+
+  const handleSaveEducation = (e) => {
+    e.preventDefault();
+    if (!eduDraft.degree.trim() || !eduDraft.year.trim()) return;
+    let next;
+    if (eduEditingId) {
+      next = educationList.map((item) =>
+        item.id === eduEditingId ? { ...item, ...eduDraft } : item
+      );
+      onShowToast('Education record updated');
+    } else {
+      next = [...educationList, { id: `edu-${Date.now()}`, ...eduDraft }];
+      onShowToast('Education record added');
+    }
+    setEducationList(next);
+    onSaveProfile({ education: next });
+    setEduFormOpen(false);
+    setEduEditingId(null);
+    setEduDraft({ graduationType: 'UG', degree: '', year: '', score: '' });
+  };
+
+  const handleSaveBank = (e) => {
+    e.preventDefault();
+    if (!bankDraft.bankName.trim() || !bankDraft.accountNo.trim() || !bankDraft.ifsc.trim()) return;
+    let next = bankList;
+    if (bankDraft.isDefault) {
+      next = next.map((b) => ({ ...b, isDefault: false }));
+    }
+    if (bankEditingId) {
+      next = next.map((b) => (b.id === bankEditingId ? { ...b, ...bankDraft } : b));
+    } else {
+      next = [
+        ...next,
+        {
+          id: `bank-${Date.now()}`,
+          ...bankDraft,
+          status: 'Approved',
+        },
+      ];
+    }
+    setBankList(next);
+    const defAcc = next.find((b) => b.isDefault) || next[0];
+    onSaveProfile({
+      bankAccounts: next,
+      bank: defAcc
+        ? {
+            ...persona.bank,
+            bankName: defAcc.bankName,
+            accountNumber: `XXXX XXXX ${defAcc.accountNo.slice(-4)}`,
+            ifsc: defAcc.ifsc,
+            branch: defAcc.branch || persona.bank.branch,
+          }
+        : persona.bank,
+    });
+    setBankFormOpen(false);
+    setBankEditingId(null);
+    setBankDraft({ bankName: '', accountNo: '', ifsc: '', branch: '', isDefault: false });
+    onShowToast('Bank account details updated');
+  };
+
+  const handleSaveFamily = (e) => {
+    e.preventDefault();
+    if (!familyDraft.name.trim()) return;
+    const next = [...familyList, familyDraft];
+    setFamilyList(next);
+    onSaveProfile({ family: next });
+    setFamilyFormOpen(false);
+    setFamilyDraft({ name: '', relation: 'Spouse', dob: '', contact: '', nominee: false });
+    onShowToast(`Added ${familyDraft.name} to Family Details`);
+  };
+
+  return (
+    <div className="module-page">
+      {/* Top 4-Section Switcher: Profile | Bank Details | Family Details | Documents */}
+      <div className="module-header">
+        <div>
+          <h2>Personal Information</h2>
+          <p>Manage your employee profile, bank details, family nominations, and documents.</p>
+        </div>
+        <div className="tab-pills">
+          <button
+            type="button"
+            className={sectionTab === 'profile' ? 'active' : ''}
+            onClick={() => setSectionTab('profile')}
+          >
+            Profile
+          </button>
+          <button
+            type="button"
+            className={sectionTab === 'bank' ? 'active' : ''}
+            onClick={() => setSectionTab('bank')}
+          >
+            Bank Details
+          </button>
+          <button
+            type="button"
+            className={sectionTab === 'family' ? 'active' : ''}
+            onClick={() => setSectionTab('family')}
+          >
+            Family Details
+          </button>
+          <button
+            type="button"
+            className={sectionTab === 'documents' ? 'active' : ''}
+            onClick={() => setSectionTab('documents')}
+          >
+            Documents
+          </button>
+        </div>
+      </div>
+
+      {/* SECTION 1: MY PROFILE (General | Communication | Education Details) */}
+      {sectionTab === 'profile' && (
+        <div className="hrms-card pf-panel-card">
+          <div className="pf-top-header">
+            <div>
+              <h3 className="pf-page-title">My Profile</h3>
+              <p className="pf-meta-line">
+                Name : {generalForm.name || persona.name} ~ Code : {persona.id} ~ DOJ :{' '}
+                {persona.dojDisplay || persona.joiningDate}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-primary btn-sm-pad"
+              onClick={handleSaveProfileSection}
+            >
+              <Save size={14} /> Save
+            </button>
+          </div>
+
+          <div className="pf-subtabs">
+            <button
+              type="button"
+              className={`pf-subtab-btn ${profileSubTab === 'general' ? 'active' : ''}`}
+              onClick={() => setProfileSubTab('general')}
+            >
+              <ShieldCheck size={14} />
+              <span>General</span>
+            </button>
+            <button
+              type="button"
+              className={`pf-subtab-btn ${profileSubTab === 'communication' ? 'active' : ''}`}
+              onClick={() => setProfileSubTab('communication')}
+            >
+              <BookUser size={14} />
+              <span>Communication</span>
+            </button>
+            <button
+              type="button"
+              className={`pf-subtab-btn ${profileSubTab === 'education' ? 'active' : ''}`}
+              onClick={() => setProfileSubTab('education')}
+            >
+              <GraduationCap size={14} />
+              <span>Education Details</span>
+            </button>
+          </div>
+
+          {/* Sub-tab 1.1: General */}
+          {profileSubTab === 'general' && (
+            <div className="pf-general-layout">
+              <div className="pf-form-grid">
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Name <span className="req">*</span>{' '}
+                      <small className="hint">(as per Aadhaar Card)</small>
+                    </label>
+                    <span className="char-count">{generalForm.name.length}/100</span>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={generalForm.name}
+                    onChange={(e) => setGeneralForm({ ...generalForm, name: e.target.value })}
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Mobile No. <span className="req">*</span>
+                    </label>
+                  </div>
+                  <div className="pf-phone-input">
+                    <span className="pf-phone-prefix">+ 91 ▾</span>
+                    <input
+                      type="text"
+                      value={generalForm.mobileDigits}
+                      onChange={(e) =>
+                        setGeneralForm({ ...generalForm, mobileDigits: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Gender <span className="req">*</span>
+                    </label>
+                  </div>
+                  <select
+                    value={generalForm.gender}
+                    onChange={(e) => setGeneralForm({ ...generalForm, gender: e.target.value })}
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Personal Email <span className="req">*</span>
+                    </label>
+                  </div>
+                  <input
+                    type="email"
+                    value={generalForm.personalEmail}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, personalEmail: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>Official Email</label>
+                  </div>
+                  <input
+                    type="email"
+                    placeholder="example@domain.com"
+                    value={generalForm.email}
+                    onChange={(e) => setGeneralForm({ ...generalForm, email: e.target.value })}
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Date of Birth <span className="req">*</span>{' '}
+                      <small className="hint">(DD-MM-YYYY as per Aadhaar)</small>
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={generalForm.dobDisplay}
+                    onChange={(e) => setGeneralForm({ ...generalForm, dobDisplay: e.target.value })}
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Father&apos;s Name <span className="req">*</span>{' '}
+                      <small className="hint">(Please specify as per Aadhaar)</small>
+                    </label>
+                    <span className="char-count">{generalForm.fatherName.length}/100</span>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={generalForm.fatherName}
+                    onChange={(e) => setGeneralForm({ ...generalForm, fatherName: e.target.value })}
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>Blood Group</label>
+                  </div>
+                  <select
+                    value={generalForm.bloodGroup}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, bloodGroup: e.target.value })
+                    }
+                  >
+                    <option value="">-- select an option --</option>
+                    {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((bg) => (
+                      <option key={bg} value={bg}>{bg}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>Aadhaar Number</label>
+                  </div>
+                  <div className="pf-secret-input">
+                    <input
+                      type="text"
+                      value={
+                        showAadhaar
+                          ? generalForm.aadhaarNumber
+                          : formatMaskedAadhaar(generalForm.aadhaarNumber)
+                      }
+                      onChange={(e) =>
+                        showAadhaar &&
+                        setGeneralForm({ ...generalForm, aadhaarNumber: e.target.value })
+                      }
+                      readOnly={!showAadhaar}
+                    />
+                    <button
+                      type="button"
+                      className="pf-eye-btn"
+                      onClick={() => setShowAadhaar((v) => !v)}
+                      aria-label={showAadhaar ? 'Hide Aadhaar Number' : 'Show Aadhaar Number'}
+                      title={showAadhaar ? 'Hide Aadhaar Number' : 'Show Aadhaar Number'}
+                    >
+                      {showAadhaar ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>PAN</label>
+                  </div>
+                  <input
+                    type="text"
+                    value={generalForm.pan}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, pan: e.target.value.toUpperCase() })
+                    }
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>UAN</label>
+                  </div>
+                  <input
+                    type="text"
+                    value={generalForm.uan}
+                    onChange={(e) => setGeneralForm({ ...generalForm, uan: e.target.value })}
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>ESIC Number</label>
+                  </div>
+                  <input
+                    type="text"
+                    value={generalForm.esicNumber}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, esicNumber: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>PF Number</label>
+                  </div>
+                  <input
+                    type="text"
+                    value={generalForm.pfNumber}
+                    onChange={(e) => setGeneralForm({ ...generalForm, pfNumber: e.target.value })}
+                  />
+                </div>
+
+                <div className="pf-field pf-switch-field">
+                  <div className="pf-label-row">
+                    <label>Is Differently abled</label>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={generalForm.differentlyAbled}
+                    className={`pf-toggle-switch ${generalForm.differentlyAbled ? 'on' : ''}`}
+                    onClick={() =>
+                      setGeneralForm({
+                        ...generalForm,
+                        differentlyAbled: !generalForm.differentlyAbled,
+                      })
+                    }
+                  >
+                    <span className="pf-toggle-knob" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="pf-avatar-col">
+                <div className="pf-avatar-ring-wrap">
+                  <div className="pf-avatar-circle">
+                    <EmployeeAvatar persona={persona} size={112} popOut />
+                  </div>
+                  <button
+                    type="button"
+                    className="pf-camera-btn"
+                    onClick={() => onShowToast('Avatar upload dialog ready')}
+                    title="Change profile photo"
+                  >
+                    <Camera size={14} />
+                  </button>
+                </div>
+                <strong className="pf-side-name">{persona.name}</strong>
+                <span className="pf-side-role">
+                  {persona.designation} · {persona.department}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Sub-tab 1.2: Communication */}
+          {profileSubTab === 'communication' && (
+            <div className="pf-comm-layout">
+              <div className="pf-comm-top">
+                <div className="pf-comm-emerg">
+                  <div className="pf-field">
+                    <div className="pf-label-row">
+                      <label>Emergency Contact No.</label>
+                    </div>
+                    <div className="pf-phone-input">
+                      <span className="pf-phone-prefix">+ 91 ▾</span>
+                      <input
+                        type="text"
+                        value={commForm.emergencyPhone}
+                        onChange={(e) =>
+                          setCommForm({ ...commForm, emergencyPhone: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pf-field">
+                    <div className="pf-label-row">
+                      <label>Emergency Contact Person Name</label>
+                    </div>
+                    <input
+                      type="text"
+                      value={commForm.emergencyContactName}
+                      onChange={(e) =>
+                        setCommForm({ ...commForm, emergencyContactName: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <label className="pf-same-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={commForm.sameAsPresent}
+                    onChange={(e) => handleSameAsPresentToggle(e.target.checked)}
+                  />
+                  <span>Permanent Address is same as Present Address</span>
+                </label>
+              </div>
+
+              <div className="pf-address-columns">
+                {/* Left Column: Present Address */}
+                <div className="pf-addr-col">
+                  <div className="pf-field">
+                    <div className="pf-label-row">
+                      <label>Present Address Line 1 <span className="req">*</span></label>
+                      <span className="char-count">
+                        {(commForm.presentAddress.line1 || '').length}/50
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={50}
+                      value={commForm.presentAddress.line1 || ''}
+                      onChange={(e) => handlePresentAddrChange('line1', e.target.value)}
+                    />
+                  </div>
+                  <div className="pf-field">
+                    <div className="pf-label-row"><label>Present Address Line 2</label></div>
+                    <input
+                      type="text"
+                      placeholder="Street/Area/Locality"
+                      value={commForm.presentAddress.line2 || ''}
+                      onChange={(e) => handlePresentAddrChange('line2', e.target.value)}
+                    />
+                  </div>
+                  <div className="pf-field">
+                    <div className="pf-label-row"><label>Present Address Line 3</label></div>
+                    <input
+                      type="text"
+                      value={commForm.presentAddress.line3 || ''}
+                      onChange={(e) => handlePresentAddrChange('line3', e.target.value)}
+                    />
+                  </div>
+                  <div className="pf-two-mini">
+                    <div className="pf-field">
+                      <div className="pf-label-row"><label>Country Name <span className="req">*</span></label></div>
+                      <select
+                        value={commForm.presentAddress.country || 'India'}
+                        onChange={(e) => handlePresentAddrChange('country', e.target.value)}
+                      >
+                        <option value="India">India</option>
+                        <option value="United States">United States</option>
+                        <option value="United Kingdom">United Kingdom</option>
+                      </select>
+                    </div>
+                    <div className="pf-field">
+                      <div className="pf-label-row"><label>State Name <span className="req">*</span></label></div>
+                      <select
+                        value={commForm.presentAddress.state || 'Haryana'}
+                        onChange={(e) => handlePresentAddrChange('state', e.target.value)}
+                      >
+                        <option value="Haryana">Haryana</option>
+                        <option value="Odisha">Odisha</option>
+                        <option value="Karnataka">Karnataka</option>
+                        <option value="Maharashtra">Maharashtra</option>
+                        <option value="Delhi">Delhi</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="pf-two-mini">
+                    <div className="pf-field">
+                      <div className="pf-label-row"><label>City <span className="req">*</span></label></div>
+                      <input
+                        type="text"
+                        value={commForm.presentAddress.city || ''}
+                        onChange={(e) => handlePresentAddrChange('city', e.target.value)}
+                      />
+                    </div>
+                    <div className="pf-field">
+                      <div className="pf-label-row">
+                        <label>Pincode <span className="req">*</span></label>
+                        <span className="char-count">
+                          {(commForm.presentAddress.pincode || '').length}/6
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={commForm.presentAddress.pincode || ''}
+                        onChange={(e) => handlePresentAddrChange('pincode', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Permanent Address */}
+                <div className="pf-addr-col">
+                  <div className="pf-field">
+                    <div className="pf-label-row">
+                      <label>Permanent Address Line 1 <span className="req">*</span></label>
+                      <span className="char-count">
+                        {(commForm.permanentAddress.line1 || '').length}/50
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={50}
+                      disabled={commForm.sameAsPresent}
+                      value={commForm.permanentAddress.line1 || ''}
+                      onChange={(e) =>
+                        setCommForm({
+                          ...commForm,
+                          permanentAddress: { ...commForm.permanentAddress, line1: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="pf-field">
+                    <div className="pf-label-row"><label>Permanent Address Line 2</label></div>
+                    <input
+                      type="text"
+                      disabled={commForm.sameAsPresent}
+                      value={commForm.permanentAddress.line2 || ''}
+                      onChange={(e) =>
+                        setCommForm({
+                          ...commForm,
+                          permanentAddress: { ...commForm.permanentAddress, line2: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="pf-field">
+                    <div className="pf-label-row"><label>Permanent Address Line 3</label></div>
+                    <input
+                      type="text"
+                      disabled={commForm.sameAsPresent}
+                      value={commForm.permanentAddress.line3 || ''}
+                      onChange={(e) =>
+                        setCommForm({
+                          ...commForm,
+                          permanentAddress: { ...commForm.permanentAddress, line3: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="pf-two-mini">
+                    <div className="pf-field">
+                      <div className="pf-label-row"><label>Country Name <span className="req">*</span></label></div>
+                      <select
+                        disabled={commForm.sameAsPresent}
+                        value={commForm.permanentAddress.country || 'India'}
+                        onChange={(e) =>
+                          setCommForm({
+                            ...commForm,
+                            permanentAddress: { ...commForm.permanentAddress, country: e.target.value },
+                          })
+                        }
+                      >
+                        <option value="India">India</option>
+                        <option value="United States">United States</option>
+                        <option value="United Kingdom">United Kingdom</option>
+                      </select>
+                    </div>
+                    <div className="pf-field">
+                      <div className="pf-label-row"><label>State Name <span className="req">*</span></label></div>
+                      <select
+                        disabled={commForm.sameAsPresent}
+                        value={commForm.permanentAddress.state || 'Odisha'}
+                        onChange={(e) =>
+                          setCommForm({
+                            ...commForm,
+                            permanentAddress: { ...commForm.permanentAddress, state: e.target.value },
+                          })
+                        }
+                      >
+                        <option value="Odisha">Odisha</option>
+                        <option value="Haryana">Haryana</option>
+                        <option value="Karnataka">Karnataka</option>
+                        <option value="Maharashtra">Maharashtra</option>
+                        <option value="Delhi">Delhi</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="pf-two-mini">
+                    <div className="pf-field">
+                      <div className="pf-label-row"><label>City <span className="req">*</span></label></div>
+                      <input
+                        type="text"
+                        disabled={commForm.sameAsPresent}
+                        value={commForm.permanentAddress.city || ''}
+                        onChange={(e) =>
+                          setCommForm({
+                            ...commForm,
+                            permanentAddress: { ...commForm.permanentAddress, city: e.target.value },
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="pf-field">
+                      <div className="pf-label-row">
+                        <label>Pincode <span className="req">*</span></label>
+                        <span className="char-count">
+                          {(commForm.permanentAddress.pincode || '').length}/6
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        disabled={commForm.sameAsPresent}
+                        value={commForm.permanentAddress.pincode || ''}
+                        onChange={(e) =>
+                          setCommForm({
+                            ...commForm,
+                            permanentAddress: { ...commForm.permanentAddress, pincode: e.target.value },
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Sub-tab 1.3: Education Details */}
+          {profileSubTab === 'education' && (
+            <div className="pf-edu-section">
+              <div className="pf-section-bar">
+                <h4>Past Education</h4>
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  onClick={() => {
+                    setEduEditingId(null);
+                    setEduDraft({ graduationType: 'UG', degree: '', year: '', score: '' });
+                    setEduFormOpen((v) => !v);
+                  }}
+                >
+                  <Plus size={13} /> Add education
+                </button>
+              </div>
+
+              {eduFormOpen && (
+                <form className="pf-inline-form" onSubmit={handleSaveEducation}>
+                  <select
+                    value={eduDraft.graduationType}
+                    onChange={(e) => setEduDraft({ ...eduDraft, graduationType: e.target.value })}
+                  >
+                    {GRADUATION_OPTIONS.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Education Degree (e.g. Computer Science)"
+                    value={eduDraft.degree}
+                    onChange={(e) => setEduDraft({ ...eduDraft, degree: e.target.value })}
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Year of Passing"
+                    value={eduDraft.year}
+                    onChange={(e) => setEduDraft({ ...eduDraft, year: e.target.value })}
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Scoring Value (e.g. 85%)"
+                    value={eduDraft.score}
+                    onChange={(e) => setEduDraft({ ...eduDraft, score: e.target.value })}
+                    required
+                  />
+                  <button type="submit" className="btn-primary btn-sm-pad">
+                    {eduEditingId ? 'Update' : 'Add'}
+                  </button>
+                  <button type="button" className="btn-outline btn-sm" onClick={() => setEduFormOpen(false)}>
+                    <X size={13} />
+                  </button>
+                </form>
+              )}
+
+              <table className="hrms-table pf-soft-table">
+                <thead>
+                  <tr>
+                    <th>Graduation Type</th>
+                    <th>Education Degree</th>
+                    <th>Year of Passing</th>
+                    <th>Scoring Value</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {educationList.map((edu) => (
+                    <tr key={edu.id}>
+                      <td><strong>{edu.graduationType}</strong></td>
+                      <td><strong>{edu.degree}</strong></td>
+                      <td>{edu.year}</td>
+                      <td>{edu.score}</td>
+                      <td>
+                        <div className="pf-row-actions">
+                          <button
+                            type="button"
+                            className="btn-outline btn-xs"
+                            onClick={() =>
+                              onShowToast(
+                                `${edu.graduationType} · ${edu.degree} (${edu.year}) — Score: ${edu.score}`
+                              )
+                            }
+                          >
+                            <Eye size={12} /> View
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-outline btn-xs"
+                            onClick={() => {
+                              setEduEditingId(edu.id);
+                              setEduDraft({
+                                graduationType: edu.graduationType,
+                                degree: edu.degree,
+                                year: edu.year,
+                                score: edu.score,
+                              });
+                              setEduFormOpen(true);
+                            }}
+                          >
+                            <Pencil size={12} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-outline btn-xs"
+                            onClick={() => {
+                              const next = educationList.filter((item) => item.id !== edu.id);
+                              setEducationList(next);
+                              onSaveProfile({ education: next });
+                              onShowToast(`Removed ${edu.degree}`);
+                            }}
+                          >
+                            <Trash2 size={12} /> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION 2: BANK DETAILS */}
+      {sectionTab === 'bank' && (
+        <div className="hrms-card pf-panel-card">
+          <div className="pf-top-header">
+            <div>
+              <h3 className="pf-page-title">My Bank</h3>
+              <p className="pf-meta-line">
+                Name : {persona.name} ~ Code : {persona.id}
+              </p>
+            </div>
+            <div className="module-actions-row">
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                onClick={() => {
+                  setBankEditingId(null);
+                  setBankDraft({ bankName: '', accountNo: '', ifsc: '', branch: '', isDefault: false });
+                  setBankFormOpen((v) => !v);
+                }}
+              >
+                <Plus size={13} /> Add Bank
+              </button>
+              <button
+                type="button"
+                className="btn-primary btn-sm-pad"
+                onClick={() => {
+                  onSaveProfile({ bankAccounts: bankList });
+                  onShowToast('Bank details saved');
+                }}
+              >
+                <Save size={14} /> Save
+              </button>
+            </div>
+          </div>
+
+          {bankFormOpen && (
+            <form className="pf-inline-form" onSubmit={handleSaveBank}>
+              <input
+                type="text"
+                placeholder="Bank Name (e.g. AXIS BANK)"
+                value={bankDraft.bankName}
+                onChange={(e) => setBankDraft({ ...bankDraft, bankName: e.target.value })}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Account No."
+                value={bankDraft.accountNo}
+                onChange={(e) => setBankDraft({ ...bankDraft, accountNo: e.target.value })}
+                required
+              />
+              <input
+                type="text"
+                placeholder="IFSC Code"
+                value={bankDraft.ifsc}
+                onChange={(e) => setBankDraft({ ...bankDraft, ifsc: e.target.value.toUpperCase() })}
+                required
+              />
+              <label className="pf-inline-check">
+                <input
+                  type="checkbox"
+                  checked={bankDraft.isDefault}
+                  onChange={(e) => setBankDraft({ ...bankDraft, isDefault: e.target.checked })}
+                />
+                <span>Default</span>
+              </label>
+              <button type="submit" className="btn-primary btn-sm-pad">
+                {bankEditingId ? 'Update' : 'Add'}
+              </button>
+              <button type="button" className="btn-outline btn-sm" onClick={() => setBankFormOpen(false)}>
+                <X size={13} />
+              </button>
+            </form>
+          )}
+
+          <table className="hrms-table pf-soft-table">
+            <thead>
+              <tr>
+                <th>Bank Name</th>
+                <th>Account No.</th>
+                <th>IFSC Code</th>
+                <th>Is Default</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bankList.map((b) => (
+                <tr key={b.id}>
+                  <td><strong>{b.bankName}</strong></td>
+                  <td><strong>{b.accountNo}</strong></td>
+                  <td>{b.ifsc}</td>
+                  <td>{b.isDefault ? 'Yes' : 'No'}</td>
+                  <td>
+                    <span className="pf-approved-pill">{b.status || 'Approved'}</span>
+                  </td>
+                  <td>
+                    <div className="pf-row-actions">
+                      <button
+                        type="button"
+                        className="btn-outline btn-xs"
+                        onClick={() => {
+                          setBankEditingId(b.id);
+                          setBankDraft({
+                            bankName: b.bankName,
+                            accountNo: b.accountNo,
+                            ifsc: b.ifsc,
+                            branch: b.branch || '',
+                            isDefault: b.isDefault,
+                          });
+                          setBankFormOpen(true);
+                        }}
+                      >
+                        <Pencil size={12} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-outline btn-xs"
+                        onClick={() => {
+                          if (bankList.length <= 1) {
+                            onShowToast('At least one primary salary bank account is required');
+                            return;
+                          }
+                          const next = bankList.filter((item) => item.id !== b.id);
+                          setBankList(next);
+                          onSaveProfile({ bankAccounts: next });
+                          onShowToast(`Removed ${b.bankName}`);
+                        }}
+                      >
+                        <Trash2 size={12} /> Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="pf-statutory-strip">
+            <span>PAN: <strong>{persona.bank?.pan}</strong></span>
+            <span>UAN (PF): <strong>{persona.bank?.uan}</strong></span>
+            <span>PF No: <strong>{persona.pfNumber}</strong></span>
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 3: FAMILY DETAILS */}
+      {sectionTab === 'family' && (
+        <div className="hrms-card pf-panel-card">
+          <div className="pf-top-header">
+            <div>
+              <h3 className="pf-page-title">Family Details</h3>
+              <p className="pf-meta-line">
+                Name : {persona.name} ~ Code : {persona.id}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              onClick={() => setFamilyFormOpen((v) => !v)}
+            >
+              <Plus size={13} /> Add Member
+            </button>
+          </div>
+
+          {familyFormOpen && (
+            <form className="pf-inline-form" onSubmit={handleSaveFamily}>
+              <input
+                type="text"
+                placeholder="Member Full Name"
+                value={familyDraft.name}
+                onChange={(e) => setFamilyDraft({ ...familyDraft, name: e.target.value })}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Relationship (e.g. Spouse)"
+                value={familyDraft.relation}
+                onChange={(e) => setFamilyDraft({ ...familyDraft, relation: e.target.value })}
+                required
+              />
+              <input
+                type="text"
+                placeholder="DOB (e.g. 12 Aug 1999)"
+                value={familyDraft.dob}
+                onChange={(e) => setFamilyDraft({ ...familyDraft, dob: e.target.value })}
+              />
+              <input
+                type="text"
+                placeholder="Contact"
+                value={familyDraft.contact}
+                onChange={(e) => setFamilyDraft({ ...familyDraft, contact: e.target.value })}
+              />
+              <label className="pf-inline-check">
+                <input
+                  type="checkbox"
+                  checked={familyDraft.nominee}
+                  onChange={(e) => setFamilyDraft({ ...familyDraft, nominee: e.target.checked })}
+                />
+                <span>Nominee</span>
+              </label>
+              <button type="submit" className="btn-primary btn-sm-pad">Add</button>
+              <button type="button" className="btn-outline btn-sm" onClick={() => setFamilyFormOpen(false)}>
+                <X size={13} />
+              </button>
+            </form>
+          )}
+
+          <table className="hrms-table pf-soft-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Relationship</th>
+                <th>Date of Birth</th>
+                <th>Contact</th>
+                <th>Nominee Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {familyList.map((f, idx) => (
+                <tr key={`${f.name}-${idx}`}>
+                  <td><strong>{f.name}</strong></td>
+                  <td>{f.relation}</td>
+                  <td>{f.dob || '—'}</td>
+                  <td>{f.contact || '—'}</td>
+                  <td>
+                    <span className={f.nominee ? 'pill-green' : 'pill-muted'}>
+                      {f.nominee ? 'Primary Nominee' : 'Dependent'}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="pf-row-actions">
+                      <button
+                        type="button"
+                        className="btn-outline btn-xs"
+                        onClick={() => {
+                          const next = familyList.map((item, i) =>
+                            i === idx ? { ...item, nominee: !item.nominee } : item
+                          );
+                          setFamilyList(next);
+                          onSaveProfile({ family: next });
+                        }}
+                      >
+                        Toggle Nominee
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-outline btn-xs"
+                        onClick={() => {
+                          const next = familyList.filter((_, i) => i !== idx);
+                          setFamilyList(next);
+                          onSaveProfile({ family: next });
+                        }}
+                      >
+                        <Trash2 size={12} /> Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* SECTION 4: DOCUMENTS (Personal Documents | Official Documents) */}
+      {sectionTab === 'documents' && (
+        <DocumentsSectionPanel
+          documents={persona.personalDocuments}
+          onOpenDoc={onOpenDoc}
+          onShowToast={onShowToast}
+          onSaveDocuments={(nextDocs) => onSaveProfile({ personalDocuments: nextDocs })}
+          onSaveDocs={() => onShowToast('Document settings saved')}
+        />
+      )}
+    </div>
+  );
+}
