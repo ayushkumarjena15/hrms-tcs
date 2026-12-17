@@ -1,38 +1,41 @@
 import React, { useState } from 'react';
 import {
+  Award,
+  Cake,
   CheckCircle2,
   Droplets,
-  Heart,
   Lock,
   PhoneCall,
   QrCode,
-  ShieldCheck,
   Smartphone,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
+import { EmployeeAvatar, HrmsBadgeIcon, QrCodeSvg } from '../../components/layout/BrandAssets';
 import { COMPANY, EMPLOYEE_PROFILE } from '../../data/mockHrmsData';
-import { BrandLogo, EmployeeAvatar, HolidayIcon, QrCodeGraphic } from '../../components/layout/BrandAssets';
 
-export function DigitalIdView({ persona, mobileVerified = false, onVerifyMobileDevice, onShowToast }) {
+export function DigitalIdView({
+  persona,
+  mobileVerified = false,
+  onVerifyMobileDevice,
+  onShowToast,
+}) {
+  const empId = persona.employeeId || persona.id || EMPLOYEE_PROFILE.empId;
+
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Digital Employee ID Card &amp; Mobile App Verification</h2>
-          <p>
-            Official Trusent employee identity with Mobile App QR verification. Web download and screenshots are restricted;
-            authorized PDF export is mobile-app only.
-          </p>
+          <h2>Digital Employee ID Card &amp; Mobile App</h2>
+          <p>Official digital verification card for {COMPANY.legalName} — View-Only on Web.</p>
         </div>
         <div className="module-actions-row">
           <button
             type="button"
-            className={mobileVerified ? 'btn-outline' : 'btn-primary'}
+            className="btn-primary"
             onClick={() => onVerifyMobileDevice?.()}
           >
             <Smartphone size={15} />{' '}
-            {mobileVerified ? 'Mobile App Device Verified' : 'Scan QR to Verify Mobile App'}
+            {mobileVerified ? 'Mobile App Verified ✓' : 'Scan QR to Verify Mobile App'}
           </button>
           <button
             type="button"
@@ -46,100 +49,102 @@ export function DigitalIdView({ persona, mobileVerified = false, onVerifyMobileD
         </div>
       </div>
 
-      <div className="id-card-showcase no-print">
-        <div className="id-card-front">
-          <div className="id-front-top">
-            <BrandLogo size="sm" />
-            <span className="id-status-pill">ACTIVE STAFF</span>
+      <div className="id-showcase-grid no-print">
+        <div className="digital-id-shell large">
+          <div className="id-top-strip">
+            <HrmsBadgeIcon variant="dark" size={34} />
+            <div className="id-company">
+              <span className="id-comp-name">{COMPANY.name}</span>
+              <span className="id-comp-sub">
+                {mobileVerified ? 'Verified Mobile App Credential' : 'Scan QR for Mobile App Sync'}
+              </span>
+            </div>
           </div>
-
-          <div className="id-front-body">
-            <EmployeeAvatar persona={persona} size={88} animated popOut />
-            <h3>{persona.name}</h3>
-            <p className="id-desig">{persona.designation}</p>
-            <span className="id-dept-pill">{persona.department}</span>
-
-            <div className="id-vital-separate">
-              <div className="id-vital-card blood">
-                <Droplets size={14} />
-                <span>Blood Group</span>
-                <strong>{persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}</strong>
+          <div className="id-inner-white">
+            <div className="id-bio-row">
+              <div className="id-photo-stage-wrap">
+                <EmployeeAvatar persona={persona} size={104} popOut />
               </div>
-              <div className="id-vital-card emergency">
-                <PhoneCall size={14} />
-                <span>Emergency No.</span>
-                <strong>{persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}</strong>
+              <div className="id-bio-fields">
+                <div className="id-emp-name">{persona.name}</div>
+                <div className="id-field-lbl">Employee ID</div>
+                <div className="id-field-val">{empId}</div>
+                <div className="id-field-lbl">Designation</div>
+                <div className="id-field-val">{persona.designation}</div>
+                <div className="id-field-lbl">Department</div>
+                <div className="id-field-val">{persona.department}</div>
               </div>
             </div>
 
-            <div className="id-meta-grid">
-              <div>
-                <span>Employee Code</span>
-                <strong>{persona.employeeId || EMPLOYEE_PROFILE.empId}</strong>
-              </div>
-              <div>
-                <span>Valid Thru</span>
-                <strong>{EMPLOYEE_PROFILE.validUpto}</strong>
-              </div>
-              <div>
-                <span>Joining Date</span>
-                <strong>{EMPLOYEE_PROFILE.dateOfJoining}</strong>
-              </div>
-              <div>
-                <span>Mobile Status</span>
-                <strong>{mobileVerified ? 'Verified Device' : 'Scan Required'}</strong>
+            <div className="id-vitals-bar">
+              <span className="id-vital-pill emergency">
+                <PhoneCall size={12} /> Emergency: {persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}
+              </span>
+              <span className="id-vital-pill blood">
+                <Droplets size={12} /> Blood Group: {persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}
+              </span>
+            </div>
+
+            <div className="id-qr-row">
+              <QrCodeSvg size={54} code={empId} />
+              <div className="id-qr-meta">
+                <strong>
+                  <QrCode size={13} style={{ verticalAlign: '-2px' }} /> Scan for Mobile Verification
+                </strong>
+                <span>{mobileVerified ? 'Authorized on Trusent Mobile App' : 'Tap Verify above after scanning'}</span>
               </div>
             </div>
           </div>
-
-          <div className="id-front-foot">
-            <span>{COMPANY.name}</span>
-          </div>
+          <div className="id-bottom-valid">Valid Till : {persona.validTill || 'Dec 2028'}</div>
         </div>
 
-        <div className="id-card-back">
-          <h4>
-            <QrCode size={16} /> Mobile App Verification &amp; Access QR
-          </h4>
-          <QrCodeGraphic size={156} />
-          <p className="id-scan-caption">
-            Scan using the Trusent Mobile App for office gate check-in, emergency contacts, and offline ID download
-            (web downloads strictly disabled).
-          </p>
-
-          <div className="id-back-details">
+        <div className="hrms-card">
+          <div className="card-head">
+            <h3>Office, Emergency &amp; Security Details</h3>
+          </div>
+          <div className="kv-grid">
             <div>
-              <strong>Registered Office:</strong> {EMPLOYEE_PROFILE.location}
+              <span>Work Location</span>
+              <strong>{persona.workLocation || EMPLOYEE_PROFILE.location}</strong>
             </div>
             <div>
-              <strong>Reporting Manager:</strong> {EMPLOYEE_PROFILE.reportingManager}
+              <span>Office Address</span>
+              <strong>{COMPANY.officeAddress}</strong>
             </div>
             <div>
-              <strong>Emergency Contact:</strong> {EMPLOYEE_PROFILE.emergencyContact} (
-              {persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber})
+              <span>Emergency Number (Dedicated)</span>
+              <strong>{persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}</strong>
             </div>
             <div>
-              <strong>Blood Group:</strong> {persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}
+              <span>Blood Group (Separate)</span>
+              <strong className="txt-red">{persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}</strong>
+            </div>
+            <div>
+              <span>Reporting Manager</span>
+              <strong>{EMPLOYEE_PROFILE.reportingManager}</strong>
+            </div>
+            <div>
+              <span>Mobile Application Sync</span>
+              <strong className={mobileVerified ? 'txt-green' : 'txt-amber'}>
+                {mobileVerified ? 'Verified Device ✓ (App Downloads Ready)' : 'Pending Mobile QR Scan'}
+              </strong>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="btn-primary btn-full"
-            onClick={() => onVerifyMobileDevice?.()}
-          >
-            <CheckCircle2 size={15} /> Simulate Mobile App QR Verification
-          </button>
+          <div style={{ marginTop: 14 }}>
+            <button type="button" className="btn-primary" onClick={() => onVerifyMobileDevice?.()}>
+              <CheckCircle2 size={15} /> Complete Mobile Verification
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-export function CelebrationsView({ celebrations = [], holidays = [], onWish }) {
+export function CelebrationsView({ celebrations = [], onWish }) {
   const [filter, setFilter] = useState('All');
 
-  const filteredCelebs = celebrations.filter((c) => {
+  const filtered = celebrations.filter((c) => {
     if (filter === 'Manager') return c.isManager;
     if (filter === 'Reportees') return !c.isManager;
     return true;
@@ -149,48 +154,37 @@ export function CelebrationsView({ celebrations = [], holidays = [], onWish }) {
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Celebrations — Manager &amp; Reportees Birthdays</h2>
-          <p>Celebrate your Reporting Manager and team reportees’ birthdays and milestones.</p>
+          <h2>Team Celebrations — Manager &amp; Reportees</h2>
+          <p>Birthdays and work milestones for your Reporting Manager and reporting peers.</p>
         </div>
-        <div className="module-actions-row">
-          {['All', 'Manager', 'Reportees'].map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              className={filter === tab ? 'btn-primary btn-sm-pad' : 'btn-outline btn-sm'}
-              onClick={() => setFilter(tab)}
-            >
-              {tab}
+        <div className="tab-pills">
+          {['All', 'Manager', 'Reportees'].map((t) => (
+            <button key={t} type="button" className={filter === t ? 'active' : ''} onClick={() => setFilter(t)}>
+              {t}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="celeb-full-grid">
-        {filteredCelebs.map((c) => (
-          <div key={c.id} className={`hrms-card celeb-full-card ${c.isManager ? 'is-manager-card' : ''}`}>
-            <div className="celeb-badge-line">
-              <span className={c.isManager ? 'pill-blue-soft' : 'pill-green-soft'}>
-                {c.isManager ? <UserCheck size={12} /> : <Sparkles size={12} />} {c.category}
+      <div className="three-col-grid">
+        {filtered.map((cel) => (
+          <div key={cel.id} className={`hrms-card ${cel.isManager ? 'celebration-item manager-highlight' : ''}`}>
+            <div className="cel-top">
+              <span className="cel-badge">
+                {cel.isManager ? <UserCheck size={14} /> : cel.category.includes('Birthday') ? <Cake size={14} /> : <Award size={14} />}
+                {cel.category}
               </span>
-              <span className="pill-amber">{c.date}</span>
+              <span className="pill-blue-soft">{cel.date}</span>
             </div>
-            <div className="celeb-avatar lg" style={{ background: c.color }}>
-              {c.initials}
-            </div>
-            <h4>{c.name}</h4>
-            <p className="muted-sm">{c.role}</p>
-            <span className="pill-slate">{c.event}</span>
-            <div className="celeb-meta-row">
-              <span>Reporting Line: {c.reportingTo}</span>
-            </div>
+            <h3 style={{ margin: '10px 0 4px' }}>{cel.name}</h3>
+            <p className="muted" style={{ marginBottom: 14 }}>{cel.role}</p>
             <button
               type="button"
-              className={c.wished ? 'btn-outline btn-full' : 'btn-primary btn-full'}
-              disabled={c.wished}
-              onClick={() => onWish(c.id)}
+              className={cel.wished ? 'btn-outline' : 'btn-primary'}
+              onClick={() => onWish(cel.id)}
+              disabled={cel.wished}
             >
-              <Heart size={14} /> {c.wished ? 'Wishes Sent!' : 'Send Birthday / Milestone Wishes'}
+              {cel.wished ? 'Wishes Sent ✓' : 'Send Birthday / Milestone Wishes'}
             </button>
           </div>
         ))}
@@ -200,48 +194,33 @@ export function CelebrationsView({ celebrations = [], holidays = [], onWish }) {
 }
 
 export function HolidayCalendarView({ holidays = [] }) {
-  const [typeFilter, setTypeFilter] = useState('All');
-
-  const filtered = holidays.filter((h) => typeFilter === 'All' || h.type === typeFilter);
-
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Holiday Calendar 2026–2027</h2>
-          <p>Fixed vs Optional company holidays with Central/State Labour Act classification and city coverage.</p>
-        </div>
-        <div className="module-actions-row">
-          <span className="legend-dot-pill fixed">Fixed Holiday</span>
-          <span className="legend-dot-pill optional">Optional Holiday</span>
-          {['All', 'Fixed', 'Optional'].map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={typeFilter === t ? 'btn-primary btn-sm-pad' : 'btn-outline btn-sm'}
-              onClick={() => setTypeFilter(t)}
-            >
-              {t} ({t === 'All' ? holidays.length : holidays.filter((x) => x.type === t).length})
-            </button>
-          ))}
+          <h2>Holiday Calendar (2026–2027)</h2>
+          <p>Fixed and Optional location-wise company holidays with Central/State classification.</p>
         </div>
       </div>
-
-      <div className="holiday-cards-grid">
-        {filtered.map((h) => (
-          <div key={h.id} className={`hrms-card holiday-full-card ${h.type === 'Optional' ? 'hol-optional' : 'hol-fixed'}`}>
-            <HolidayIcon type={h.icon} size={28} />
-            <div className="holiday-full-info">
-              <div className="holiday-full-date">{h.date}</div>
-              <h4>{h.name}</h4>
-              <div className="holiday-full-badges">
-                <span className={h.type === 'Optional' ? 'pill-amber' : 'pill-green-soft'}>{h.type || 'Fixed'}</span>
-                <span className="pill-blue-soft">{h.city || 'All Cities'}</span>
-              </div>
-              <small className="muted-xs">{h.govtClause || 'Central / State'}</small>
-            </div>
-          </div>
-        ))}
+      <div className="hrms-card">
+        <div className="table-scroll-wrap">
+          <table className="hrms-table">
+            <thead>
+              <tr><th>Holiday</th><th>Date</th><th>City</th><th>Type</th><th>Govt Clause</th></tr>
+            </thead>
+            <tbody>
+              {holidays.map((h) => (
+                <tr key={h.id}>
+                  <td><strong>{h.name}</strong></td>
+                  <td>{h.date}</td>
+                  <td><span className="pill-blue-soft">{h.city || 'All Cities'}</span></td>
+                  <td><span className={h.type === 'Optional' ? 'pill-amber' : 'pill-green'}>{h.type}</span></td>
+                  <td>{h.govtClause}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

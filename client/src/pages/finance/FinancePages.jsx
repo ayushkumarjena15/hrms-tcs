@@ -198,7 +198,8 @@ export function PayrollView({
                 <Lock size={12} /> Web Export Blocked
               </span>
             </div>
-            <table className="hrms-table">
+            <div className="table-scroll-wrap">
+              <table className="hrms-table">
               <thead>
                 <tr>
                   <th>Pay Period</th>
@@ -224,6 +225,7 @@ export function PayrollView({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

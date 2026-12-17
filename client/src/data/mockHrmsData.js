@@ -1093,3 +1093,17 @@ export const EMPLOYEE_DOCUMENTS = [
     color: '#7c3aed',
   },
 ];
+
+
+export const OCTOBER_2026_DAYS = Object.fromEntries(
+  ATTENDANCE_CALENDAR_OCT.map((d) => [
+    d.day,
+    {
+      in: d.inTime,
+      out: d.outTime,
+      hours: d.hours,
+      status: d.status === 'weekoff' ? 'weeklyOff' : d.status,
+      note: d.note,
+    },
+  ])
+);

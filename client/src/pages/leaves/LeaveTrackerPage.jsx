@@ -211,7 +211,8 @@ export default function LeaveTrackerPage({
               <h3>Leave Applications &amp; Approval Chain</h3>
               <span className="muted-sm">Displays who will approve &amp; proxy year-end flags</span>
             </div>
-            <table className="hrms-table">
+            <div className="table-scroll-wrap">
+              <table className="hrms-table">
               <thead>
                 <tr>
                   <th>ID</th>
@@ -279,6 +280,7 @@ export default function LeaveTrackerPage({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}
@@ -484,7 +486,8 @@ export default function LeaveTrackerPage({
                 <Briefcase size={16} className="txt-blue" /> Labour Clause Bifurcation — Employee vs Worker &amp; Hierarchy Encashment
               </h3>
             </div>
-            <table className="hrms-table">
+            <div className="table-scroll-wrap">
+              <table className="hrms-table">
               <thead>
                 <tr>
                   <th>Labour Bifurcation</th>
@@ -516,6 +519,7 @@ export default function LeaveTrackerPage({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

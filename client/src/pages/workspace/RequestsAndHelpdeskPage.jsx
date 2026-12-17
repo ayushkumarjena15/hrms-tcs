@@ -80,7 +80,8 @@ export function RequestsView({
             ))}
           </div>
         </div>
-        <table className="hrms-table">
+        <div className="table-scroll-wrap">
+          <table className="hrms-table">
           <thead>
             <tr>
               <th>Ticket ID</th>
@@ -129,8 +130,9 @@ export function RequestsView({
                 )}
               </tr>
             ))}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

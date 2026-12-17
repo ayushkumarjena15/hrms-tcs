@@ -93,7 +93,8 @@ export default function RoleGovernancePage({
                 <RefreshCw size={13} /> Reset &amp; Reseed Demo DB
               </button>
             </div>
-            <table className="hrms-table">
+            <div className="table-scroll-wrap">
+              <table className="hrms-table">
               <thead>
                 <tr>
                   <th>Emp ID</th>
@@ -126,8 +127,9 @@ export default function RoleGovernancePage({
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -165,7 +167,8 @@ export default function RoleGovernancePage({
             <div className="card-head">
               <h3><Laptop size={16} className="txt-blue" /> Operations Admin — Laptop, IT Asset &amp; Access Card Queue</h3>
             </div>
-            <table className="hrms-table">
+            <div className="table-scroll-wrap">
+              <table className="hrms-table">
               <thead>
                 <tr><th>ID</th><th>Category</th><th>Subject</th><th>Priority</th><th>Status</th><th>Action</th></tr>
               </thead>
@@ -188,6 +191,7 @@ export default function RoleGovernancePage({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
 
           <div className="hrms-card">
