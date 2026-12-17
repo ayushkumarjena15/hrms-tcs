@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
 import { X, CalendarPlus, Send, ShieldCheck } from 'lucide-react';
 
-export function ApplyLeaveModal({ leaveBalances = [], personaName = 'Ayush Kumar Jena', onSubmit, onClose }) {
+export function ApplyLeaveModal({
+  open = true,
+  leaveBalances = [],
+  personaName = 'Ayush Kumar Jena',
+  onSubmit,
+  onClose,
+}) {
   const [type, setType] = useState(leaveBalances[0]?.type || 'Casual Leave');
   const [from, setFrom] = useState('2026-12-21');
   const [to, setTo] = useState('2026-12-22');
   const [reason, setReason] = useState('');
+
+  if (!open) return null;
 
   const days = Math.max(
     1,
@@ -19,28 +27,29 @@ export function ApplyLeaveModal({ leaveBalances = [], personaName = 'Ayush Kumar
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!reason.trim()) return;
     onSubmit({
       employee: personaName,
       type,
       from,
       to,
       days,
-      reason: reason.trim(),
+      reason: reason.trim() || 'Personal time off',
       approverChain,
     });
+    setReason('');
     onClose();
   };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>
-            <CalendarPlus size={18} /> Apply Leave Request
-          </h3>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            <X size={18} />
+          <div className="modal-title-wrap">
+            <CalendarPlus size={18} className="txt-blue" />
+            <h3>Apply for Leave</h3>
+          </div>
+          <button type="button" className="icon-btn-sm" onClick={onClose}>
+            <X size={16} />
           </button>
         </div>
 
@@ -50,13 +59,13 @@ export function ApplyLeaveModal({ leaveBalances = [], personaName = 'Ayush Kumar
             <select value={type} onChange={(e) => setType(e.target.value)}>
               {leaveBalances.map((lv) => (
                 <option key={lv.id} value={lv.type}>
-                  {lv.type} ({(Number(lv.total) + Number(lv.carryForward || 0) - Number(lv.used)).toFixed(1)} left)
+                  {lv.type} ({(Number(lv.total) + Number(lv.carryForward || 0) - Number(lv.used)).toFixed(1)}d left)
                 </option>
               ))}
             </select>
           </label>
 
-          <div className="form-2col">
+          <div className="form-grid-2">
             <label>
               From Date
               <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
@@ -71,7 +80,7 @@ export function ApplyLeaveModal({ leaveBalances = [], personaName = 'Ayush Kumar
             <ShieldCheck size={15} className="txt-blue" />
             <div>
               <strong>Who will approve ({days} Day{days > 1 ? 's' : ''}):</strong>
-              <div className="muted-sm">{approverChain}</div>
+              <div className="muted-xs">{approverChain}</div>
             </div>
           </div>
 
@@ -79,19 +88,19 @@ export function ApplyLeaveModal({ leaveBalances = [], personaName = 'Ayush Kumar
             Reason
             <textarea
               rows={3}
-              placeholder="Briefly state the reason for leave..."
+              placeholder="Briefly explain your leave request..."
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               required
             />
           </label>
 
-          <div className="modal-foot">
+          <div className="modal-actions">
             <button type="button" className="btn-outline" onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className="btn-primary">
-              Submit Leave Application
+              Submit Leave Request
             </button>
           </div>
         </form>
@@ -100,42 +109,47 @@ export function ApplyLeaveModal({ leaveBalances = [], personaName = 'Ayush Kumar
   );
 }
 
-export function RaiseRequestModal({ initialCategory = 'Grievance', onSubmit, onClose }) {
+export function RaiseRequestModal({ open = true, initialCategory = 'Grievance', onSubmit, onClose }) {
   const [category, setCategory] = useState(initialCategory);
   const [subject, setSubject] = useState('');
   const [details, setDetails] = useState('');
   const [priority, setPriority] = useState('Normal');
 
+  if (!open) return null;
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!subject.trim()) return;
     onSubmit({ category, subject: subject.trim(), details: details.trim(), priority });
+    setSubject('');
+    setDetails('');
     onClose();
   };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>
-            <Send size={18} /> Raise HR / Grievance / IT Request
-          </h3>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            <X size={18} />
+          <div className="modal-title-wrap">
+            <Send size={18} className="txt-blue" />
+            <h3>Raise HR / Grievance / IT Request</h3>
+          </div>
+          <button type="button" className="icon-btn-sm" onClick={onClose}>
+            <X size={16} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-2col">
+          <div className="form-grid-2">
             <label>
               Request Category
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="Grievance">Grievance (Confidential HR)</option>
                 <option value="Laptop / IT Asset">Laptop / IT Asset Support</option>
                 <option value="ID Card Replacement">ID Card / Access Badge</option>
-                <option value="Address Proof Letter">Address Proof / Bona Fide Letter</option>
+                <option value="Address Proof Letter">Address Proof Letter</option>
                 <option value="Payroll Query">Payroll / Tax Query</option>
-                <option value="Attendance Regularization">Attendance / Shift Issue</option>
+                <option value="Attendance Regularization">Attendance Regularization</option>
               </select>
             </label>
             <label>
@@ -169,7 +183,7 @@ export function RaiseRequestModal({ initialCategory = 'Grievance', onSubmit, onC
             />
           </label>
 
-          <div className="modal-foot">
+          <div className="modal-actions">
             <button type="button" className="btn-outline" onClick={onClose}>
               Cancel
             </button>

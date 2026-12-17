@@ -1,339 +1,424 @@
 import React, { useState } from 'react';
 import {
-  Lock,
-  Mail,
-  UserPlus,
-  LogIn,
   Eye,
   EyeOff,
+  LogIn,
+  UserPlus,
+  Database,
   CheckCircle2,
+  Lock,
+  Mail,
+  UserRound,
   Building2,
+  Briefcase,
+  AlertCircle,
   Target,
   Compass,
-  HeartHandshake,
-  ShieldCheck,
-  KeyRound,
   Sparkles,
+  HeartHandshake,
+  KeyRound,
 } from 'lucide-react';
-import { BrandLogo } from '../../components/layout/BrandAssets';
+import { HrmsBadgeIcon } from '../../components/layout/BrandAssets';
 import { DEMO_LOGIN_ACCOUNTS, SSO_PROVIDERS } from '../../data/demoAccounts';
 import { COMPANY } from '../../data/mockHrmsData';
 
-export default function LoginView({ onLogin, onSsoLogin, onRegister }) {
+export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister }) {
   const [mode, setMode] = useState('login');
-  const [identifier, setIdentifier] = useState('ayush.jena@company.com');
-  const [password, setPassword] = useState('password123');
-  const [ssoEmail, setSsoEmail] = useState('ayush.jena@company.com');
   const [showPassword, setShowPassword] = useState(false);
-
-  const [name, setName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [employeeId, setEmployeeId] = useState('');
-  const [designation, setDesignation] = useState('Software Engineer');
-  const [department, setDepartment] = useState('Engineering');
-  const [regPassword, setRegPassword] = useState('');
-
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = async (e) => {
+  const [loginForm, setLoginForm] = useState({
+    identifier: 'ayush.jena@company.com',
+    password: 'password123',
+  });
+
+  const [ssoEmail, setSsoEmail] = useState('ayush.jena@company.com');
+
+  const [registerForm, setRegisterForm] = useState({
+    name: '',
+    email: '',
+    department: 'Engineering',
+    designation: 'Software Engineer',
+    password: '',
+    confirmPassword: '',
+  });
+
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    setErrorMsg('');
     setSubmitting(true);
     try {
-      if (mode === 'login') {
-        await onLogin({ identifier, password });
-      } else {
-        await onRegister({
-          name,
-          email: regEmail,
-          employeeId,
-          designation,
-          department,
-          password: regPassword,
-        });
-      }
+      await onLogin(loginForm);
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please try again.');
+      setErrorMsg(err.message || 'Sign in failed');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleSsoTrigger = async (provider) => {
-    setError('');
+  const handleSsoClick = async (prov) => {
+    setErrorMsg('');
     setSubmitting(true);
     try {
       await onSsoLogin({
-        provider: provider.shortName,
-        email: ssoEmail || provider.domainHint,
+        provider: prov.shortName,
+        email: ssoEmail || prov.domainHint,
       });
     } catch (err) {
-      setError(err.message || 'Corporate SSO sign-in failed.');
+      setErrorMsg(err.message || 'Corporate SSO failed');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleFillDemo = (acc) => {
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (registerForm.password !== registerForm.confirmPassword) {
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onRegister({
+        name: registerForm.name,
+        email: registerForm.email,
+        department: registerForm.department,
+        designation: registerForm.designation,
+        password: registerForm.password,
+      });
+    } catch (err) {
+      setErrorMsg(err.message || 'Account creation failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleQuickFill = (acc) => {
     setMode('login');
-    setIdentifier(acc.email);
+    setErrorMsg('');
+    setLoginForm({ identifier: acc.email, password: acc.password });
     setSsoEmail(acc.email);
-    setPassword(acc.password);
-    setError('');
   };
 
   return (
-    <div className="auth-shell">
-      <div className="auth-hero-panel">
-        <div className="auth-brand-row">
-          <BrandLogo size="lg" />
+    <div className="auth-page-shell">
+      <div className="auth-split-card auth-split-elevated">
+        {/* Brand Panel: Logo, Company Name + Mission, Vision, Purpose, Core Values */}
+        <div className="auth-brand-panel">
           <div>
-            <h1>{COMPANY.name}</h1>
-            <p>
-              <Building2 size={14} style={{ verticalAlign: '-2px' }} /> {COMPANY.location}
-            </p>
-          </div>
-        </div>
-
-        <div className="auth-hero-copy">
-          <span className="auth-pill">Enterprise Single Sign-On &amp; Role-Governed HRMS</span>
-          <h2>One unified workplace platform built around trust, clarity, and people care.</h2>
-        </div>
-
-        <div className="auth-mvp-grid">
-          <div className="auth-mvp-card">
-            <div className="auth-mvp-head">
-              <Target size={16} /> <strong>Our Mission</strong>
-            </div>
-            <p>{COMPANY.mission}</p>
-          </div>
-          <div className="auth-mvp-card">
-            <div className="auth-mvp-head">
-              <Compass size={16} /> <strong>Our Vision</strong>
-            </div>
-            <p>{COMPANY.vision}</p>
-          </div>
-          <div className="auth-mvp-card auth-mvp-wide">
-            <div className="auth-mvp-head">
-              <Sparkles size={16} /> <strong>Our Purpose</strong>
-            </div>
-            <p>{COMPANY.purpose}</p>
-          </div>
-        </div>
-
-        <div className="auth-values-section">
-          <div className="auth-values-title">
-            <HeartHandshake size={15} /> Core Organizational Values
-          </div>
-          <div className="auth-values-grid">
-            {COMPANY.values.map((val) => (
-              <div key={val.title} className="auth-value-chip">
-                <CheckCircle2 size={14} />
-                <div>
-                  <strong>{val.title}</strong>
-                  <span>{val.desc}</span>
-                </div>
+            <div className="auth-brand-header">
+              <div className="brand-logo-wrap">
+                <HrmsBadgeIcon variant="dark" size={42} />
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="auth-db-badge">
-          <ShieldCheck size={16} />
-          <span>View-Only Web Protection · SAML / OIDC SSO Ready · Dual SQLite &amp; PostgreSQL Persistence</span>
-        </div>
-      </div>
-
-      <div className="auth-card-wrap">
-        <div className="auth-card">
-          <div className="sso-section">
-            <div className="sso-head">
-              <KeyRound size={15} />
-              <strong>Single Sign-On (Corporate SSO)</strong>
+              <div>
+                <div className="auth-company-name">{COMPANY.name}</div>
+                <div className="auth-portal-tag">Enterprise Single Sign-On &amp; HRMS Portal</div>
+              </div>
             </div>
-            <div className="sso-email-row">
-              <input
-                type="email"
-                placeholder="Corporate SSO Email (e.g. ayush.jena@company.com)"
-                value={ssoEmail}
-                onChange={(e) => setSsoEmail(e.target.value)}
-              />
+
+            <h1 className="auth-hero-title">People-first workforce operations, unified in one place.</h1>
+            <p className="auth-hero-sub">
+              {COMPANY.location} · {COMPANY.shift}
+            </p>
+
+            {/* Mission, Vision, Purpose Cards */}
+            <div className="auth-mvp-grid">
+              <div className="auth-mvp-card">
+                <div className="auth-mvp-head">
+                  <Target size={14} /> <strong>Mission</strong>
+                </div>
+                <p>{COMPANY.mission}</p>
+              </div>
+              <div className="auth-mvp-card">
+                <div className="auth-mvp-head">
+                  <Compass size={14} /> <strong>Vision</strong>
+                </div>
+                <p>{COMPANY.vision}</p>
+              </div>
+              <div className="auth-mvp-card auth-mvp-wide">
+                <div className="auth-mvp-head">
+                  <Sparkles size={14} /> <strong>Purpose</strong>
+                </div>
+                <p>{COMPANY.purpose}</p>
+              </div>
             </div>
-            <div className="sso-btn-grid">
-              {SSO_PROVIDERS.map((prov) => (
-                <button
-                  key={prov.id}
-                  type="button"
-                  className="sso-provider-btn"
-                  disabled={submitting}
-                  onClick={() => handleSsoTrigger(prov)}
-                >
-                  <span className="sso-dot" style={{ background: prov.color }} />
-                  <span>{prov.shortName}</span>
-                </button>
+
+            {/* Values */}
+            <div className="auth-values-title">
+              <HeartHandshake size={14} /> Core Values
+            </div>
+            <div className="auth-values-grid">
+              {COMPANY.values.map((val) => (
+                <div key={val.title} className="auth-value-chip">
+                  <CheckCircle2 size={14} />
+                  <div>
+                    <strong>{val.title}</strong>
+                    <span>{val.desc}</span>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
 
-          <div className="auth-divider">
-            <span>or sign in with Portal Credentials</span>
+          <div className="auth-db-footer">
+            <Database size={14} />
+            <span>
+              {dbStatus?.connected
+                ? `Connected: ${dbStatus.provider} (${dbStatus.host})`
+                : 'View-Only Web Protection · Dual SQLite & PostgreSQL Ready'}
+            </span>
+          </div>
+        </div>
+
+        {/* Form Panel: Single Sign-On + Credentials + 6 Role Demo Pills */}
+        <div className="auth-form-panel">
+          <div className="auth-form-top">
+            <h2>{mode === 'login' ? 'Sign in to Trusent HRMS' : 'Create Employee Account'}</h2>
+            <p>
+              {mode === 'login'
+                ? 'Authenticate with Corporate SSO or your work credentials.'
+                : 'Register a new employee profile synced with the HRMS database.'}
+            </p>
           </div>
 
-          <div className="auth-tabs">
+          {/* Single Sign-On Box */}
+          {mode === 'login' && (
+            <div className="sso-section">
+              <div className="sso-head">
+                <KeyRound size={14} />
+                <strong>Corporate Single Sign-On (SSO)</strong>
+              </div>
+              <input
+                type="email"
+                className="sso-email-input"
+                placeholder="Work email for SSO (e.g. ayush.jena@company.com)"
+                value={ssoEmail}
+                onChange={(e) => setSsoEmail(e.target.value)}
+              />
+              <div className="sso-btn-grid">
+                {SSO_PROVIDERS.map((prov) => (
+                  <button
+                    key={prov.id}
+                    type="button"
+                    className="sso-provider-btn"
+                    disabled={submitting}
+                    onClick={() => handleSsoClick(prov)}
+                  >
+                    <span className="sso-dot" style={{ background: prov.color }} />
+                    <span>{prov.shortName}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="tab-pills auth-tabs" role="tablist">
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
               className={mode === 'login' ? 'active' : ''}
               onClick={() => {
                 setMode('login');
-                setError('');
+                setErrorMsg('');
               }}
             >
-              <LogIn size={15} /> Sign In
+              <LogIn size={15} />
+              <span>Password Sign In</span>
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
               className={mode === 'register' ? 'active' : ''}
               onClick={() => {
                 setMode('register');
-                setError('');
+                setErrorMsg('');
               }}
             >
-              <UserPlus size={15} /> Create Account
+              <UserPlus size={15} />
+              <span>Create Account</span>
             </button>
           </div>
 
-          {error && <div className="auth-error-banner">{error}</div>}
+          {errorMsg && (
+            <div className="auth-error-banner">
+              <AlertCircle size={15} />
+              <span>{errorMsg}</span>
+            </div>
+          )}
 
           {mode === 'login' ? (
-            <form onSubmit={handleSubmit} className="auth-form">
-              <label>
-                Work Email or Employee ID
-                <div className="auth-input-wrap">
-                  <Mail size={16} />
-                  <input
-                    type="text"
-                    placeholder="ayush.jena@company.com or EMP1001"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    required
-                  />
-                </div>
-              </label>
+            <>
+              <form className="auth-form" onSubmit={handleLoginSubmit}>
+                <label>
+                  Work Email or Employee ID
+                  <div className="auth-input-wrap">
+                    <Mail size={15} className="auth-input-icon" />
+                    <input
+                      type="text"
+                      placeholder="ayush.jena@company.com or EMP1001"
+                      value={loginForm.identifier}
+                      onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
+                      required
+                    />
+                  </div>
+                </label>
 
-              <label>
-                Password
-                <div className="auth-input-wrap">
-                  <Lock size={16} />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="auth-eye-btn"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </label>
+                <label>
+                  Password
+                  <div className="auth-input-wrap">
+                    <Lock size={15} className="auth-input-icon" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter your password"
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye-btn"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </label>
 
-              <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
-                {submitting ? 'Signing In...' : 'Sign In to Trusent HRMS'}
-              </button>
+                <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
+                  <LogIn size={16} />
+                  <span>{submitting ? 'Signing in...' : 'Sign In to Workspace'}</span>
+                </button>
+              </form>
 
               <div className="auth-demo-box">
-                <span>Quick Role Demo Fill (6 Enterprise Roles · Password Login or SSO):</span>
-                <div className="auth-demo-btns">
+                <div className="auth-demo-title">Quick Demo Role Switcher (6 Enterprise Roles)</div>
+                <div className="auth-demo-grid auth-demo-3col">
                   {DEMO_LOGIN_ACCOUNTS.map((acc) => (
                     <button
                       key={acc.email}
                       type="button"
-                      className="btn-outline btn-xs"
-                      onClick={() => handleFillDemo(acc)}
+                      className={`auth-demo-pill ${
+                        loginForm.identifier.toLowerCase() === acc.email ? 'active' : ''
+                      }`}
+                      onClick={() => handleQuickFill(acc)}
                     >
-                      {acc.label}
+                      <div className="auth-demo-top">
+                        <strong>{acc.label}</strong>
+                        <span className="pill-blue-soft">{acc.badge}</span>
+                      </div>
+                      <div className="auth-demo-creds">
+                        <span>{acc.email}</span>
+                      </div>
                     </button>
                   ))}
                 </div>
               </div>
-            </form>
+            </>
           ) : (
-            <form onSubmit={handleSubmit} className="auth-form">
+            <form className="auth-form" onSubmit={handleRegisterSubmit}>
               <label>
                 Full Name
-                <input
-                  type="text"
-                  placeholder="e.g., Priya Sharma"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
+                <div className="auth-input-wrap">
+                  <UserRound size={15} className="auth-input-icon" />
+                  <input
+                    type="text"
+                    placeholder="e.g., Priya Sharma"
+                    value={registerForm.name}
+                    onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })}
+                    required
+                  />
+                </div>
               </label>
-
-              <div className="auth-2col">
-                <label>
-                  Work Email
-                  <input
-                    type="email"
-                    placeholder="priya@company.com"
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  Employee ID
-                  <input
-                    type="text"
-                    placeholder="EMP1008"
-                    value={employeeId}
-                    onChange={(e) => setEmployeeId(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="auth-2col">
-                <label>
-                  Designation
-                  <input
-                    type="text"
-                    value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  Department
-                  <select value={department} onChange={(e) => setDepartment(e.target.value)}>
-                    <option>Engineering</option>
-                    <option>Design</option>
-                    <option>Quality Assurance</option>
-                    <option>HR &amp; Ops</option>
-                    <option>Finance</option>
-                  </select>
-                </label>
-              </div>
 
               <label>
-                Password (min 6 characters)
-                <input
-                  type="password"
-                  placeholder="Create a secure password"
-                  value={regPassword}
-                  onChange={(e) => setRegPassword(e.target.value)}
-                  minLength={6}
-                  required
-                />
+                Work Email
+                <div className="auth-input-wrap">
+                  <Mail size={15} className="auth-input-icon" />
+                  <input
+                    type="email"
+                    placeholder="e.g., priya.sharma@company.com"
+                    value={registerForm.email}
+                    onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })}
+                    required
+                  />
+                </div>
               </label>
 
+              <div className="two-col-mini">
+                <label>
+                  Department
+                  <div className="auth-input-wrap">
+                    <Building2 size={15} className="auth-input-icon" />
+                    <select
+                      value={registerForm.department}
+                      onChange={(e) => setRegisterForm({ ...registerForm, department: e.target.value })}
+                    >
+                      <option>Engineering</option>
+                      <option>Design</option>
+                      <option>Quality Assurance</option>
+                      <option>HR &amp; Ops</option>
+                      <option>Finance</option>
+                    </select>
+                  </div>
+                </label>
+
+                <label>
+                  Designation
+                  <div className="auth-input-wrap">
+                    <Briefcase size={15} className="auth-input-icon" />
+                    <input
+                      type="text"
+                      placeholder="e.g., Product Designer"
+                      value={registerForm.designation}
+                      onChange={(e) => setRegisterForm({ ...registerForm, designation: e.target.value })}
+                      required
+                    />
+                  </div>
+                </label>
+              </div>
+
+              <div className="two-col-mini">
+                <label>
+                  Password (min 6 chars)
+                  <div className="auth-input-wrap">
+                    <Lock size={15} className="auth-input-icon" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      minLength={6}
+                      placeholder="Create password"
+                      value={registerForm.password}
+                      onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label>
+                  Confirm Password
+                  <div className="auth-input-wrap">
+                    <Lock size={15} className="auth-input-icon" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      minLength={6}
+                      placeholder="Repeat password"
+                      value={registerForm.confirmPassword}
+                      onChange={(e) =>
+                        setRegisterForm({ ...registerForm, confirmPassword: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                </label>
+              </div>
+
               <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
-                {submitting ? 'Creating Account...' : 'Create Employee Account'}
+                <UserPlus size={16} />
+                <span>{submitting ? 'Creating account...' : 'Create Account & Sign In'}</span>
               </button>
             </form>
           )}

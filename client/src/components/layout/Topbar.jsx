@@ -1,102 +1,94 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  Bell,
-  ChevronRight,
-  LogOut,
   Menu,
-  Network,
   Search,
+  Bell,
   Settings,
-  Smartphone,
+  HelpCircle,
+  ChevronDown,
+  CheckCheck,
   UserCheck,
+  Shield,
+  Network,
+  LogOut,
+  Crown,
 } from 'lucide-react';
-import { ROLE_META } from '../../data/demoAccounts';
+import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
 import { EmployeeAvatar } from './BrandAssets';
-
-const BREADCRUMB_MAP = {
-  home: 'Dashboard',
-  'role-workspace': 'Role Governance Center',
-  'org-chart': 'Organization Chart',
-  attendance: 'Attendance & Full Calendar',
-  leaves: 'Leave Tracker & Holidays',
-  payroll: 'Unified Payroll Suite',
-  reimbursements: 'Reimbursements & Travel Claims',
-  requests: 'HR, Grievance & IT Requests',
-  onboarding: 'Onboarding Workflow',
-  offboarding: 'Offboarding & Exit Clearance',
-  policies: 'Company Policies',
-  helpdesk: 'Help Desk AI & FAQs',
-  employees: 'Employee Directory',
-  'digital-id': 'Digital ID & Mobile App',
-  celebrations: 'Celebrations',
-  profile: 'My Profile',
-  settings: 'Portal Settings',
-};
 
 export default function Topbar({
   persona,
   personaKey,
   activeMenu,
+  onSwitchPersona,
+  onToggleSidebar,
+  onOpenSearch,
   notifications = [],
   onMarkAllRead,
-  onSwitchPersona,
-  onOpenSearch,
   onNavigate,
-  onToggleMobileMenu,
+  onOpenHelp,
   onLogout,
 }) {
-  const [showNotif, setShowNotif] = useState(false);
-  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
   const roleMeta = ROLE_META[personaKey] || ROLE_META.employee;
+  const isAdmin = isAdminRole(personaKey);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
   return (
     <header className="hrms-topbar">
       <div className="topbar-left">
         <button
           type="button"
-          className="mobile-menu-btn"
-          onClick={onToggleMobileMenu}
-          aria-label="Open menu"
+          className="icon-btn"
+          onClick={onToggleSidebar}
+          aria-label="Toggle navigation sidebar"
+          title="Toggle Sidebar"
         >
-          <Menu size={20} />
+          <Menu size={19} />
         </button>
 
-        <div className="breadcrumbs">
-          <button type="button" onClick={() => onNavigate('home')}>
-            Home
-          </button>
-          <ChevronRight size={14} />
-          <span>{BREADCRUMB_MAP[activeMenu] || 'Workspace'}</span>
-        </div>
+        <button type="button" className="global-search-trigger" onClick={onOpenSearch}>
+          <Search size={15} className="search-icon" />
+          <span className="search-placeholder">Search employees, policies, leaves, requests...</span>
+          <kbd className="kbd-shortcut">Ctrl + K</kbd>
+        </button>
       </div>
 
       <div className="topbar-right">
-        <button type="button" className="topbar-search-btn" onClick={onOpenSearch}>
-          <Search size={15} />
-          <span>Search policies, people, leaves...</span>
-        </button>
-
-        {/* Org Chart button beside Role Switcher */}
+        {/* Org Chart Option beside Role Switcher */}
         <button
           type="button"
-          className={`topbar-org-btn ${activeMenu === 'org-chart' ? 'active' : ''}`}
-          onClick={() => onNavigate('org-chart')}
+          className={`org-chart-nav-btn ${activeMenu === 'org-chart' ? 'active' : ''} ${
+            isAdmin ? 'admin-ctx' : ''
+          }`}
+          onClick={() => onNavigate(activeMenu === 'org-chart' ? 'home' : 'org-chart')}
           title="View Organization Hierarchy Chart"
         >
-          <Network size={15} />
+          <Network size={14} />
           <span>Org Chart</span>
         </button>
 
-        {/* Multi-Role Persona Switcher (6 Enterprise Roles) */}
-        <div className="persona-select-wrap" title={roleMeta.description}>
-          <UserCheck size={14} className="txt-blue" />
+        {/* Sleek Segmented / Role Switcher Pill */}
+        <div className="role-toggle-pill role-dropdown-pill" role="group" aria-label="Switch Role View">
+          <Crown size={13} className={isAdmin ? 'txt-amber' : 'txt-blue'} style={{ marginLeft: 6 }} />
           <select
-            aria-label="Active Role View"
+            aria-label="Active Role Workspace"
+            className="role-pill-select"
             value={personaKey}
             onChange={(e) => onSwitchPersona(e.target.value)}
-            className="persona-select"
           >
             <option value="employee">Employee (ESS)</option>
             <option value="manager">Manager (Accept/Reject)</option>
@@ -108,33 +100,36 @@ export default function Topbar({
         </div>
 
         {/* Notifications */}
-        <div className="popover-wrap">
+        <div className="dropdown-wrap" ref={notifRef}>
           <button
             type="button"
-            className="icon-btn notif-btn"
-            onClick={() => {
-              setShowNotif((v) => !v);
-              setShowUserMenu(false);
-            }}
+            className="icon-btn badge-btn"
+            onClick={() => setNotifOpen((v) => !v)}
             aria-label="Notifications"
+            title="Notifications"
           >
             <Bell size={18} />
             {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
           </button>
 
-          {showNotif && (
-            <div className="topbar-popover notif-popover">
-              <div className="popover-head">
-                <strong>Notifications ({unreadCount} unread)</strong>
-                <button type="button" className="card-link" onClick={onMarkAllRead}>
-                  Mark all read
-                </button>
+          {notifOpen && (
+            <div className="dropdown-panel notif-panel">
+              <div className="dropdown-header">
+                <span>Notifications ({unreadCount} unread)</span>
+                {unreadCount > 0 && (
+                  <button type="button" className="link-btn-sm" onClick={onMarkAllRead}>
+                    <CheckCheck size={13} /> Mark all read
+                  </button>
+                )}
               </div>
               <div className="notif-list">
                 {notifications.map((n) => (
                   <div key={n.id} className={`notif-item ${n.unread ? 'unread' : ''}`}>
-                    <div>{n.title}</div>
-                    <small>{n.time}</small>
+                    <span className="notif-dot" />
+                    <div>
+                      <div className="notif-title">{n.title}</div>
+                      <div className="notif-time">{n.time}</div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -142,68 +137,94 @@ export default function Topbar({
           )}
         </div>
 
-        {/* User Avatar Menu */}
-        <div className="popover-wrap">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => onNavigate('settings')}
+          aria-label="Settings"
+          title="Settings"
+        >
+          <Settings size={18} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onOpenHelp}
+          aria-label="Help Desk"
+          title="Help Desk AI & FAQs"
+        >
+          <HelpCircle size={18} />
+        </button>
+
+        <div className="topbar-divider" />
+
+        {/* Profile & Quick Actions */}
+        <div className="dropdown-wrap" ref={profileRef}>
           <button
             type="button"
-            className="topbar-avatar-btn"
-            onClick={() => {
-              setShowUserMenu((v) => !v);
-              setShowNotif(false);
-            }}
+            className="profile-chip"
+            onClick={() => setProfileOpen((v) => !v)}
           >
             <EmployeeAvatar persona={persona} size={34} />
-            <div className="topbar-user-meta">
-              <strong>{persona.name}</strong>
-              <small>{roleMeta.shortLabel}</small>
+            <div className="profile-chip-meta">
+              <span className="profile-chip-name">{persona.name}</span>
+              <span className="profile-chip-role">{roleMeta.label}</span>
             </div>
+            <ChevronDown size={15} className="profile-caret" />
           </button>
 
-          {showUserMenu && (
-            <div className="topbar-popover user-popover">
-              <div className="user-popover-header">
-                <strong>{persona.name}</strong>
-                <span>{persona.email}</span>
-                <span className={roleMeta.badgeClass} style={{ marginTop: 4 }}>
-                  {roleMeta.label}
-                </span>
+          {profileOpen && (
+            <div className="dropdown-panel profile-panel">
+              <div className="profile-panel-head">
+                <div className="pp-name">{persona.name}</div>
+                <div className="pp-sub">{persona.employeeId || persona.id} · {persona.designation}</div>
               </div>
               <button
                 type="button"
+                className="dropdown-action"
                 onClick={() => {
-                  setShowUserMenu(false);
-                  onNavigate('digital-id');
-                }}
-              >
-                <Smartphone size={14} /> Digital ID &amp; Mobile App
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowUserMenu(false);
                   onNavigate('profile');
+                  setProfileOpen(false);
                 }}
               >
-                <UserCheck size={14} /> My Profile &amp; Bank Details
+                <UserCheck size={15} /> My Profile &amp; Bank Details
               </button>
               <button
                 type="button"
+                className="dropdown-action"
                 onClick={() => {
-                  setShowUserMenu(false);
-                  onNavigate('settings');
+                  onNavigate('digital-id');
+                  setProfileOpen(false);
                 }}
               >
-                <Settings size={14} /> Portal Settings
+                <Shield size={15} /> View Digital ID &amp; Mobile QR
               </button>
+              <div className="dropdown-divider" />
+              <div className="dropdown-section-label">Quick Switch Role</div>
+              {Object.values(ROLE_META).map((rm) => (
+                <button
+                  key={rm.key}
+                  type="button"
+                  className={`dropdown-action ${personaKey === rm.key ? 'selected' : ''}`}
+                  onClick={() => {
+                    onSwitchPersona(rm.key);
+                    setProfileOpen(false);
+                  }}
+                >
+                  {rm.label}
+                </button>
+              ))}
+              <div className="dropdown-divider" />
               <button
                 type="button"
-                className="danger"
+                className="dropdown-action logout-action"
                 onClick={() => {
-                  setShowUserMenu(false);
+                  setProfileOpen(false);
                   onLogout();
                 }}
               >
-                <LogOut size={14} /> Sign Out
+                <LogOut size={15} /> Sign Out
               </button>
             </div>
           )}

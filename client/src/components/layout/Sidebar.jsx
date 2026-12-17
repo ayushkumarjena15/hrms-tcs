@@ -1,55 +1,55 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   LayoutDashboard,
   Clock,
-  CalendarDays,
+  CalendarRange,
   Wallet,
   Receipt,
-  Send,
+  ClipboardList,
   UserCheck,
-  LogOut as ExitIcon,
+  LogOut,
   ShieldCheck,
-  HelpCircle,
+  Headphones,
   Users,
   Settings,
-  ChevronLeft,
-  ChevronRight,
   Crown,
 } from 'lucide-react';
-import { isAdminRole } from '../../data/demoAccounts';
-import { BrandLogo } from './BrandAssets';
+import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
+import { COMPANY } from '../../data/mockHrmsData';
+import { HrmsBadgeIcon } from './BrandAssets';
 
 export default function Sidebar({
   personaKey = 'employee',
+  badges = {},
   activeMenu,
   onSelectMenu,
   collapsed,
-  onToggleCollapse,
   mobileOpen,
   onCloseMobile,
 }) {
   const isAdmin = isAdminRole(personaKey);
   const isManager = personaKey === 'manager';
+  const roleLabel = ROLE_META[personaKey]?.shortLabel || 'Employee';
 
   const navItems = [
-    { id: 'home', label: 'Home', icon: LayoutDashboard },
+    { id: 'home', label: isAdmin ? `${roleLabel} Overview` : 'Dashboard', icon: LayoutDashboard },
     ...(isAdmin || isManager
       ? [{ id: 'role-workspace', label: 'Role Governance', icon: Crown }]
       : []),
     { id: 'attendance', label: 'Attendance', icon: Clock },
-    { id: 'leaves', label: 'Leave Tracker', icon: CalendarDays },
+    { id: 'leaves', label: 'Leave Tracker', icon: CalendarRange, badgeKey: 'pendingLeaves' },
     { id: 'payroll', label: 'Payroll', icon: Wallet },
-    { id: 'reimbursements', label: 'Reimbursements', icon: Receipt },
-    { id: 'requests', label: 'HR Requests', icon: Send },
+    { id: 'reimbursements', label: 'Reimbursements', icon: Receipt, badgeKey: 'pendingExpenses' },
+    { id: 'requests', label: 'HR Requests', icon: ClipboardList, badgeKey: 'openTickets' },
     { id: 'onboarding', label: 'Onboarding', icon: UserCheck },
-    { id: 'offboarding', label: 'Offboarding', icon: ExitIcon },
-    { id: 'policies', label: 'Company Policies', icon: ShieldCheck },
-    { id: 'helpdesk', label: 'Help Desk', icon: HelpCircle },
-    ...(isAdmin ? [{ id: 'employees', label: 'Employees', icon: Users }] : []),
+    { id: 'offboarding', label: 'Offboarding', icon: LogOut },
+    { id: 'policies', label: 'Company Policy', icon: ShieldCheck },
+    { id: 'helpdesk', label: 'Help Desk', icon: Headphones },
+    ...(isAdmin ? [{ id: 'employees', label: 'Employee Directory', icon: Users }] : []),
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const handleNav = (id) => {
+  const handleClick = (id) => {
     onSelectMenu(id, '');
     onCloseMobile?.();
   };
@@ -57,50 +57,61 @@ export default function Sidebar({
   return (
     <>
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-      <aside className={`hrms-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
-        <div className="sidebar-top">
-          <div className="sidebar-logo-wrap">
-            <BrandLogo size={collapsed ? 'sm' : 'md'} />
-            {!collapsed && (
-              <div className="sidebar-brand-text">
-                <strong>Trusent</strong>
-                <span>Consulting Pvt Ltd</span>
-              </div>
-            )}
+      <aside
+        className={`hrms-sidebar ${isAdmin ? 'admin-theme' : ''} ${collapsed ? 'collapsed' : ''} ${
+          mobileOpen ? 'mobile-open' : ''
+        }`}
+      >
+        <div
+          className="sidebar-brand"
+          onClick={() => handleClick('home')}
+          role="button"
+          tabIndex={0}
+        >
+          <div className="brand-logo-wrap">
+            <HrmsBadgeIcon variant="dark" size={collapsed ? 28 : 34} />
           </div>
-          <button
-            type="button"
-            className="collapse-btn"
-            onClick={onToggleCollapse}
-            aria-label="Toggle sidebar"
-          >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          </button>
+          {!collapsed && (
+            <div className="brand-text">
+              <span className="brand-title">{COMPANY.name}</span>
+              <span className="brand-subtitle">{isAdmin ? `${roleLabel} Console` : 'HRMS Portal'}</span>
+            </div>
+          )}
         </div>
 
-        <nav className="sidebar-nav">
+        {!collapsed && (
+          <div className={`sidebar-mode-pill ${isAdmin ? 'admin' : 'employee'}`}>
+            <span>{isAdmin ? `${roleLabel.toUpperCase()} MODE` : isManager ? 'MANAGER MODE' : 'EMPLOYEE SELF-SERVICE'}</span>
+          </div>
+        )}
+
+        <nav className="sidebar-nav" aria-label="Primary HRMS Navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = activeMenu === item.id;
+            const isActive = activeMenu === item.id;
+            const badgeCount = (isAdmin || isManager) && item.badgeKey ? badges[item.badgeKey] || 0 : 0;
+
             return (
-              <button
-                key={item.id}
-                type="button"
-                className={`sidebar-link ${active ? 'active' : ''}`}
-                onClick={() => handleNav(item.id)}
-                title={collapsed ? item.label : undefined}
-              >
-                <Icon size={18} />
-                {!collapsed && <span>{item.label}</span>}
-              </button>
+              <div key={item.id} className="nav-group">
+                <button
+                  type="button"
+                  className={`nav-item ${isActive ? 'active' : ''}`}
+                  onClick={() => handleClick(item.id)}
+                  title={collapsed ? item.label : undefined}
+                >
+                  <Icon size={17} strokeWidth={1.9} className="nav-icon" />
+                  {!collapsed && <span className="nav-label">{item.label}</span>}
+                  {!collapsed && badgeCount > 0 && <span className="nav-badge">{badgeCount}</span>}
+                </button>
+              </div>
             );
           })}
         </nav>
 
         {!collapsed && (
-          <div className="sidebar-foot-pill">
-            <span>View-Only Web Security</span>
-            <small>Mobile App Verified Sync</small>
+          <div className="sidebar-footer">
+            <div>© 2026 {COMPANY.legalName}</div>
+            <div>View-Only Web · Mobile App Verified</div>
           </div>
         )}
       </aside>

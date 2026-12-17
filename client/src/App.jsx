@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { CheckCircle2, Info, Loader2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Info } from 'lucide-react';
 import AdminDashboardView from './components/dashboard/AdminDashboardView';
 import DashboardView from './components/dashboard/DashboardView';
 import Sidebar from './components/layout/Sidebar';
@@ -44,32 +44,64 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Restore Ctrl+K Global Search shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        portal.openModal('globalSearch');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [portal.openModal]);
+
   if (portal.isHydrating) {
     return (
-      <div className="app-loading-screen">
-        <Loader2 size={28} className="spin-icon" />
-        <p>Loading Trusent Enterprise HRMS Portal...</p>
+      <div className="auth-loading-screen">
+        <div className="auth-loading-card">Loading Trusent HRMS Portal...</div>
       </div>
     );
   }
 
   if (!portal.authUser) {
     return (
-      <LoginView
-        onLogin={portal.login}
-        onSsoLogin={portal.ssoLogin}
-        onRegister={portal.register}
-      />
+      <>
+        <LoginView
+          dbStatus={portal.dbStatus}
+          onLogin={portal.login}
+          onSsoLogin={portal.ssoLogin}
+          onRegister={portal.register}
+        />
+        {portal.toast && (
+          <div className="hrms-toast">
+            <Info size={16} />
+            <span>{portal.toast.message}</span>
+          </div>
+        )}
+      </>
     );
   }
 
+  const demoBase = DEMO_USERS[portal.persona] || DEMO_USERS.employee;
   const activePersonaObj =
     portal.persona === portal.authUser.role
-      ? { ...DEMO_USERS[portal.persona], ...portal.authUser }
-      : DEMO_USERS[portal.persona] || portal.authUser;
+      ? {
+          ...demoBase,
+          ...portal.authUser,
+          id: portal.authUser.employeeId || demoBase.id,
+          firstName: (portal.authUser.name || demoBase.firstName).split(' ')[0],
+        }
+      : demoBase;
 
   const currentProfile = portal.profiles[portal.persona] || portal.profiles.employee || {};
   const personalDocuments = currentProfile.documents || [];
+
+  const sidebarBadges = {
+    pendingLeaves: portal.leaveRequests.filter((l) => l.status === 'Pending').length,
+    pendingExpenses: portal.reimbursements.filter((r) => r.status === 'Pending').length,
+    openTickets: portal.hrRequests.filter((r) => r.status !== 'Resolved').length,
+  };
 
   const renderMainContent = () => {
     switch (portal.activeMenu) {
@@ -82,7 +114,6 @@ export default function App() {
             employees={portal.employees}
             punchState={portal.punchState}
             onTogglePunch={portal.togglePunch}
-            onPunchLogOpen={() => portal.selectMenu('attendance')}
             onNavigate={portal.selectMenu}
             leaveBalances={portal.leaveBalances}
             holidays={portal.holidays}
@@ -316,6 +347,9 @@ export default function App() {
           />
         );
 
+      case 'holidays':
+        return <HolidayCalendarView holidays={portal.holidays} />;
+
       case 'profile':
         return (
           <PersonalInfoView
@@ -361,18 +395,18 @@ export default function App() {
   };
 
   return (
-    <div className="hrms-app-shell">
+    <div className="hrms-shell">
       <Sidebar
         personaKey={portal.persona}
+        badges={sidebarBadges}
         activeMenu={portal.activeMenu}
         onSelectMenu={portal.selectMenu}
         collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="hrms-main-col">
+      <div className="hrms-main-area">
         <Topbar
           persona={activePersonaObj}
           personaKey={portal.persona}
@@ -380,13 +414,20 @@ export default function App() {
           notifications={portal.notifications}
           onMarkAllRead={portal.markAllNotificationsRead}
           onSwitchPersona={portal.switchPersona}
+          onToggleSidebar={() => {
+            if (window.innerWidth <= 960) {
+              setMobileMenuOpen((v) => !v);
+            } else {
+              setSidebarCollapsed((v) => !v);
+            }
+          }}
           onOpenSearch={() => portal.openModal('globalSearch')}
           onNavigate={portal.selectMenu}
-          onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+          onOpenHelp={() => portal.selectMenu('helpdesk')}
           onLogout={portal.logout}
         />
 
-        <main className="hrms-content-area">{renderMainContent()}</main>
+        <main className="hrms-content">{renderMainContent()}</main>
       </div>
 
       {/* Portal Modals */}
@@ -420,39 +461,33 @@ export default function App() {
         onSubmit={portal.addEmployee}
       />
 
-      {portal.modals.active === 'applyLeave' && (
-        <ApplyLeaveModal
-          leaveBalances={portal.leaveBalances}
-          personaName={activePersonaObj.name}
-          onSubmit={portal.applyLeave}
-          onClose={portal.closeModal}
-        />
-      )}
+      <ApplyLeaveModal
+        open={portal.modals.active === 'applyLeave'}
+        leaveBalances={portal.leaveBalances}
+        personaName={activePersonaObj.name}
+        onSubmit={portal.applyLeave}
+        onClose={portal.closeModal}
+      />
 
-      {portal.modals.active === 'raiseRequest' && (
-        <RaiseRequestModal
-          onSubmit={portal.raiseHrRequest}
-          onClose={portal.closeModal}
-        />
-      )}
+      <RaiseRequestModal
+        open={portal.modals.active === 'raiseRequest'}
+        onSubmit={portal.raiseHrRequest}
+        onClose={portal.closeModal}
+      />
 
-      {portal.modals.active === 'payslip' && (
-        <PayslipModal
-          payslip={PAYSLIP_DATA}
-          persona={activePersonaObj}
-          onClose={portal.closeModal}
-          onDownloadToast={(msg) => portal.showToast(msg, 'info')}
-        />
-      )}
+      <PayslipModal
+        payslip={portal.modals.active === 'payslip' ? { ...PAYSLIP_DATA, paidDays: 31, lopDays: 0, netSalary: PAYSLIP_DATA.netPay } : null}
+        persona={activePersonaObj}
+        onClose={portal.closeModal}
+        onDownloadToast={(msg) => portal.showToast(msg, 'info')}
+      />
 
-      {portal.modals.active === 'docPreview' && (
-        <DocumentPreviewModal
-          doc={portal.modals.data}
-          persona={activePersonaObj}
-          onClose={portal.closeModal}
-          onDownloadToast={(msg) => portal.showToast(msg, 'info')}
-        />
-      )}
+      <DocumentPreviewModal
+        doc={portal.modals.active === 'docPreview' ? portal.modals.data : null}
+        persona={activePersonaObj}
+        onClose={portal.closeModal}
+        onDownloadToast={(msg) => portal.showToast(msg, 'info')}
+      />
 
       {portal.modals.active === 'policyDetail' && (
         <PolicyModal
@@ -485,12 +520,14 @@ export default function App() {
           policy={portal.modals.data}
           employees={portal.employees}
           onClose={portal.closeModal}
-          onRemind={(name) => portal.showToast(`Reminder sent to ${name}`, 'info')}
+          onRemind={(emp, pol) =>
+            portal.showToast(`Reminder sent to ${emp?.name || emp} for ${pol?.title || 'policy'}`, 'info')
+          }
         />
       )}
 
       {portal.toast && (
-        <div className={`hrms-toast ${portal.toast.tone || 'success'}`}>
+        <div className="hrms-toast">
           {portal.toast.tone === 'info' ? <Info size={16} /> : <CheckCircle2 size={16} />}
           <span>{portal.toast.message}</span>
         </div>
