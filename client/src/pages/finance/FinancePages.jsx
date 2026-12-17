@@ -1,320 +1,683 @@
-import React, { useEffect, useState } from 'react';
-import { Download, PlayCircle, Plus, CheckCircle2, XCircle } from 'lucide-react';
-import { PAYSLIPS } from '../../data/mockHrmsData';
+import React, { useState } from 'react';
+import {
+  Calculator,
+  CheckCircle2,
+  Eye,
+  FileSpreadsheet,
+  Lock,
+  Plane,
+  Plus,
+  Receipt,
+  ShieldAlert,
+  Smartphone,
+  Wallet,
+  XCircle,
+} from 'lucide-react';
+import SecureDocumentGuard from '../../components/common/SecureDocumentGuard';
+import { isApproverRole } from '../../data/demoAccounts';
+import { PAYSLIP_DATA, TAXATION_CATEGORIES } from '../../data/mockHrmsData';
 
-export function PayslipsAndPayrollView({
-  persona,
-  personaKey,
-  employees = [],
-  payrollReleased,
-  onReleasePayroll,
-  onOpenPayslip,
-}) {
-  if (personaKey === 'admin') {
-    const totalPayroll = employees.reduce((sum, e) => sum + e.salaryMonthly, 0);
-    return (
-      <div className="module-page">
-        <div className="module-header">
-          <div>
-            <h2>Payroll Run — November 2026</h2>
-            <p>Review team net salaries and release the monthly payroll disbursement batch.</p>
-          </div>
-          <button
-            type="button"
-            className={payrollReleased ? 'btn-outline' : 'btn-primary'}
-            onClick={onReleasePayroll}
-            disabled={payrollReleased}
-          >
-            <PlayCircle size={15} />
-            {payrollReleased ? 'Payroll Batch Released ✓' : `Release ₹ ${totalPayroll.toLocaleString('en-IN')}`}
-          </button>
-        </div>
+export function formatINR(num) {
+  return `₹ ${Number(num || 0).toLocaleString('en-IN')}.00`;
+}
 
-        <div className="hrms-card">
-          <table className="hrms-table">
-            <thead>
-              <tr>
-                <th>Emp ID</th>
-                <th>Employee Name</th>
-                <th>Department</th>
-                <th>Designation</th>
-                <th>Net Monthly Pay</th>
-                <th>Batch Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {employees.length === 0 ? (
-                <tr>
-                  <td colSpan="6">
-                    <div className="admin-empty-box">No employees added yet. Add employees before running payroll.</div>
-                  </td>
-                </tr>
-              ) : (
-                employees.map((emp) => (
-                  <tr key={emp.id}>
-                    <td><strong>{emp.id}</strong></td>
-                    <td>{emp.name}</td>
-                    <td>{emp.department}</td>
-                    <td>{emp.designation}</td>
-                    <td><strong>₹ {emp.salaryMonthly.toLocaleString('en-IN')}.00</strong></td>
-                    <td>
-                      <span className={payrollReleased ? 'pill-green' : 'pill-amber'}>
-                        {payrollReleased ? 'Released' : 'Pending Approval'}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
+function computeIncomeTax(taxableIncome, regime, categoryObj) {
+  const income = Math.max(0, Number(taxableIncome || 0));
+  if (regime === 'new') {
+    if (income <= (categoryObj?.rebateCapNew || 1200000)) return 0;
+    let tax = 0;
+    const brackets = [
+      [400000, 0],
+      [400000, 0.05],
+      [400000, 0.1],
+      [400000, 0.15],
+      [400000, 0.2],
+      [400000, 0.25],
+      [Infinity, 0.3],
+    ];
+    let rem = income;
+    for (const [span, rate] of brackets) {
+      const slice = Math.min(rem, span);
+      tax += slice * rate;
+      rem -= slice;
+      if (rem <= 0) break;
+    }
+    return Math.round(tax * (1 + (categoryObj?.cessRate || 0.04)));
   }
+
+  // Old Regime slabs using category exemption limit
+  const baseExempt = categoryObj?.exemptionOld || 250000;
+  if (income <= (categoryObj?.rebateCapOld || 500000)) return 0;
+  let oldTax = 0;
+  if (income > 1000000) oldTax += (income - 1000000) * 0.3;
+  if (income > 500000) oldTax += (Math.min(income, 1000000) - 500000) * 0.2;
+  if (income > baseExempt) oldTax += (Math.min(income, 500000) - baseExempt) * 0.05;
+  return Math.round(oldTax * (1 + (categoryObj?.cessRate || 0.04)));
+}
+
+export function PayrollView({
+  persona,
+  mobileVerified = false,
+  onOpenPayslip,
+  onShowToast,
+}) {
+  const [payrollTab, setPayrollTab] = useState('payslips'); // 'payslips' | 'investment' | 'tax-sheet'
+  const [regime, setRegime] = useState('new'); // 'new' | 'old'
+  const [selectedCategoryId, setSelectedCategoryId] = useState(TAXATION_CATEGORIES[0].id);
+
+  // Old Regime Investment Declarations (disabled cleanly when regime === 'new')
+  const [sec80C, setSec80C] = useState(150000);
+  const [sec80D, setSec80D] = useState(25000);
+  const [hraExempt, setHraExempt] = useState(120000);
+  const [nps80CCD, setNps80CCD] = useState(50000);
+
+  const annualGross = PAYSLIP_DATA.ctcAnnual;
+  const activeCat =
+    TAXATION_CATEGORIES.find((c) => c.id === selectedCategoryId) || TAXATION_CATEGORIES[0];
+
+  const totalOldDeclarations =
+    regime === 'old'
+      ? Math.min(150000, Number(sec80C || 0)) +
+        Math.min(75000, Number(sec80D || 0)) +
+        Number(hraExempt || 0) +
+        Math.min(50000, Number(nps80CCD || 0))
+      : 0;
+
+  const newTaxableIncome = Math.max(0, annualGross - activeCat.standardDeductionNew);
+  const oldTaxableIncome = Math.max(
+    0,
+    annualGross - activeCat.standardDeductionOld - totalOldDeclarations
+  );
+
+  const newRegimeTax = computeIncomeTax(newTaxableIncome, 'new', activeCat);
+  const oldRegimeTax = computeIncomeTax(oldTaxableIncome, 'old', activeCat);
+  const selectedTax = regime === 'new' ? newRegimeTax : oldRegimeTax;
+  const selectedTaxable = regime === 'new' ? newTaxableIncome : oldTaxableIncome;
+  const monthlyTds = Math.round(selectedTax / 12);
 
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Payslips &amp; Payroll Summary</h2>
+          <h2>Unified Payroll Suite — Payslips, Investment &amp; Taxation</h2>
           <p>
-            {PAYSLIPS.length > 0
-              ? `CTC (Annual): ₹ ${PAYSLIPS[0].ctcAnnual.toLocaleString('en-IN')}.00 · Bank: ${persona.bank.bankName} (${persona.bank.accountNumber})`
-              : `Bank: ${persona.bank.bankName} (${persona.bank.accountNumber})`}
+            Payslips (View-Only), New vs Old Regime Investment Calculator, and Category-based Taxation Sheet — all inside Payroll.
           </p>
+        </div>
+        <div className="module-actions-row">
+          <div className="subtab-bar">
+            <button
+              type="button"
+              className={payrollTab === 'payslips' ? 'subtab-btn active' : 'subtab-btn'}
+              onClick={() => setPayrollTab('payslips')}
+            >
+              <Wallet size={14} /> Payslips (View Only)
+            </button>
+            <button
+              type="button"
+              className={payrollTab === 'investment' ? 'subtab-btn active' : 'subtab-btn'}
+              onClick={() => setPayrollTab('investment')}
+            >
+              <Calculator size={14} /> Investment Calculator
+            </button>
+            <button
+              type="button"
+              className={payrollTab === 'tax-sheet' ? 'subtab-btn active' : 'subtab-btn'}
+              onClick={() => setPayrollTab('tax-sheet')}
+            >
+              <FileSpreadsheet size={14} /> Taxation Sheet
+            </button>
+          </div>
         </div>
       </div>
 
-      {PAYSLIPS.length === 0 ? (
-        <div className="hrms-card">
-          <div className="admin-empty-box">No payslips have been released yet.</div>
-        </div>
-      ) : (
-        <div className="two-col-grid">
-          {PAYSLIPS.map((ps) => (
-            <div key={ps.id} className="hrms-card">
-              <div className="card-head">
-                <h3>{ps.month}</h3>
-                <span className="pill-green">Credited</span>
-              </div>
-              <div className="payroll-box">
-                <div className="payroll-col">
-                  <span className="payroll-lbl">Net Salary</span>
-                  <strong className="payroll-net">₹ {ps.netSalary.toLocaleString('en-IN')}.00</strong>
-                  <span className="muted">Released {ps.releasedOn}</span>
-                </div>
-                <div className="payroll-col right">
-                  <span className="payroll-lbl">Paid Days</span>
-                  <strong>{ps.paidDays} Days</strong>
-                </div>
-              </div>
-              <button type="button" className="btn-primary" onClick={() => onOpenPayslip(ps)}>
-                <Download size={14} /> View &amp; Download Payslip
+      {/* SUBTAB 1: PAYSLIPS (NO WEB DOWNLOAD, VIEW ONLY GUARD) */}
+      {payrollTab === 'payslips' && (
+        <div className="role-stack">
+          <div className="payroll-hero hrms-card">
+            <div>
+              <span className="muted-xs">October 2026 Net Credited</span>
+              <h3>{formatINR(PAYSLIP_DATA.netPay)}</h3>
+              <p className="muted-sm">
+                Annual CTC: {formatINR(PAYSLIP_DATA.ctcAnnual)} · Paid {PAYSLIP_DATA.payDate}
+              </p>
+            </div>
+            <div className="payroll-hero-btns">
+              <button type="button" className="btn-primary" onClick={onOpenPayslip}>
+                <Eye size={15} /> Open View-Only Payslip
+              </button>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() =>
+                  onShowToast?.(
+                    'Web download is disabled. Open Trusent Mobile App to save your encrypted Payslip PDF.',
+                    'info'
+                  )
+                }
+              >
+                <Smartphone size={15} /> Mobile Download Only
               </button>
             </div>
-          ))}
+          </div>
+
+          <SecureDocumentGuard
+            title="October 2026 Payslip Statement"
+            employeeName={persona?.name || 'Ayush Kumar Jena'}
+            employeeId={persona?.employeeId || 'EMP1001'}
+            mobileVerified={mobileVerified}
+          >
+            <div className="hrms-card" style={{ border: 'none', boxShadow: 'none' }}>
+              <div className="payslip-cols">
+                <div>
+                  <h4>Earnings</h4>
+                  {PAYSLIP_DATA.earnings.map((e) => (
+                    <div key={e.label} className="ps-row">
+                      <span>{e.label}</span>
+                      <strong>{formatINR(e.amount)}</strong>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <h4>Deductions</h4>
+                  {PAYSLIP_DATA.deductions.map((d) => (
+                    <div key={d.label} className="ps-row">
+                      <span>{d.label}</span>
+                      <strong>{formatINR(d.amount)}</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </SecureDocumentGuard>
+
+          <div className="hrms-card">
+            <div className="card-head">
+              <h3>Payslip Archive (Web View Only · Mobile Download Only)</h3>
+              <span className="pill-slate">
+                <Lock size={12} /> Web Export Blocked
+              </span>
+            </div>
+            <table className="hrms-table">
+              <thead>
+                <tr>
+                  <th>Pay Period</th>
+                  <th>Gross Pay</th>
+                  <th>Net Pay</th>
+                  <th>Status</th>
+                  <th>Preview</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PAYSLIP_DATA.history.map((h) => (
+                  <tr key={h.month}>
+                    <td><strong>{h.month}</strong></td>
+                    <td>{formatINR(h.gross)}</td>
+                    <td><strong>{formatINR(h.net)}</strong></td>
+                    <td><span className="pill-green">{h.status}</span></td>
+                    <td>
+                      <button type="button" className="btn-outline btn-xs" onClick={onOpenPayslip}>
+                        <Eye size={13} /> View Only
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 2: INVESTMENT CALCULATOR (NEW VS OLD REGIME) */}
+      {payrollTab === 'investment' && (
+        <div className="hrms-card">
+          <div className="card-head">
+            <h3>
+              <Calculator size={16} className="txt-blue" /> Investment Declaration &amp; Regime Calculator (FY 2026-27)
+            </h3>
+            <div className="subtab-bar">
+              <button
+                type="button"
+                className={regime === 'new' ? 'subtab-btn active' : 'subtab-btn'}
+                onClick={() => setRegime('new')}
+              >
+                New Regime (No Declarations)
+              </button>
+              <button
+                type="button"
+                className={regime === 'old' ? 'subtab-btn active' : 'subtab-btn'}
+                onClick={() => setRegime('old')}
+              >
+                Old Regime (With Declarations)
+              </button>
+            </div>
+          </div>
+
+          {regime === 'new' ? (
+            <div className="regime-lock-banner">
+              <ShieldAlert size={18} />
+              <div>
+                <strong>New Tax Regime Active — No Investment Declarations Applicable</strong>
+                <p>
+                  Under the New Regime, Chapter VI-A deductions (Section 80C, 80D, HRA, NPS 80CCD(1B)) are disabled.
+                  You automatically receive the flat ₹75,000 Standard Deduction and Section 87A rebate benefits. Switch to{' '}
+                  <b>Old Regime</b> above to enter investment declarations.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="inv-decl-grid">
+              <label>
+                Section 80C (PPF, ELSS, LIC · Max ₹1,50,000)
+                <input
+                  type="number"
+                  min={0}
+                  max={150000}
+                  value={sec80C}
+                  onChange={(e) => setSec80C(Number(e.target.value))}
+                />
+              </label>
+              <label>
+                Section 80D (Medical Insurance · Max ₹75,000)
+                <input
+                  type="number"
+                  min={0}
+                  max={75000}
+                  value={sec80D}
+                  onChange={(e) => setSec80D(Number(e.target.value))}
+                />
+              </label>
+              <label>
+                HRA Rent Exemption Claimed (Annual)
+                <input
+                  type="number"
+                  min={0}
+                  value={hraExempt}
+                  onChange={(e) => setHraExempt(Number(e.target.value))}
+                />
+              </label>
+              <label>
+                NPS 80CCD(1B) (Max ₹50,000)
+                <input
+                  type="number"
+                  min={0}
+                  max={50000}
+                  value={nps80CCD}
+                  onChange={(e) => setNps80CCD(Number(e.target.value))}
+                />
+              </label>
+            </div>
+          )}
+
+          <div className="regime-compare-grid">
+            <div className={`regime-compare-card ${regime === 'new' ? 'selected' : ''}`}>
+              <span className="pill-blue-soft">New Regime Summary</span>
+              <strong>{formatINR(newRegimeTax)} / yr Tax</strong>
+              <p>Standard Deduction: ₹75,000 · Declarations: ₹0</p>
+              <small>Net Taxable Income: {formatINR(newTaxableIncome)}</small>
+            </div>
+            <div className={`regime-compare-card ${regime === 'old' ? 'selected' : ''}`}>
+              <span className="pill-amber">Old Regime Summary</span>
+              <strong>{formatINR(oldRegimeTax)} / yr Tax</strong>
+              <p>Standard Deduction: ₹50,000 · Validated Declarations: {formatINR(totalOldDeclarations)}</p>
+              <small>Net Taxable Income: {formatINR(oldTaxableIncome)}</small>
+            </div>
+          </div>
+
+          <div className="inline-form-actions" style={{ marginTop: 14 }}>
+            <button type="button" className="btn-primary" onClick={() => setPayrollTab('tax-sheet')}>
+              <FileSpreadsheet size={15} /> Open Category Taxation Sheet &rarr;
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 3: TAXATION SHEET AFTER SELECTING CATEGORY */}
+      {payrollTab === 'tax-sheet' && (
+        <div className="hrms-card">
+          <div className="card-head">
+            <h3>
+              <FileSpreadsheet size={16} className="txt-green" /> Category-Based Taxation Sheet ({regime.toUpperCase()} REGIME)
+            </h3>
+            <div className="card-head-actions">
+              <select
+                value={selectedCategoryId}
+                onChange={(e) => setSelectedCategoryId(e.target.value)}
+                className="city-select"
+              >
+                {TAXATION_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={regime}
+                onChange={(e) => setRegime(e.target.value)}
+                className="city-select"
+              >
+                <option value="new">New Tax Regime</option>
+                <option value="old">Old Tax Regime</option>
+              </select>
+            </div>
+          </div>
+
+          <p className="muted-sm" style={{ marginBottom: 12 }}>
+            <strong>Category Policy:</strong> {activeCat.notes}
+          </p>
+
+          <table className="hrms-table">
+            <thead>
+              <tr>
+                <th>Taxation Sheet Line Item</th>
+                <th>Amount / Value</th>
+                <th>Statutory Rule Applied</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Taxpayer Category Selected</td>
+                <td><strong>{activeCat.label}</strong></td>
+                <td>{regime === 'new' ? 'Section 115BAC Default' : 'Traditional Slab Structure'}</td>
+              </tr>
+              <tr>
+                <td>Annual Gross CTC</td>
+                <td><strong>{formatINR(annualGross)}</strong></td>
+                <td>Base + HRA + Allowances</td>
+              </tr>
+              <tr>
+                <td>Standard Deduction</td>
+                <td>
+                  <strong>
+                    -{formatINR(regime === 'new' ? activeCat.standardDeductionNew : activeCat.standardDeductionOld)}
+                  </strong>
+                </td>
+                <td>Flat Salaried Standard Deduction</td>
+              </tr>
+              <tr>
+                <td>Declared Investments (80C / 80D / HRA / NPS)</td>
+                <td><strong>-{formatINR(totalOldDeclarations)}</strong></td>
+                <td>
+                  {regime === 'new'
+                    ? 'Blocked (No investment declarations under New Regime)'
+                    : 'Verified Old Regime Exemptions'}
+                </td>
+              </tr>
+              <tr>
+                <td>Net Taxable Income</td>
+                <td><strong>{formatINR(selectedTaxable)}</strong></td>
+                <td>Post Exemptions &amp; Standard Deduction</td>
+              </tr>
+              <tr>
+                <td>Estimated Annual Income Tax (incl. 4% Cess)</td>
+                <td><strong className="txt-blue">{formatINR(selectedTax)}</strong></td>
+                <td>Monthly TDS Deduction: {formatINR(monthlyTds)} / mo</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       )}
     </div>
   );
 }
 
-export function TaxInvestmentsView({ taxRegime, onSaveTaxRegime, onShowToast }) {
-  const [regime, setRegime] = useState(taxRegime || 'New Tax Regime (Default)');
-
-  useEffect(() => {
-    if (taxRegime) setRegime(taxRegime);
-  }, [taxRegime]);
-
-  return (
-    <div className="module-page">
-      <div className="module-header">
-        <div>
-          <h2>Tax & Investments (FY 2026–27)</h2>
-          <p>Review tax regime selection and investment declarations.</p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => {
-            if (onSaveTaxRegime) {
-              onSaveTaxRegime(regime);
-            } else {
-              onShowToast(`Tax declaration saved under ${regime}`);
-            }
-          }}
-        >
-          Save Declaration
-        </button>
-      </div>
-      <div className="two-col-grid">
-        <div className="hrms-card">
-          <div className="card-head"><h3>Tax Regime</h3></div>
-          <label className="modal-form">
-            Selected Regime
-            <select value={regime} onChange={(e) => setRegime(e.target.value)}>
-              <option>New Tax Regime (Default)</option>
-              <option>Old Tax Regime (80C + HRA)</option>
-            </select>
-          </label>
-          <p className="muted" style={{ marginTop: 12 }}>
-            Standard Deduction of ₹ 75,000 is automatically applied under the New Tax Regime.
-          </p>
-        </div>
-        <div className="hrms-card">
-          <div className="card-head"><h3>Declared Deductions</h3></div>
-          <div className="kv-grid">
-            <div><span>Section 80C (EPF / ELSS)</span><strong>₹ 1,50,000</strong></div>
-            <div><span>Section 80D (Health Insurance)</span><strong>₹ 25,000</strong></div>
-            <div><span>HRA Exemption</span><strong>₹ 1,80,000</strong></div>
-            <div><span>Estimated Monthly TDS</span><strong>₹ 12,810</strong></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ReimbursementsView({
-  personaKey,
-  reimbursements,
+  personaKey = 'employee',
+  reimbursements = [],
   onAddReimbursement,
-  onUpdateReimbursementStatus,
+  onUpdateStatus,
 }) {
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('Travel & Meals');
+  const isApprover = isApproverRole(personaKey);
+  const [showForm, setShowForm] = useState(false);
+  const [showSummarySheet, setShowSummarySheet] = useState(true);
 
-  const submit = (e) => {
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('Travel Request'); // 'Travel Request' | 'Leave' | 'Medical Expenses'
+  const [purpose, setPurpose] = useState('');
+  const [travelCity, setTravelCity] = useState('Bengaluru');
+  const [travelDates, setTravelDates] = useState('18 Dec - 20 Dec 2026');
+  const [amount, setAmount] = useState('');
+
+  const handleSubmit = (e) => {
     e.preventDefault();
-    onAddReimbursement({ title, amount: Number(amount), category });
+    if (!title || !amount) return;
+    onAddReimbursement({
+      title,
+      category,
+      purpose,
+      travelCity: category === 'Travel Request' ? travelCity : '—',
+      travelDates,
+      amount: Number(amount),
+      date: new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+    });
     setTitle('');
+    setPurpose('');
     setAmount('');
+    setShowForm(false);
   };
 
-  if (personaKey === 'admin') {
-    return (
-      <div className="module-page">
-        <div className="module-header">
-          <div>
-            <h2>Expense &amp; Reimbursement Approvals</h2>
-            <p>Review and approve employee travel, learning, and equipment expense claims.</p>
-          </div>
-        </div>
-        <div className="hrms-card">
-          <table className="hrms-table">
-            <thead>
-              <tr><th>ID</th><th>Expense</th><th>Category</th><th>Date</th><th>Amount</th><th>Status</th><th>Action</th></tr>
-            </thead>
-            <tbody>
-              {reimbursements.length === 0 ? (
-                <tr>
-                  <td colSpan="7">
-                    <div className="admin-empty-box">No expense claims awaiting approval.</div>
-                  </td>
-                </tr>
-              ) : (
-                reimbursements.map((r) => (
-                <tr key={r.id}>
-                  <td><strong>{r.id}</strong></td>
-                  <td>{r.title}</td>
-                  <td>{r.category}</td>
-                  <td>{r.date}</td>
-                  <td><strong>₹ {r.amount.toLocaleString('en-IN')}</strong></td>
-                  <td>
-                    <span className={r.status === 'Approved' ? 'pill-green' : r.status === 'Rejected' ? 'pill-red' : 'pill-amber'}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td>
-                    {r.status === 'Pending' ? (
-                      <div className="action-inline">
-                        <button type="button" className="icon-approve" onClick={() => onUpdateReimbursementStatus(r.id, 'Approved')} title="Approve">
-                          <CheckCircle2 size={16} />
-                        </button>
-                        <button type="button" className="icon-reject" onClick={() => onUpdateReimbursementStatus(r.id, 'Rejected')} title="Reject">
-                          <XCircle size={16} />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="muted">Completed</span>
-                    )}
-                  </td>
-                </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
+  const sumByCategory = (cat) =>
+    reimbursements
+      .filter((r) => r.category === cat)
+      .reduce((acc, r) => acc + Number(r.amount || 0), 0);
+
+  const totalClaimed = reimbursements.reduce((acc, r) => acc + Number(r.amount || 0), 0);
+  const totalApproved = reimbursements
+    .filter((r) => r.status === 'Approved')
+    .reduce((acc, r) => acc + Number(r.amount || 0), 0);
+  const totalPending = reimbursements
+    .filter((r) => r.status === 'Pending')
+    .reduce((acc, r) => acc + Number(r.amount || 0), 0);
 
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Reimbursements &amp; Expense Claims</h2>
-          <p>Submit travel, internet, or certification claims for approval.</p>
+          <h2>Reimbursements &amp; Claims (Travel Tour, Leave, Medical &amp; Summary Sheet)</h2>
+          <p>
+            Submit Travel Requests with Purpose of Tour, Leave/LTA claims, and Medical Expenses with live financial summary.
+          </p>
+        </div>
+        <div className="module-actions-row">
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={() => setShowSummarySheet((v) => !v)}
+          >
+            <FileSpreadsheet size={15} /> {showSummarySheet ? 'Hide' : 'View'} Summary Sheet
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setShowForm((v) => !v)}
+          >
+            <Plus size={15} /> New Travel / Expense Claim
+          </button>
         </div>
       </div>
-      <div className="two-col-grid">
-        <div className="hrms-card">
-          <div className="card-head"><h3>Claim History</h3></div>
-          <table className="hrms-table">
-            <thead>
-              <tr><th>ID</th><th>Expense</th><th>Category</th><th>Amount</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-              {reimbursements.length === 0 ? (
-                <tr>
-                  <td colSpan="5">
-                    <div className="admin-empty-box">No expense claims submitted yet.</div>
-                  </td>
-                </tr>
-              ) : (
-                reimbursements.map((r) => (
-                <tr key={r.id}>
-                  <td><strong>{r.id}</strong></td>
-                  <td>{r.title}</td>
-                  <td>{r.category}</td>
-                  <td>₹ {r.amount.toLocaleString('en-IN')}</td>
-                  <td>
-                    <span className={r.status === 'Approved' ? 'pill-green' : r.status === 'Rejected' ? 'pill-red' : 'pill-amber'}>
-                      {r.status}
-                    </span>
-                  </td>
-                </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
 
+      {/* Summary Sheet */}
+      {showSummarySheet && (
         <div className="hrms-card">
-          <div className="card-head"><h3>New Expense Claim</h3></div>
-          <form className="modal-form" onSubmit={submit}>
+          <div className="card-head">
+            <h3>
+              <FileSpreadsheet size={16} className="txt-blue" /> Reimbursement &amp; Tour Summary Sheet
+            </h3>
+            <span className="pill-green-soft">Total Approved: ₹ {totalApproved.toLocaleString('en-IN')}</span>
+          </div>
+          <div className="summary-sheet-grid">
+            <div className="sheet-kpi-box">
+              <span>Travel Request (Tour)</span>
+              <strong>₹ {sumByCategory('Travel Request').toLocaleString('en-IN')}</strong>
+            </div>
+            <div className="sheet-kpi-box">
+              <span>Leave / LTA Claims</span>
+              <strong>₹ {sumByCategory('Leave').toLocaleString('en-IN')}</strong>
+            </div>
+            <div className="sheet-kpi-box">
+              <span>Medical Expenses</span>
+              <strong>₹ {sumByCategory('Medical Expenses').toLocaleString('en-IN')}</strong>
+            </div>
+            <div className="sheet-kpi-box highlight">
+              <span>Total Claimed ({reimbursements.length}) · Pending ₹{totalPending.toLocaleString('en-IN')}</span>
+              <strong>₹ {totalClaimed.toLocaleString('en-IN')}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showForm && (
+        <form className="hrms-card inline-admin-form" onSubmit={handleSubmit}>
+          <div className="card-head">
+            <h3>
+              <Plane size={16} className="txt-blue" /> Submit Reimbursement / Travel Request Claim
+            </h3>
+          </div>
+          <div className="form-3col">
             <label>
-              Expense Title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Airport Cab" required />
-            </label>
-            <label>
-              Category
+              Claim Category
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option>Travel &amp; Meals</option>
-                <option>Learning &amp; Development</option>
-                <option>Home Office &amp; Internet</option>
+                <option value="Travel Request">Travel Request</option>
+                <option value="Leave">Leave (LTA / Encashment)</option>
+                <option value="Medical Expenses">Medical Expenses</option>
               </select>
             </label>
             <label>
-              Amount (₹)
-              <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+              Claim Title
+              <input
+                type="text"
+                placeholder="e.g., Bengaluru Client Review Tour"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
             </label>
-            <button type="submit" className="btn-primary">
-              <Plus size={14} /> Submit Claim
+            <label>
+              Amount (INR ₹)
+              <input
+                type="number"
+                placeholder="6500"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+            </label>
+          </div>
+
+          <div className="form-3col">
+            <label>
+              Purpose of Tour / Claim Justification
+              <input
+                type="text"
+                placeholder="e.g., Client QBR & onsite sprint kickoff"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value)}
+                required
+              />
+            </label>
+            {category === 'Travel Request' && (
+              <label>
+                Tour City
+                <input
+                  type="text"
+                  value={travelCity}
+                  onChange={(e) => setTravelCity(e.target.value)}
+                />
+              </label>
+            )}
+            <label>
+              Dates / Tour Window
+              <input
+                type="text"
+                value={travelDates}
+                onChange={(e) => setTravelDates(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="inline-form-actions">
+            <button type="button" className="btn-outline btn-xs" onClick={() => setShowForm(false)}>
+              Cancel
             </button>
-          </form>
-        </div>
+            <button type="submit" className="btn-primary btn-xs-pad">
+              Submit Claim
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="hrms-card">
+        <table className="hrms-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Category</th>
+              <th>Title &amp; Dates</th>
+              <th>Purpose of Tour / Claim</th>
+              <th>Amount</th>
+              <th>Status</th>
+              {isApprover && <th>Action</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {reimbursements.map((r) => (
+              <tr key={r.id}>
+                <td><strong>{r.id}</strong></td>
+                <td><span className="pill-blue-soft">{r.category}</span></td>
+                <td>
+                  <strong>{r.title}</strong>
+                  <div className="muted-xs">
+                    {r.travelCity && r.travelCity !== '—' ? `${r.travelCity} · ` : ''}
+                    {r.travelDates || r.date}
+                  </div>
+                </td>
+                <td>{r.purpose || 'Standard policy claim'}</td>
+                <td><strong>₹ {Number(r.amount).toLocaleString('en-IN')}</strong></td>
+                <td>
+                  <span
+                    className={
+                      r.status === 'Approved'
+                        ? 'pill-green'
+                        : r.status === 'Rejected'
+                        ? 'pill-red'
+                        : 'pill-amber'
+                    }
+                  >
+                    {r.status}
+                  </span>
+                </td>
+                {isApprover && (
+                  <td>
+                    {r.status === 'Pending' ? (
+                      <div className="action-btn-group">
+                        <button
+                          type="button"
+                          className="btn-xs btn-approve"
+                          onClick={() => onUpdateStatus(r.id, 'Approved')}
+                        >
+                          <CheckCircle2 size={13} /> Accept
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-xs btn-reject"
+                          onClick={() => onUpdateStatus(r.id, 'Rejected')}
+                        >
+                          <XCircle size={13} /> Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="muted-sm">Processed</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

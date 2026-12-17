@@ -3,12 +3,14 @@ import {
   X,
   FileText,
   ShieldCheck,
-  Download,
+  Smartphone,
   CheckCircle2,
   Upload,
   Users,
   Clock,
 } from 'lucide-react';
+import SecureDocumentGuard from '../common/SecureDocumentGuard';
+import { isAdminRole } from '../../data/demoAccounts';
 import { PolicyIcon, getPolicyCategoryClass } from '../../pages/policies/PolicyCenter';
 
 export function PolicyModal({
@@ -42,39 +44,46 @@ export function PolicyModal({
         </div>
 
         <div className="policy-modal-body">
-          <div className="policy-modal-badges">
-            <span className={`policy-cat-badge ${catCls}`}>{policy.category}</span>
-            {policy.isNew && <span className="policy-new-tag">New</span>}
-            <span className="pill-muted">Updated: {policy.updated}</span>
-          </div>
-
-          <p className="policy-summary">{policy.summary}</p>
-          <ul className="policy-points">
-            {(policy.points || []).map((pt, idx) => (
-              <li key={idx}>{pt}</li>
-            ))}
-          </ul>
-
-          {policy.pdfName && (
-            <div className="policy-modal-pdf-bar">
-              <div className="policy-pdf-info">
-                <FileText size={16} className="txt-blue" />
-                <div>
-                  <strong>{policy.pdfName}</strong>
-                  <span>Official Policy Document (PDF)</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn-outline btn-sm"
-                onClick={() => onDownloadToast?.(`Downloading ${policy.pdfName}...`)}
-              >
-                <Download size={13} /> Download PDF
-              </button>
+          <SecureDocumentGuard
+            title={policy.title}
+            employeeName={personaKey}
+            employeeId={currentEmployeeId}
+            mobileVerified={false}
+          >
+            <div className="policy-modal-badges">
+              <span className={`policy-cat-badge ${catCls}`}>{policy.category}</span>
+              {policy.isNew && <span className="policy-new-tag">New</span>}
+              <span className="pill-muted">Updated: {policy.updated}</span>
             </div>
-          )}
 
-          {personaKey === 'admin' && employees.length > 0 && (
+            <p className="policy-summary">{policy.summary}</p>
+            <ul className="policy-points">
+              {(policy.points || []).map((pt, idx) => (
+                <li key={idx}>{pt}</li>
+              ))}
+            </ul>
+
+            {policy.pdfName && (
+              <div className="policy-modal-pdf-bar">
+                <div className="policy-pdf-info">
+                  <FileText size={16} className="txt-blue" />
+                  <div>
+                    <strong>{policy.pdfName}</strong>
+                    <span>Official Policy Document (View-Only · Mobile Download Only)</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-outline btn-xs"
+                  onClick={() => onDownloadToast?.('Web PDF download restricted. Open Trusent Mobile App to save offline.')}
+                >
+                  <Smartphone size={13} /> Mobile App Only
+                </button>
+              </div>
+            )}
+          </SecureDocumentGuard>
+
+          {isAdminRole(personaKey) && employees.length > 0 && (
             <div className="policy-modal-ack-box">
               <div className="policy-ack-summary">
                 <Users size={14} className="txt-blue" />

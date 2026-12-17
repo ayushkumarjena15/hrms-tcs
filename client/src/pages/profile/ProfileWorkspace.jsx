@@ -196,19 +196,13 @@ export function DocumentsSectionPanel({
                     </span>
                   </div>
                   <div className="pf-doc-actions">
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      onClick={() => onShowToast(`Downloading ${doc.title} (${doc.size})...`)}
-                    >
-                      Download
-                    </button>
+                    <span className="pill-slate" title="Downloads enabled only in Mobile App">Mobile App Download</span>
                     <button
                       type="button"
                       className="btn-outline btn-sm"
                       onClick={() => onOpenDoc?.(doc)}
                     >
-                      View
+                      View Only
                     </button>
                   </div>
                 </div>
@@ -256,19 +250,13 @@ export function DocumentsSectionPanel({
                       <span className="pill-blue-soft">{doc.category}</span>
                     </div>
                     <div className="pf-doc-actions">
-                      <button
-                        type="button"
-                        className="btn-outline btn-sm"
-                        onClick={() => onShowToast(`Downloading ${doc.title} (${doc.size})...`)}
-                      >
-                        Download
-                      </button>
+                      <span className="pill-slate" title="Downloads enabled only in Mobile App">Mobile App Download</span>
                       <button
                         type="button"
                         className="btn-outline btn-sm"
                         onClick={() => onOpenDoc?.(doc)}
                       >
-                        View
+                        View Only
                       </button>
                     </div>
                   </div>

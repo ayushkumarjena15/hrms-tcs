@@ -1,573 +1,781 @@
-import React, { useState } from 'react';
-import { MapPin, ArrowRight, Plus, CalendarRange, X } from 'lucide-react';
-import { RocketWorkspaceArt } from '../../components/layout/BrandAssets';
-import { COMPANY, OCTOBER_2026_DAYS } from '../../data/mockHrmsData';
+import React, { useEffect, useState } from 'react';
+import {
+  CalendarCheck2,
+  CalendarDays,
+  CheckCircle2,
+  CheckSquare,
+  Clock,
+  LogIn,
+  LogOut,
+  MapPin,
+  Settings2,
+  ShieldAlert,
+  Sparkles,
+  Terminal,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
+import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
+import {
+  ATTENDANCE_CALENDAR_OCT,
+  ATTENDANCE_LOG_ROWS,
+  WEEKLY_ATTENDANCE_BARS,
+} from '../../data/mockHrmsData';
 
-function toOctIsoDate(day) {
-  return `2026-10-${String(day).padStart(2, '0')}`;
+const ALL_CITIES = ['Gurugram', 'Bengaluru', 'Mumbai'];
+
+function dayClass(status) {
+  if (status === 'present') return 'cal-present';
+  if (status === 'late') return 'cal-late';
+  if (status === 'absent') return 'cal-absent';
+  if (status === 'leave') return 'cal-leave';
+  if (status === 'holiday') return 'cal-holiday';
+  return 'cal-off';
 }
 
-function formatShortIsoDate(isoDate) {
-  if (!isoDate) return '';
-  const parts = isoDate.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
-  const [y, m, d] = parts;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
-function expandDateInterval(startIso, endIso, maxDays = 90) {
-  if (!startIso || !endIso) return [];
-  const sParts = startIso.split('-').map(Number);
-  const eParts = endIso.split('-').map(Number);
-  if (sParts.length !== 3 || eParts.length !== 3) return [];
-  const startMs = Date.UTC(sParts[0], sParts[1] - 1, sParts[2]);
-  const endMs = Date.UTC(eParts[0], eParts[1] - 1, eParts[2]);
-  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) return [];
-
-  const days = [];
-  const dayMs = 86400000;
-  const totalDays = Math.floor((endMs - startMs) / dayMs) + 1;
-  if (totalDays > maxDays) return [];
-
-  for (let i = 0; i < totalDays; i += 1) {
-    const cur = new Date(startMs + i * dayMs);
-    days.push(cur.toISOString().slice(0, 10));
-  }
-  return days;
-}
-
-const REG_MODE_OPTIONS = [
-  { id: 'single', label: 'Single' },
-  { id: 'multiple', label: 'Multiple' },
-  { id: 'interval', label: 'Date Interval' },
-];
-
-export function PunchAndAttendanceView({
-  persona,
+export default function AttendancePage({
+  activeSub = '',
+  personaKey = 'employee',
   punchState,
-  onPunchIn,
-  onPunchOut,
-  attendanceRegularizations,
+  punchLogs = [],
+  onTogglePunch,
+  attendanceConfig = { regularizationEnabled: true, allowSingle: true, allowMultiple: true, allowInterval: true, maxWindowHours: 48 },
+  onSaveAttendanceConfig,
+  onSendAttendanceCommand,
+  regularizations = [],
   onSubmitRegularization,
-  onWithdrawRegularization,
-  onShowToast,
+  onUpdateRegularizationStatus,
+  onDeleteRegularization,
 }) {
-  const [regMode, setRegMode] = useState('single');
-  const [singleDate, setSingleDate] = useState('2026-10-03');
-  const [multiDateDraft, setMultiDateDraft] = useState('2026-10-08');
-  const [multiDates, setMultiDates] = useState(['2026-10-03', '2026-10-07']);
-  const [intervalStart, setIntervalStart] = useState('2026-10-05');
-  const [intervalEnd, setIntervalEnd] = useState('2026-10-08');
-  const [intervalPickStep, setIntervalPickStep] = useState('start');
-  const [regSession, setRegSession] = useState('Missed Check-Out');
-  const [regularizeNote, setRegularizeNote] = useState('');
-  const [localRegHistory, setLocalRegHistory] = useState([]);
+  const isAdmin = isAdminRole(personaKey);
+  const isApprover = isApproverRole(personaKey);
 
-  const regHistory = Array.isArray(attendanceRegularizations)
-    ? attendanceRegularizations
-    : localRegHistory;
+  const [tab, setTab] = useState(activeSub === 'view-all' ? 'view-all' : 'overview');
+  const [statusFilter, setStatusFilter] = useState('All');
 
-  const octEntries = Object.entries(OCTOBER_2026_DAYS).slice(0, 14);
-  const intervalDates = expandDateInterval(intervalStart, intervalEnd);
-  const isIntervalInvalid =
-    Boolean(intervalStart && intervalEnd) && intervalEnd < intervalStart;
-
-  const pendingByDate = {};
-  regHistory.forEach((item) => {
-    item.dates.forEach((d) => {
-      pendingByDate[d] = item;
+  // View All & Multi-City / Multiple Check-In State
+  const [cityMode, setCityMode] = useState('multiple'); // 'one' | 'multiple'
+  const [oneCity, setOneCity] = useState('Gurugram');
+  const [selectedCities, setSelectedCities] = useState(['Gurugram', 'Bengaluru', 'Mumbai']);
+  const [selectedRowIds, setSelectedRowIds] = useState([]);
+  const [checkedPunches, setCheckedPunches] = useState(() => {
+    const map = {};
+    ATTENDANCE_LOG_ROWS.forEach((r) => {
+      (r.multipleCheckIns || []).forEach((mc) => {
+        map[mc.id] = Boolean(mc.verified);
+      });
     });
+    return map;
   });
+  const [selectedCalDay, setSelectedCalDay] = useState(ATTENDANCE_CALENDAR_OCT[27]);
 
-  const handleAddMultiDate = (isoDate) => {
-    if (!isoDate) return;
-    if (multiDates.includes(isoDate)) {
-      onShowToast(`${formatShortIsoDate(isoDate)} is already selected`);
-      return;
-    }
-    setMultiDates((prev) => [...prev, isoDate].sort());
-  };
+  // Regularization form state
+  const [regMode, setRegMode] = useState('single');
+  const [singleDate, setSingleDate] = useState('2026-10-26');
+  const [multiDateInput, setMultiDateInput] = useState('2026-10-21');
+  const [multiDates, setMultiDates] = useState(['2026-10-21', '2026-10-26']);
+  const [intervalFrom, setIntervalFrom] = useState('2026-10-26');
+  const [intervalTo, setIntervalTo] = useState('2026-10-28');
+  const [session, setSession] = useState('Full Day (10:00 AM - 06:00 PM)');
+  const [reason, setReason] = useState('');
 
-  const handleToggleMultiDate = (isoDate) => {
-    setMultiDates((prev) =>
-      prev.includes(isoDate)
-        ? prev.filter((d) => d !== isoDate)
-        : [...prev, isoDate].sort()
+  // Admin Policy Command Input
+  const [commandInput, setCommandInput] = useState('');
+
+  useEffect(() => {
+    if (activeSub === 'view-all') setTab('view-all');
+  }, [activeSub]);
+
+  const toggleMultiCity = (city) => {
+    setSelectedCities((prev) =>
+      prev.includes(city) ? (prev.length > 1 ? prev.filter((c) => c !== city) : prev) : [...prev, city]
     );
   };
 
-  const handleRowRegularizeClick = (isoDate) => {
-    if (regMode === 'single') {
-      setSingleDate(isoDate);
-      return;
-    }
-    if (regMode === 'multiple') {
-      handleToggleMultiDate(isoDate);
-      return;
-    }
-    if (intervalPickStep === 'start') {
-      setIntervalStart(isoDate);
-      if (intervalEnd && isoDate > intervalEnd) {
-        setIntervalEnd(isoDate);
-      }
-      setIntervalPickStep('end');
+  const filteredLogs = ATTENDANCE_LOG_ROWS.filter((row) => {
+    const matchStatus = statusFilter === 'All' || row.status === statusFilter;
+    const matchCity =
+      row.city === 'All Cities' ||
+      (cityMode === 'one' ? row.city === oneCity : selectedCities.includes(row.city));
+    return matchStatus && matchCity;
+  });
+
+  const allVisibleSelected =
+    filteredLogs.length > 0 && filteredLogs.every((row) => selectedRowIds.includes(row.id));
+
+  const toggleSelectAllTab = () => {
+    if (allVisibleSelected) {
+      setSelectedRowIds([]);
     } else {
-      if (intervalStart && isoDate < intervalStart) {
-        setIntervalEnd(intervalStart);
-        setIntervalStart(isoDate);
-      } else {
-        setIntervalEnd(isoDate);
-      }
-      setIntervalPickStep('start');
+      setSelectedRowIds(filteredLogs.map((r) => r.id));
     }
   };
 
-  const handleRegularizeSubmit = (e) => {
+  const toggleRowSelect = (id) => {
+    setSelectedRowIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleCheckInBox = (mcId) => {
+    setCheckedPunches((prev) => ({ ...prev, [mcId]: !prev[mcId] }));
+  };
+
+  const handleAddMultiDate = () => {
+    if (multiDateInput && !multiDates.includes(multiDateInput)) {
+      setMultiDates((prev) => [...prev, multiDateInput].sort());
+    }
+  };
+
+  const handleRegSubmit = (e) => {
     e.preventDefault();
-    const note = regularizeNote.trim();
-    if (!note) return;
-
-    let targetDates = [];
-    let summaryLabel = '';
-
+    if (!reason.trim() || !onSubmitRegularization) return;
+    let payload;
     if (regMode === 'single') {
-      if (!singleDate) {
-        onShowToast('Please choose a date for Single regularization');
-        return;
-      }
-      targetDates = [singleDate];
-      summaryLabel = formatShortIsoDate(singleDate);
+      payload = { mode: 'single', modeLabel: 'Single Date', dates: [singleDate], summary: singleDate, session, reason: reason.trim() };
     } else if (regMode === 'multiple') {
-      if (multiDates.length === 0) {
-        onShowToast('Select at least one date for Multiple regularization');
-        return;
-      }
-      targetDates = [...multiDates].sort();
-      summaryLabel = `${targetDates.length} date${targetDates.length > 1 ? 's' : ''} (${targetDates
-        .slice(0, 2)
-        .map(formatShortIsoDate)
-        .join(', ')}${targetDates.length > 2 ? ` +${targetDates.length - 2}` : ''})`;
+      if (multiDates.length === 0) return;
+      payload = { mode: 'multiple', modeLabel: `Multiple (${multiDates.length} dates)`, dates: multiDates, summary: multiDates.join(', '), session, reason: reason.trim() };
     } else {
-      if (isIntervalInvalid || intervalDates.length === 0) {
-        onShowToast('Please choose a valid From and To date interval (max 90 days)');
-        return;
-      }
-      targetDates = intervalDates;
-      summaryLabel = `${formatShortIsoDate(intervalStart)} → ${formatShortIsoDate(
-        intervalEnd
-      )} (${intervalDates.length} day${intervalDates.length > 1 ? 's' : ''})`;
+      payload = { mode: 'interval', modeLabel: 'Date Interval', dates: [intervalFrom, intervalTo], summary: `${intervalFrom} to ${intervalTo}`, session, reason: reason.trim() };
     }
+    onSubmitRegularization(payload);
+    setReason('');
+  };
 
-    const modeMeta = REG_MODE_OPTIONS.find((m) => m.id === regMode)?.label || regMode;
-    const newEntry = {
-      id: `REG-${Date.now()}`,
-      employeeId: persona?.id || 'EMP1001',
-      mode: regMode,
-      modeLabel: modeMeta,
-      dates: targetDates,
-      summary: summaryLabel,
-      session: regSession,
-      reason: note,
-      status: 'Pending',
-    };
-
-    if (onSubmitRegularization) {
-      onSubmitRegularization(newEntry);
-    } else {
-      setLocalRegHistory((prev) => [newEntry, ...prev]);
-      onShowToast(`${modeMeta} regularization submitted: ${summaryLabel}`);
-    }
-    setRegularizeNote('');
+  const handleCommandSubmit = (e) => {
+    e.preventDefault();
+    if (!commandInput.trim()) return;
+    onSendAttendanceCommand?.(commandInput.trim());
+    setCommandInput('');
   };
 
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Punch In / Punch Out & Attendance</h2>
-          <p>{COMPANY.shift} · {COMPANY.officeAddress}</p>
+          <h2>Attendance, Full Calendar &amp; Multi-City Logs</h2>
+          <p>
+            Biometric punches, View-All multi-city check-in verification, Full Monthly Calendar, and configurable regularization rules.
+          </p>
         </div>
-      </div>
-
-      <div className="hrms-card checkin-hero-card">
-        <div className="checkin-hero-left">
-          <div className="hero-date-row">
-            <strong>Wed, 11 Nov 2026</strong>
-            <span className="pill-blue-soft">{COMPANY.shift}</span>
-          </div>
-          <div className="hero-stats-row">
-            <div><span>First Check In</span><strong>{punchState.checkInTime || '—'}</strong></div>
-            <div><span>Last Check Out</span><strong>{punchState.checkOutTime || '—'}</strong></div>
-            <div><span>Total Working Hours</span><strong>{punchState.totalHours || '00h 00m'}</strong></div>
-          </div>
-          <div className="dark-pill-bar">
-            {punchState.isCheckedIn ? (
-              <button type="button" className="white-pill-btn danger-text" onClick={onPunchOut}>
-                Check Out <ArrowRight size={15} />
-              </button>
-            ) : (
-              <button type="button" className="white-pill-btn" onClick={onPunchIn}>
-                Check In <ArrowRight size={15} />
-              </button>
-            )}
-            <span className="pill-bar-status">
-              <MapPin size={14} /> {persona.workLocation} · {punchState.isCheckedIn ? 'Active Shift' : 'Not Checked In'}
-            </span>
-          </div>
-        </div>
-        <div className="checkin-hero-art">
-          <RocketWorkspaceArt />
-        </div>
-      </div>
-
-      <div className="two-col-grid reg-split-grid">
-        <div className="hrms-card">
-          <div className="card-head reg-card-head">
-            <div>
-              <h3>October 2026 Attendance Logs</h3>
-              <p className="muted-sm">Regularize directly behind Status using Single, Multiple, or Date Interval</p>
-            </div>
-            <div className="tab-pills reg-mode-pills" role="tablist" aria-label="Regularization selection mode">
-              {REG_MODE_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={regMode === m.id}
-                  className={regMode === m.id ? 'active' : ''}
-                  onClick={() => setRegMode(m.id)}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="reg-table-wrap">
-            <table className="hrms-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Check In</th>
-                  <th>Check Out</th>
-                  <th>Hours</th>
-                  <th>Status</th>
-                  <th>Regularization</th>
-                </tr>
-              </thead>
-              <tbody>
-                {octEntries.length === 0 ? (
-                  <tr>
-                    <td colSpan="6">
-                      <div className="admin-empty-box">
-                        No attendance logs recorded yet. Check in above or submit a regularization request on the right.
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  octEntries.map(([day, info]) => {
-                  const isoDate = toOctIsoDate(day);
-                  const pendingReq = pendingByDate[isoDate];
-                  const isSingleSelected = regMode === 'single' && singleDate === isoDate;
-                  const isMultiSelected = regMode === 'multiple' && multiDates.includes(isoDate);
-                  const isIntervalSelected = regMode === 'interval' && intervalDates.includes(isoDate);
-                  const isRowSelected =
-                    !pendingReq && (isSingleSelected || isMultiSelected || isIntervalSelected);
-
-                  let actionLabel = 'Single Pick';
-                  if (regMode === 'single') {
-                    actionLabel = isSingleSelected ? 'Selected' : 'Regularize';
-                  } else if (regMode === 'multiple') {
-                    actionLabel = isMultiSelected ? 'Added' : '+ Multi';
-                  } else {
-                    if (isoDate === intervalStart && isoDate === intervalEnd) {
-                      actionLabel = 'From / To';
-                    } else if (isoDate === intervalStart) {
-                      actionLabel = 'From Date';
-                    } else if (isoDate === intervalEnd) {
-                      actionLabel = 'To Date';
-                    } else if (isIntervalSelected) {
-                      actionLabel = 'In Interval';
-                    } else {
-                      actionLabel = intervalPickStep === 'start' ? 'Set From' : 'Set To';
-                    }
-                  }
-
-                  return (
-                    <tr key={day} className={isRowSelected ? 'reg-row-selected' : ''}>
-                      <td>{day} Oct 2026</td>
-                      <td>{info.in || '—'}</td>
-                      <td>{info.out || '—'}</td>
-                      <td>{info.hours || '—'}</td>
-                      <td>
-                        <span className={`status-badge ${info.status}`}>
-                          {info.note || info.status}
-                        </span>
-                      </td>
-                      <td className="reg-action-cell">
-                        {pendingReq ? (
-                          <span
-                            className="pill-amber reg-pending-pill"
-                            title={`${pendingReq.modeLabel} · ${pendingReq.session}: ${pendingReq.reason}`}
-                          >
-                            Pending · {pendingReq.modeLabel}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`btn-xs reg-row-btn ${isRowSelected ? 'active' : ''}`}
-                            onClick={() => handleRowRegularizeClick(isoDate)}
-                          >
-                            {actionLabel}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="hrms-card">
-          <div className="card-head reg-card-head">
-            <div>
-              <h3>Request Attendance Regularization</h3>
-              <p className="muted-sm">Choose Single, Multiple, or Date Interval punch correction</p>
-            </div>
-            <span className="pill-blue-soft reg-mode-badge">
-              <CalendarRange size={13} /> {REG_MODE_OPTIONS.find((m) => m.id === regMode)?.label}
-            </span>
-          </div>
-
-          <div className="tab-pills reg-form-tabs" role="tablist" aria-label="Regularization request type">
-            {REG_MODE_OPTIONS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="tab"
-                aria-selected={regMode === m.id}
-                className={regMode === m.id ? 'active' : ''}
-                onClick={() => setRegMode(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          <form className="modal-form reg-form" onSubmit={handleRegularizeSubmit}>
-            {regMode === 'single' && (
-              <label>
-                Select Date (Single)
-                <input
-                  type="date"
-                  value={singleDate}
-                  onChange={(e) => setSingleDate(e.target.value)}
-                  required
-                />
-              </label>
-            )}
-
-            {regMode === 'multiple' && (
-              <div className="reg-mode-box">
-                <label>
-                  Add Multiple Dates
-                  <div className="reg-multi-input-row">
-                    <input
-                      type="date"
-                      value={multiDateDraft}
-                      onChange={(e) => setMultiDateDraft(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      onClick={() => handleAddMultiDate(multiDateDraft)}
-                    >
-                      <Plus size={14} /> Add Date
-                    </button>
-                  </div>
-                </label>
-                <div className="reg-chip-list">
-                  {multiDates.length === 0 ? (
-                    <span className="muted-sm">
-                      No dates added yet. Click &quot;+ Multi&quot; behind Status or use &quot;+ Add Date&quot;.
-                    </span>
-                  ) : (
-                    multiDates.map((d) => (
-                      <span key={d} className="reg-date-chip">
-                        {formatShortIsoDate(d)}
-                        <button
-                          type="button"
-                          aria-label={`Remove ${formatShortIsoDate(d)}`}
-                          onClick={() => handleToggleMultiDate(d)}
-                        >
-                          <X size={12} />
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-
-            {regMode === 'interval' && (
-              <div className="reg-mode-box">
-                <div className="two-col-mini">
-                  <label>
-                    From Date
-                    <input
-                      type="date"
-                      value={intervalStart}
-                      onChange={(e) => {
-                        setIntervalStart(e.target.value);
-                        setIntervalPickStep('end');
-                      }}
-                      required
-                    />
-                  </label>
-                  <label>
-                    To Date
-                    <input
-                      type="date"
-                      value={intervalEnd}
-                      onChange={(e) => {
-                        setIntervalEnd(e.target.value);
-                        setIntervalPickStep('start');
-                      }}
-                      required
-                    />
-                  </label>
-                </div>
-                <div className="reg-interval-meta">
-                  {isIntervalInvalid ? (
-                    <span className="reg-error-text">To Date must be on or after From Date.</span>
-                  ) : intervalDates.length === 0 ? (
-                    <span className="reg-error-text">Interval cannot exceed 90 days.</span>
-                  ) : (
-                    <span className="pill-blue-soft">
-                      {intervalDates.length} day{intervalDates.length > 1 ? 's' : ''} in interval (
-                      {formatShortIsoDate(intervalStart)} – {formatShortIsoDate(intervalEnd)})
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <label>
-              Regularization Type
-              <select value={regSession} onChange={(e) => setRegSession(e.target.value)}>
-                <option value="Missed Check-In">Missed Check-In (09:30 AM)</option>
-                <option value="Missed Check-Out">Missed Check-Out (06:30 PM)</option>
-                <option value="Full Day / Both Punches">Full Day / Both Punches</option>
-                <option value="Client Site / On Duty">Client Site / On Duty</option>
-              </select>
-            </label>
-
-            <label>
-              Reason / Missed Punch Note
-              <textarea
-                rows="3"
-                placeholder="e.g., Client meeting at Gurgaon site, missed biometric punch-in..."
-                value={regularizeNote}
-                onChange={(e) => setRegularizeNote(e.target.value)}
-                required
-              />
-            </label>
-
-            <button type="submit" className="btn-primary">
-              Submit {REG_MODE_OPTIONS.find((m) => m.id === regMode)?.label} Regularization
+        <div className="module-actions-row">
+          <div className="subtab-bar">
+            <button
+              type="button"
+              className={tab === 'overview' ? 'subtab-btn active' : 'subtab-btn'}
+              onClick={() => setTab('overview')}
+            >
+              <CalendarCheck2 size={14} /> Overview &amp; Regularize
             </button>
-          </form>
+            <button
+              type="button"
+              className={tab === 'view-all' ? 'subtab-btn active' : 'subtab-btn'}
+              onClick={() => setTab('view-all')}
+            >
+              <CalendarDays size={14} /> View All &amp; Full Calendar
+            </button>
+          </div>
+          <button
+            type="button"
+            className={punchState.isCheckedIn ? 'btn-checkout' : 'btn-checkin'}
+            onClick={() => onTogglePunch('Gurugram Office')}
+          >
+            {punchState.isCheckedIn ? (
+              <>
+                <LogOut size={15} /> Check Out
+              </>
+            ) : (
+              <>
+                <LogIn size={15} /> Check In
+              </>
+            )}
+          </button>
+        </div>
+      </div>
 
-          {regHistory.length > 0 && (
-            <div className="reg-history-section">
-              <div className="reg-history-head">
-                <strong>Submitted Regularizations ({regHistory.length})</strong>
+      {tab === 'overview' ? (
+        <>
+          {/* Admin Configurable Regularization Policy Engine */}
+          {isAdmin && (
+            <div className="hrms-card admin-rule-command-card">
+              <div className="card-head">
+                <h3>
+                  <Settings2 size={16} className="txt-blue" /> Attendance Regularization Policy Configurator (Admin)
+                </h3>
+                <button
+                  type="button"
+                  className={attendanceConfig.regularizationEnabled ? 'btn-primary btn-xs-pad' : 'btn-outline btn-xs'}
+                  onClick={() =>
+                    onSaveAttendanceConfig?.({
+                      ...attendanceConfig,
+                      regularizationEnabled: !attendanceConfig.regularizationEnabled,
+                      policyNote: !attendanceConfig.regularizationEnabled
+                        ? 'Attendance regularization enabled by Company Admin.'
+                        : 'Attendance regularization DISABLED (company does not follow regularization).',
+                    })
+                  }
+                >
+                  {attendanceConfig.regularizationEnabled
+                    ? 'Status: ENABLED (Click to Disable)'
+                    : 'Status: DISABLED (Click to Enable)'}
+                </button>
               </div>
-              <div className="reg-history-list">
-                {regHistory.map((item) => (
-                  <div key={item.id} className="reg-history-item">
-                    <div className="reg-history-top">
-                      <span className="pill-blue-soft">{item.modeLabel}</span>
-                      <span className="pill-amber">{item.status}</span>
+
+              <div className="reg-config-grid">
+                <label className="reg-toggle-chip">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(attendanceConfig.allowSingle)}
+                    onChange={(e) =>
+                      onSaveAttendanceConfig?.({ ...attendanceConfig, allowSingle: e.target.checked })
+                    }
+                  />
+                  <span>Allow Single Date</span>
+                </label>
+                <label className="reg-toggle-chip">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(attendanceConfig.allowMultiple)}
+                    onChange={(e) =>
+                      onSaveAttendanceConfig?.({ ...attendanceConfig, allowMultiple: e.target.checked })
+                    }
+                  />
+                  <span>Allow Multiple Dates</span>
+                </label>
+                <label className="reg-toggle-chip">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(attendanceConfig.allowInterval)}
+                    onChange={(e) =>
+                      onSaveAttendanceConfig?.({ ...attendanceConfig, allowInterval: e.target.checked })
+                    }
+                  />
+                  <span>Allow Date Interval</span>
+                </label>
+                <label className="reg-window-select">
+                  <span>Allowed Window (Hrs):</span>
+                  <select
+                    value={attendanceConfig.maxWindowHours || 48}
+                    onChange={(e) =>
+                      onSaveAttendanceConfig?.({
+                        ...attendanceConfig,
+                        maxWindowHours: Number(e.target.value),
+                      })
+                    }
+                  >
+                    <option value={24}>24 Hours</option>
+                    <option value={48}>48 Hours</option>
+                    <option value={72}>72 Hours</option>
+                    <option value={168}>7 Days (168h)</option>
+                  </select>
+                </label>
+              </div>
+
+              <form className="command-bar-form" onSubmit={handleCommandSubmit}>
+                <Terminal size={16} className="txt-blue" />
+                <input
+                  type="text"
+                  placeholder='Enter policy command (e.g. "disable regularization", "enable regularization", "set 72h", "disable interval")'
+                  value={commandInput}
+                  onChange={(e) => setCommandInput(e.target.value)}
+                />
+                <button type="submit" className="btn-primary btn-xs-pad">
+                  Apply Command
+                </button>
+              </form>
+              <div className="muted-xs" style={{ marginTop: 6 }}>
+                Active Policy: {attendanceConfig.policyNote}
+              </div>
+            </div>
+          )}
+
+          {/* Live Status Card */}
+          <div className="att-status-card hrms-card">
+            <div className="att-status-block">
+              <span className="muted-xs">Current Shift Status</span>
+              <div className="att-status-value">
+                <span className={`dot ${punchState.isCheckedIn ? 'dot-green' : 'dot-amber'}`} />
+                <strong>{punchState.isCheckedIn ? 'Checked In (Active)' : 'Checked Out'}</strong>
+              </div>
+            </div>
+            <div className="att-status-block">
+              <span className="muted-xs">Today Check-In</span>
+              <strong>{punchState.checkInTime || '—'}</strong>
+            </div>
+            <div className="att-status-block">
+              <span className="muted-xs">Regularization Mode</span>
+              <strong className={attendanceConfig.regularizationEnabled ? 'txt-green' : 'txt-red'}>
+                {attendanceConfig.regularizationEnabled
+                  ? `Enabled (${attendanceConfig.maxWindowHours || 48}h window)`
+                  : 'Disabled by Company'}
+              </strong>
+            </div>
+            <div className="att-status-block">
+              <span className="muted-xs">Work Hours</span>
+              <strong>{punchState.totalHours || '09h 02m avg'}</strong>
+            </div>
+          </div>
+
+          <div className="att-two-col">
+            <div className="hrms-card">
+              <div className="card-head">
+                <h3>Weekly Work Hours</h3>
+                <span className="pill-blue-soft">Target: 9h / day</span>
+              </div>
+              <div className="bar-chart-wrap">
+                {WEEKLY_ATTENDANCE_BARS.map((bar) => (
+                  <div key={bar.day} className="bar-col">
+                    <div className="bar-val">{bar.hours}h</div>
+                    <div className="bar-track">
+                      <div
+                        className={`bar-fill ${bar.status === 'Late' ? 'bar-amber' : 'bar-green'}`}
+                        style={{ height: `${Math.min(100, (bar.hours / 10) * 100)}%` }}
+                      />
                     </div>
-                    <div className="reg-history-dates">{item.summary}</div>
-                    <div className="reg-history-meta">
-                      <span>{item.session}</span>
-                      <span>·</span>
-                      <span>{item.reason}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-xs reg-withdraw-btn"
-                      onClick={() => {
-                        if (onWithdrawRegularization) {
-                          onWithdrawRegularization(item);
-                        } else {
-                          setLocalRegHistory((prev) => prev.filter((r) => r.id !== item.id));
-                          onShowToast(`Withdrew ${item.modeLabel.toLowerCase()} regularization request`);
-                        }
-                      }}
-                    >
-                      Withdraw
-                    </button>
+                    <div className="bar-lbl">{bar.day}</div>
                   </div>
                 ))}
               </div>
             </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
-export function AdminAttendanceMonitorView({ employees }) {
-  return (
-    <div className="module-page">
-      <div className="module-header">
-        <div>
-          <h2>Organization Attendance Monitor</h2>
-          <p>Live shift check-ins across Gurugram &amp; Remote employees.</p>
-        </div>
-      </div>
-      <div className="hrms-card">
-        <table className="hrms-table">
-          <thead>
-            <tr><th>Employee</th><th>Department</th><th>Location</th><th>Check-In Time</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            {employees.length === 0 ? (
-              <tr>
-                <td colSpan="5">
-                  <div className="admin-empty-box">No employee attendance records yet.</div>
-                </td>
-              </tr>
-            ) : (
-              employees.map((e) => (
-                <tr key={e.id}>
-                  <td><strong>{e.name}</strong> <span className="muted">({e.id})</span></td>
-                  <td>{e.department}</td>
-                  <td>{e.location}</td>
-                  <td>{e.checkIn}</td>
-                  <td>
-                    <span className={`status-badge ${e.status === 'Present' ? 'present' : e.status === 'Late' ? 'late' : 'absent'}`}>
-                      {e.status}
+            <div className="hrms-card">
+              <div className="card-head">
+                <h3>Today&apos;s Punch Trail</h3>
+                <Clock size={16} className="muted-ico" />
+              </div>
+              <div className="punch-trail-list">
+                {punchLogs.map((log, i) => (
+                  <div key={log.id || i} className="punch-trail-row">
+                    <span className={log.action === 'Check-In' ? 'pill-green' : 'pill-amber'}>
+                      {log.action}
                     </span>
-                  </td>
-                </tr>
-              ))
+                    <strong>{log.time}</strong>
+                    <span className="muted-sm">
+                      <MapPin size={12} /> {log.location}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Configurable Regularization Section */}
+          <div className="hrms-card reg-card">
+            <div className="card-head">
+              <h3>
+                <CalendarCheck2 size={16} className="txt-blue" /> Attendance Regularization
+              </h3>
+              <div className="reg-mode-pills">
+                {attendanceConfig.allowSingle && (
+                  <button
+                    type="button"
+                    className={`reg-mode-btn ${regMode === 'single' ? 'active' : ''}`}
+                    onClick={() => setRegMode('single')}
+                    disabled={!attendanceConfig.regularizationEnabled}
+                  >
+                    Single Date
+                  </button>
+                )}
+                {attendanceConfig.allowMultiple && (
+                  <button
+                    type="button"
+                    className={`reg-mode-btn ${regMode === 'multiple' ? 'active' : ''}`}
+                    onClick={() => setRegMode('multiple')}
+                    disabled={!attendanceConfig.regularizationEnabled}
+                  >
+                    Multiple Dates
+                  </button>
+                )}
+                {attendanceConfig.allowInterval && (
+                  <button
+                    type="button"
+                    className={`reg-mode-btn ${regMode === 'interval' ? 'active' : ''}`}
+                    onClick={() => setRegMode('interval')}
+                    disabled={!attendanceConfig.regularizationEnabled}
+                  >
+                    Date Interval
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!attendanceConfig.regularizationEnabled ? (
+              <div className="reg-disabled-banner">
+                <ShieldAlert size={18} />
+                <div>
+                  <strong>Attendance Regularization Disabled</strong>
+                  <p>{attendanceConfig.policyNote || 'This organization does not permit post-punch regularization.'}</p>
+                </div>
+              </div>
+            ) : (
+              <form className="reg-form-grid" onSubmit={handleRegSubmit}>
+                <div className="reg-inputs-col">
+                  {regMode === 'single' && (
+                    <label>
+                      Select Date
+                      <input type="date" value={singleDate} onChange={(e) => setSingleDate(e.target.value)} required />
+                    </label>
+                  )}
+
+                  {regMode === 'multiple' && (
+                    <div className="reg-multi-wrap">
+                      <label>
+                        Add Dates
+                        <div className="reg-multi-add-row">
+                          <input type="date" value={multiDateInput} onChange={(e) => setMultiDateInput(e.target.value)} />
+                          <button type="button" className="btn-outline btn-xs-pad" onClick={handleAddMultiDate}>
+                            + Add Date
+                          </button>
+                        </div>
+                      </label>
+                      <div className="reg-date-chips">
+                        {multiDates.map((d) => (
+                          <span key={d} className="reg-date-chip">
+                            {d}
+                            <button
+                              type="button"
+                              onClick={() => setMultiDates((prev) => prev.filter((x) => x !== d))}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {regMode === 'interval' && (
+                    <div className="form-2col">
+                      <label>
+                        From Date
+                        <input type="date" value={intervalFrom} onChange={(e) => setIntervalFrom(e.target.value)} required />
+                      </label>
+                      <label>
+                        To Date
+                        <input type="date" value={intervalTo} min={intervalFrom} onChange={(e) => setIntervalTo(e.target.value)} required />
+                      </label>
+                    </div>
+                  )}
+
+                  <label>
+                    Session / Shift Window
+                    <select value={session} onChange={(e) => setSession(e.target.value)}>
+                      <option>Full Day (10:00 AM - 06:00 PM)</option>
+                      <option>First Half (10:00 AM - 02:00 PM)</option>
+                      <option>Second Half (02:00 PM - 06:00 PM)</option>
+                      <option>Missed Check-In Correction</option>
+                      <option>Missed Check-Out Correction</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="reg-reason-col">
+                  <label>
+                    Reason for Regularization
+                    <textarea
+                      rows={3}
+                      placeholder="e.g., Client visit, biometric sync delay, or WFH..."
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <div className="reg-submit-row">
+                    <span className="muted-xs">Window: {attendanceConfig.maxWindowHours || 48} hrs</span>
+                    <button type="submit" className="btn-primary">
+                      Submit Regularization Request
+                    </button>
+                  </div>
+                </div>
+              </form>
             )}
-          </tbody>
-        </table>
-      </div>
+
+            <div className="reg-history-wrap">
+              <h4>Submitted Regularization Requests ({regularizations.length})</h4>
+              {regularizations.length === 0 ? (
+                <div className="admin-empty-box">No regularization requests submitted yet.</div>
+              ) : (
+                <table className="hrms-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Mode</th>
+                      <th>Dates</th>
+                      <th>Session</th>
+                      <th>Reason</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {regularizations.map((r) => (
+                      <tr key={r.id}>
+                        <td><strong>{r.id}</strong></td>
+                        <td><span className="pill-blue-soft">{r.modeLabel}</span></td>
+                        <td>{r.summary}</td>
+                        <td>{r.session}</td>
+                        <td>{r.reason}</td>
+                        <td>
+                          <span className={r.status === 'Approved' ? 'pill-green' : r.status === 'Rejected' ? 'pill-red' : 'pill-amber'}>
+                            {r.status}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="action-btn-group">
+                            {isApprover && r.status === 'Pending' && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn-xs btn-approve"
+                                  onClick={() => onUpdateRegularizationStatus?.(r.id, 'Approved')}
+                                >
+                                  <CheckCircle2 size={12} /> Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-xs btn-reject"
+                                  onClick={() => onUpdateRegularizationStatus?.(r.id, 'Rejected')}
+                                >
+                                  <XCircle size={12} /> Reject
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              className="btn-outline btn-xs btn-danger-ghost"
+                              onClick={() => onDeleteRegularization?.(r.id)}
+                              title="Delete"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </>
+      ) : (
+        /* VIEW ALL & FULL CALENDAR TAB */
+        <div className="att-view-all-stack">
+          {/* Interactive Full Monthly Calendar */}
+          <div className="hrms-card">
+            <div className="card-head">
+              <h3>
+                <CalendarDays size={16} className="txt-blue" /> Full Monthly Calendar — October 2026
+              </h3>
+              <div className="cal-legend-inline">
+                <span className="legend-dot-pill fixed">Present</span>
+                <span className="legend-dot-pill optional">Late</span>
+                <span className="legend-dot-pill red">Absent</span>
+                <span className="legend-dot-pill blue">Leave</span>
+                <span className="legend-dot-pill purple">Holiday</span>
+              </div>
+            </div>
+            <div className="full-cal-split">
+              <div className="full-cal-grid-wrap">
+                <div className="cal-weekdays">
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                    <span key={d}>{d}</span>
+                  ))}
+                </div>
+                <div className="cal-days-grid full-cal-cells">
+                  {[1, 2, 3, 4].map((empty) => (
+                    <span key={`e-${empty}`} className="cal-empty" />
+                  ))}
+                  {ATTENDANCE_CALENDAR_OCT.map((cell) => (
+                    <button
+                      key={cell.day}
+                      type="button"
+                      className={`cal-day full ${dayClass(cell.status)} ${selectedCalDay?.day === cell.day ? 'selected' : ''}`}
+                      onClick={() => setSelectedCalDay(cell)}
+                    >
+                      <span>{cell.day}</span>
+                      <small>{cell.hours !== '—' ? cell.hours : cell.status}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {selectedCalDay && (
+                <div className="full-cal-inspector">
+                  <span className="pill-blue-soft">{selectedCalDay.day} October 2026</span>
+                  <h4>{selectedCalDay.note}</h4>
+                  <div className="inspector-kv">
+                    <div><span>Status</span><strong className="cap">{selectedCalDay.status}</strong></div>
+                    <div><span>Check-In</span><strong>{selectedCalDay.inTime}</strong></div>
+                    <div><span>Check-Out</span><strong>{selectedCalDay.outTime}</strong></div>
+                    <div><span>Total Duration</span><strong>{selectedCalDay.hours}</strong></div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* View All Table with Top Select All Tab, Date, Holiday, Location, Multiple Check-ins Checkboxes, 1 or Multiple Cities */}
+          <div className="hrms-card">
+            <div className="viewall-toolbar">
+              <div className="viewall-top-select-tab">
+                <button
+                  type="button"
+                  className={`select-all-top-tab ${allVisibleSelected ? 'active' : ''}`}
+                  onClick={toggleSelectAllTab}
+                >
+                  <CheckSquare size={15} />
+                  <span>Select All ({selectedRowIds.length}/{filteredLogs.length})</span>
+                </button>
+                <div className="filter-chips">
+                  {['All', 'Present', 'Late', 'Absent', 'Holiday'].map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className={statusFilter === f ? 'chip active' : 'chip'}
+                      onClick={() => setStatusFilter(f)}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="city-filter-panel">
+                <div className="city-mode-toggle">
+                  <button
+                    type="button"
+                    className={cityMode === 'one' ? 'btn-primary btn-xs-pad' : 'btn-outline btn-xs'}
+                    onClick={() => setCityMode('one')}
+                  >
+                    One City
+                  </button>
+                  <button
+                    type="button"
+                    className={cityMode === 'multiple' ? 'btn-primary btn-xs-pad' : 'btn-outline btn-xs'}
+                    onClick={() => setCityMode('multiple')}
+                  >
+                    Multiple Cities
+                  </button>
+                </div>
+
+                {cityMode === 'one' ? (
+                  <select value={oneCity} onChange={(e) => setOneCity(e.target.value)} className="city-select">
+                    {ALL_CITIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="multi-city-checks">
+                    {ALL_CITIES.map((c) => (
+                      <label key={c} className="multi-city-pill">
+                        <input
+                          type="checkbox"
+                          checked={selectedCities.includes(c)}
+                          onChange={() => toggleMultiCity(c)}
+                        />
+                        <span>{c}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <table className="hrms-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 42 }}>
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllTab}
+                      aria-label="Select All Attendance Rows"
+                    />
+                  </th>
+                  <th>Date &amp; Day</th>
+                  <th>Holiday</th>
+                  <th>Location / City</th>
+                  <th>Multiple Check-Ins (Checkboxes)</th>
+                  <th>Hours</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredLogs.map((row) => (
+                  <tr key={row.id} className={selectedRowIds.includes(row.id) ? 'row-selected' : ''}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={selectedRowIds.includes(row.id)}
+                        onChange={() => toggleRowSelect(row.id)}
+                      />
+                    </td>
+                    <td>
+                      <strong>{row.date}</strong>
+                      <div className="muted-xs">{row.day}</div>
+                    </td>
+                    <td>
+                      {row.holiday !== '—' ? (
+                        <div>
+                          <strong>{row.holiday}</strong>
+                          <div>
+                            <span className={row.holidayType === 'Optional' ? 'pill-amber' : 'pill-green-soft'}>
+                              {row.holidayType}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="muted-xs">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <strong>{row.city}</strong>
+                      <div className="muted-xs">
+                        <MapPin size={11} /> {row.location}
+                      </div>
+                    </td>
+                    <td>
+                      {row.multipleCheckIns?.length ? (
+                        <div className="multi-checkin-stack">
+                          {row.multipleCheckIns.map((mc) => (
+                            <label key={mc.id} className="multi-checkin-cb">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(checkedPunches[mc.id])}
+                                onChange={() => toggleCheckInBox(mc.id)}
+                              />
+                              <span>{mc.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted-xs">Holiday (No Punch)</span>
+                      )}
+                    </td>
+                    <td><strong>{row.work}</strong></td>
+                    <td>
+                      <span
+                        className={
+                          row.status === 'Present'
+                            ? 'pill-green'
+                            : row.status === 'Late' || row.status === 'Optional Holiday'
+                            ? 'pill-amber'
+                            : row.status === 'Holiday'
+                            ? 'pill-blue-soft'
+                            : 'pill-red'
+                        }
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

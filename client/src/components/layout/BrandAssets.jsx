@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CalendarDays, Flag, Sparkles, TreePine } from 'lucide-react';
 
 /**
  * Trusent Consulting Pvt. Ltd. geometric emblem inside a crisp circular badge.
@@ -234,4 +235,20 @@ export function RocketWorkspaceArt() {
       <path d="M20 86C22 78 26 75 31 75C36 75 40 78 42 86" fill="#4f46e5" />
     </svg>
   );
+}
+
+export function BrandLogo({ size = 'md', variant = 'light' }) {
+  const px = size === 'sm' ? 28 : size === 'lg' ? 48 : 36;
+  return <HrmsBadgeIcon size={px} variant={variant} />;
+}
+
+export function QrCodeGraphic({ size = 56, code = 'EMP1001' }) {
+  return <QrCodeSvg size={size} code={code} />;
+}
+
+export function HolidayIcon({ type = 'national', size = 22 }) {
+  if (type === 'diwali') return <Sparkles size={size} className="txt-amber" />;
+  if (type === 'christmas') return <TreePine size={size} className="txt-green" />;
+  if (type === 'newyear') return <CalendarDays size={size} className="txt-blue" />;
+  return <Flag size={size} className="txt-blue" />;
 }

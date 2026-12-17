@@ -1,580 +1,572 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
-  Megaphone,
-  Plus,
+  LogIn,
+  LogOut,
   MapPin,
-  ChevronLeft,
-  ChevronRight,
-  Cake,
-  Award,
+  Clock,
+  CalendarDays,
+  Heart,
   Sparkles,
-  FileCheck2,
+  Wallet,
   CalendarPlus,
   Send,
-  Download,
-  UserCog,
-  Flame,
-  Flag,
-  Trees,
-  PartyPopper,
+  Eye,
+  QrCode,
+  Smartphone,
+  PhoneCall,
+  Droplets,
+  CheckCircle2,
+  ShieldCheck,
+  UserCheck,
+  X,
 } from 'lucide-react';
-import { HrmsBadgeIcon, EmployeeAvatar, QrCodeSvg } from '../layout/BrandAssets';
-import { CompanyPoliciesCard } from '../../pages/policies/PolicyCenter';
 import {
-  COMPANY,
+  ATTENDANCE_CALENDAR_OCT,
   ATTENDANCE_OVERVIEW_MONTHS,
-  OCTOBER_2026_DAYS,
-  EMPLOYEE_DOCUMENTS,
-  HOLIDAYS,
-  CELEBRATIONS,
-  PAYSLIPS,
+  EMPLOYEE_PROFILE,
+  PAYSLIP_DATA,
+  QUICK_LINKS,
 } from '../../data/mockHrmsData';
+import { formatINR } from '../../pages/finance/FinancePages';
+import { CompanyPoliciesCard, NoticeBoardCard } from '../../pages/policies/PolicyCenter';
+import { BrandLogo, EmployeeAvatar, HolidayIcon, QrCodeGraphic } from '../layout/BrandAssets';
 
-function AttendanceOverviewCompact({ stats }) {
-  const total = stats.present + stats.late + stats.absent + stats.weeklyOff || 1;
-  const activePct = (((stats.present + stats.late) / total) * 100).toFixed(1);
-
-  const items = [
-    { key: 'present', label: 'Present', value: stats.present, cls: 'present' },
-    { key: 'late', label: 'Late', value: stats.late, cls: 'late' },
-    { key: 'absent', label: 'Absent', value: stats.absent, cls: 'absent' },
-    { key: 'weeklyOff', label: 'W. Off', value: stats.weeklyOff, cls: 'off' },
-  ];
-
-  return (
-    <div className="att-compact-overview">
-      <div className="att-compact-top">
-        <div className="att-total-box">
-          <strong>{stats.workingDays}</strong>
-          <span>Working Days</span>
-        </div>
-        <span className="pill-green">{activePct}% Attendance</span>
-      </div>
-
-      <div className="att-stat-chips">
-        {items.map((item) => (
-          <div key={item.key} className={`att-stat-chip ${item.cls}`}>
-            <div className="att-chip-head">
-              <i className={`att-chip-dot ${item.cls}`} />
-              <strong className="att-chip-val">{item.value}</strong>
-            </div>
-            <span className="att-chip-lbl">{item.label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function HolidayIcon({ type }) {
-  if (type === 'diwali') return <Flame size={15} className="hol-ico amber" />;
-  if (type === 'national') return <Flag size={15} className="hol-ico green" />;
-  if (type === 'christmas') return <Trees size={15} className="hol-ico emerald" />;
-  return <PartyPopper size={15} className="hol-ico blue" />;
+function statusClass(status) {
+  if (status === 'present') return 'cal-present';
+  if (status === 'late') return 'cal-late';
+  if (status === 'absent') return 'cal-absent';
+  if (status === 'leave') return 'cal-leave';
+  if (status === 'holiday') return 'cal-holiday';
+  return 'cal-off';
 }
 
 export default function DashboardView({
   persona,
+  personaKey,
+  currentEmployeeId = 'EMP1001',
+  employees = [],
   punchState,
-  onPunchIn,
-  onPunchOut,
-  leaveBalances,
-  policies = [],
-  announcements = [],
+  onTogglePunch,
+  onPunchLogOpen,
   onNavigate,
-  onOpenApplyLeave,
-  onOpenRaiseRequest,
-  onOpenPayslip,
+  leaveBalances = [],
+  holidays = [],
+  celebrations = [],
+  onWish,
+  announcements = [],
+  policies = [],
+  mobileVerified = false,
+  onVerifyMobileDevice,
   onOpenPolicy,
   onToggleAcknowledgePolicy,
-  onOpenDoc,
-  onOpenAnnouncements,
-  onSendWish,
-  wishedIds,
+  onOpenAddPolicy,
+  onEditPolicy,
+  onDeletePolicy,
+  onOpenAckList,
+  onQuickUploadPdf,
+  onOpenModal,
 }) {
-  const [overviewMonth, setOverviewMonth] = useState('October 2026');
-  const [calendarMonthIdx, setCalendarMonthIdx] = useState(0); // 0 = Oct 2026, 1 = Nov 2026
-  const [selectedDay, setSelectedDay] = useState(28);
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
-  const [now, setNow] = useState(() => new Date());
+  const [selectedOverviewMonth, setSelectedOverviewMonth] = useState('oct');
+  const [selectedDay, setSelectedDay] = useState(
+    ATTENDANCE_CALENDAR_OCT.find((d) => d.day === 28)
+  );
+  const [showMobileScanner, setShowMobileScanner] = useState(false);
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const activeMonthStats =
+    ATTENDANCE_OVERVIEW_MONTHS.find((m) => m.key === selectedOverviewMonth) ||
+    ATTENDANCE_OVERVIEW_MONTHS[2];
 
-  const stats = ATTENDANCE_OVERVIEW_MONTHS[overviewMonth];
+  const handleQuickAction = (action) => {
+    if (action === 'leave') onOpenModal('applyLeave');
+    else if (action === 'request') onOpenModal('raiseRequest');
+    else if (action === 'payslip') onOpenModal('payslip');
+    else if (action === 'mobileVerify') setShowMobileScanner(true);
+  };
 
-  const latestPayslip = PAYSLIPS[0];
+  const renderQuickIcon = (icon) => {
+    if (icon === 'calendar') return <CalendarPlus size={18} />;
+    if (icon === 'send') return <Send size={18} />;
+    if (icon === 'eye') return <Eye size={18} />;
+    return <QrCode size={18} />;
+  };
 
-  // Calendar setup for Oct 2026 (Thu start -> Sep 28,29,30) and Nov 2026 (Sun start -> Oct 26..31)
-  const calendarMeta =
-    calendarMonthIdx === 0
-      ? { label: 'October 2026', shortLabel: 'Oct 2026', leadingEmpty: 3, daysCount: 31, prevDays: [28, 29, 30] }
-      : { label: 'November 2026', shortLabel: 'Nov 2026', leadingEmpty: 6, daysCount: 30, prevDays: [26, 27, 28, 29, 30, 31] };
+  const totalRemainingLeave = leaveBalances.reduce(
+    (s, b) => s + Math.max(0, Number(b.total) + Number(b.carryForward || 0) - Number(b.used)),
+    0
+  );
 
-  const formattedTime = now.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
+  const managerCeleb = celebrations.find((c) => c.isManager);
+  const reporteeCelebs = celebrations.filter((c) => !c.isManager);
+
   return (
-    <div className="dashboard-container">
-      {/* Header Row */}
-      <div className="dash-header">
-        <div>
-          <h1 className="dash-greeting">Good Morning, {persona.firstName}! 👋</h1>
-          <p className="dash-subtitle">Here&apos;s what&apos;s happening in your workspace today.</p>
-        </div>
-        <div className="dash-header-actions">
-          <button type="button" className="btn-outline" onClick={onOpenAnnouncements}>
-            <Megaphone size={15} />
-            <span>Announcements</span>
-          </button>
-          <div className="dropdown-wrap">
-            <button
-              type="button"
-              className="btn-outline primary-outline"
-              onClick={() => setQuickMenuOpen((v) => !v)}
-            >
-              <Plus size={15} />
-              <span>Add Quick Action</span>
-            </button>
-            {quickMenuOpen && (
-              <div className="dropdown-panel quick-action-menu">
-                <button
-                  type="button"
-                  className="dropdown-action"
-                  onClick={() => {
-                    setQuickMenuOpen(false);
-                    onOpenApplyLeave();
-                  }}
-                >
-                  <CalendarPlus size={15} /> Apply for Leave
-                </button>
-                <button
-                  type="button"
-                  className="dropdown-action"
-                  onClick={() => {
-                    setQuickMenuOpen(false);
-                    onOpenRaiseRequest();
-                  }}
-                >
-                  <Send size={15} /> Raise HR Request
-                </button>
-                <button
-                  type="button"
-                  className="dropdown-action"
-                  onClick={() => {
-                    setQuickMenuOpen(false);
-                    if (latestPayslip) {
-                      onOpenPayslip(latestPayslip);
-                    } else {
-                      onNavigate('payslips');
-                    }
-                  }}
-                >
-                  <Download size={15} /> View Latest Payslip
-                </button>
-                <button
-                  type="button"
-                  className="dropdown-action"
-                  onClick={() => {
-                    setQuickMenuOpen(false);
-                    onNavigate('personal-profile');
-                  }}
-                >
-                  <UserCog size={15} /> Update Profile
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Row 1: Digital ID | Punch In/Out | Attendance Overview | Celebrations */}
-      <section className="dash-row-2">
-        {/* Digital ID Card */}
-        <div className="hrms-card id-wrapper-card">
-          <div className="card-head">
-            <h3>Digital ID Card</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('digital-id')}>
-              Expand
-            </button>
-          </div>
-          <div className="digital-id-shell" onClick={() => onNavigate('digital-id')} role="button" tabIndex={0}>
-            <div className="id-top-strip">
-              <HrmsBadgeIcon variant="dark" size={28} />
-              <div className="id-company">
-                <span className="id-comp-name">{COMPANY.name}</span>
-                <span className="id-comp-sub">HRMS Portal · Digital ID</span>
-              </div>
-            </div>
-            <div className="id-inner-white">
-              <div className="id-bio-row">
-                <div className="id-photo-stage-wrap">
-                  <EmployeeAvatar persona={persona} size={86} popOut />
-                </div>
-                <div className="id-bio-fields">
-                  <div className="id-emp-name">{persona.name}</div>
-                  <div className="id-field-lbl">Employee ID</div>
-                  <div className="id-field-val">{persona.id}</div>
-                  <div className="id-field-lbl">Designation</div>
-                  <div className="id-field-val">{persona.designation}</div>
-                  <div className="id-field-lbl">Department</div>
-                  <div className="id-field-val">{persona.department}</div>
-                </div>
-              </div>
-              <div className="id-qr-row">
-                <QrCodeSvg size={44} code={persona.id} />
-                <div className="id-qr-meta">
-                  <span>Scan to Verify</span>
-                  <span className="id-blood">Blood: {persona.bloodGroup}</span>
-                </div>
-              </div>
-            </div>
-            <div className="id-bottom-valid">Valid Till : {persona.validTill}</div>
-          </div>
-        </div>
-
-        {/* Punch In / Punch Out */}
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>Punch In / Punch Out</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('punch')}>
-              View All
-            </button>
+    <div className="dashboard-grid">
+      <section className="dash-row-1">
+        {/* Employee Card + Scan QR + Mobile App + Emergency No + Separate Blood Group */}
+        <div className="hrms-card employee-card">
+          <div className="emp-card-banner">
+            <BrandLogo size="sm" />
+            <div className="emp-badge-chip">{persona.designation}</div>
           </div>
 
-          <div className="punch-clock-strip">
-            <span className="live-dot" />
-            <span>{formattedTime}</span>
-            <span className="clock-shift">General Shift</span>
-          </div>
-
-          <div className="punch-details">
-            <div className="punch-row">
-              <span>Today&apos;s Status</span>
-              <strong className={punchState.isCheckedIn ? 'txt-green' : 'txt-amber'}>
-                {punchState.isCheckedIn ? 'Checked In' : 'Checked Out'}
-              </strong>
-            </div>
-            <div className="punch-row">
-              <span>Check In Time</span>
-              <strong>{punchState.checkInTime || '—'}</strong>
-            </div>
-            <div className="punch-row">
-              <span>Location</span>
-              <strong className="loc-val">
-                <MapPin size={13} /> {persona.workLocation}
-              </strong>
-            </div>
-          </div>
-
-          <div className="punch-actions">
-            <button
-              type="button"
-              className={`punch-btn punch-in ${punchState.isCheckedIn ? 'disabled-soft' : ''}`}
-              onClick={onPunchIn}
-              disabled={punchState.isCheckedIn}
-            >
-              Punch In
-            </button>
-            <button
-              type="button"
-              className={`punch-btn punch-out ${!punchState.isCheckedIn ? 'disabled-soft' : ''}`}
-              onClick={onPunchOut}
-              disabled={!punchState.isCheckedIn}
-            >
-              Punch Out
-            </button>
-          </div>
-
-          <div className="punch-footer-note">
-            Last Punch Out : {punchState.lastPunchOut || '—'}
-          </div>
-        </div>
-
-        {/* Attendance Overview & Calendar (Combined in one card) */}
-        <div className="hrms-card att-overview-cal-card">
-          <div className="card-head">
-            <h3>Attendance Overview</h3>
-            <div className="cal-pill-nav">
-              <button
-                type="button"
-                className="cal-nav-btn"
-                onClick={() => {
-                  setCalendarMonthIdx(0);
-                  setOverviewMonth('October 2026');
-                }}
-                disabled={calendarMonthIdx === 0}
-                aria-label="Previous month"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span className="cal-pill-label">{calendarMeta.shortLabel}</span>
-              <button
-                type="button"
-                className="cal-nav-btn"
-                onClick={() => {
-                  setCalendarMonthIdx(1);
-                  setOverviewMonth('November 2026');
-                  setSelectedDay((d) => Math.min(d, 30));
-                }}
-                disabled={calendarMonthIdx === 1}
-                aria-label="Next month"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-
-          <AttendanceOverviewCompact stats={stats} />
-
-          <div className="att-in-card-cal">
-            <div className="cal-grid cal-weekdays">
-              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-                <span key={`${d}-${i}`}>{d}</span>
-              ))}
-            </div>
-
-            <div className="cal-grid cal-heatmap-days">
-              {Array.from({ length: calendarMeta.leadingEmpty }).map((_, idx) => (
-                <span key={`empty-${idx}`} className="cal-tile muted">
-                  {calendarMeta.prevDays[idx] || ''}
+          <div className="emp-card-profile">
+            <EmployeeAvatar persona={persona} size={68} animated popOut />
+            <div className="emp-card-identity">
+              <h2>{persona.name}</h2>
+              <p>
+                {persona.employeeId || EMPLOYEE_PROFILE.empId} · {persona.department}
+              </p>
+              <div className="emp-card-tags">
+                <span className="pill-green-soft">
+                  <MapPin size={12} /> {EMPLOYEE_PROFILE.location}
                 </span>
-              ))}
-              {Array.from({ length: calendarMeta.daysCount }).map((_, idx) => {
-                const dayNum = idx + 1;
-                const info = calendarMonthIdx === 0 ? OCTOBER_2026_DAYS[dayNum] : null;
-                const status = info?.status || (dayNum % 7 === 0 ? 'weeklyOff' : 'present');
-                const isSelected = dayNum === selectedDay;
-                return (
-                  <button
-                    key={dayNum}
-                    type="button"
-                    className={`cal-tile ${status} ${isSelected ? 'selected' : ''}`}
-                    onClick={() => setSelectedDay(dayNum)}
-                    title={`${dayNum} ${calendarMeta.label}: ${info?.note || status}`}
-                  >
-                    {dayNum}
-                  </button>
-                );
-              })}
+                <span className={`pill-${mobileVerified ? 'green-soft' : 'amber'}`}>
+                  <Smartphone size={12} /> {mobileVerified ? 'Mobile App Verified' : 'Mobile Pending'}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="card-foot-center">
-            <button type="button" className="card-link" onClick={() => onNavigate('attendance-calendar')}>
-              View Full Calendar
+          {/* Dedicated Emergency Number & Separate Blood Group strip */}
+          <div className="emp-vital-strip">
+            <div className="emp-vital-box emergency">
+              <span className="emp-vital-label">
+                <PhoneCall size={13} /> Emergency No.
+              </span>
+              <strong>{persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}</strong>
+            </div>
+            <div className="emp-vital-box blood">
+              <span className="emp-vital-label">
+                <Droplets size={13} /> Blood Group
+              </span>
+              <strong className="blood-badge">{persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}</strong>
+            </div>
+          </div>
+
+          {/* Scan for Mobile Verification & Mobile App CTA */}
+          <div className="emp-mobile-scan-bar">
+            <button
+              type="button"
+              className="emp-qr-mini-btn"
+              onClick={() => setShowMobileScanner(true)}
+              title="Scan QR with Trusent Mobile App"
+            >
+              <QrCodeGraphic size={44} />
+              <div>
+                <strong>
+                  <QrCode size={13} /> Scan Employee Card QR
+                </strong>
+                <span>For Mobile App Verification &amp; Offline PDF Access</span>
+              </div>
             </button>
+            <button
+              type="button"
+              className="btn-outline btn-xs"
+              onClick={() => onNavigate('digital-id')}
+            >
+              <Smartphone size={13} /> Digital ID &amp; App
+            </button>
+          </div>
+
+          <div className="emp-punch-panel">
+            <div className="punch-times">
+              <div>
+                <span className="muted-xs">Status</span>
+                <strong className={punchState.isCheckedIn ? 'txt-green' : 'txt-amber'}>
+                  {punchState.isCheckedIn ? 'Checked In' : 'Checked Out'}
+                </strong>
+              </div>
+              <div>
+                <span className="muted-xs">Check-In</span>
+                <strong>{punchState.checkInTime || '—'}</strong>
+              </div>
+              <div>
+                <span className="muted-xs">Worked</span>
+                <strong>{punchState.totalHours || '06h 14m'}</strong>
+              </div>
+            </div>
+
+            <div className="punch-actions">
+              <button
+                type="button"
+                className={punchState.isCheckedIn ? 'btn-checkout' : 'btn-checkin'}
+                onClick={() => onTogglePunch('Gurugram Office')}
+              >
+                {punchState.isCheckedIn ? (
+                  <>
+                    <LogOut size={15} /> Check Out
+                  </>
+                ) : (
+                  <>
+                    <LogIn size={15} /> Check In
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="btn-outline btn-xs-pad"
+                onClick={onPunchLogOpen}
+              >
+                <Clock size={14} /> Punch Log
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Celebrations */}
+        {/* Combined Attendance Overview (3 Months Data) + Calendar + View Full Calendar */}
+        <div className="hrms-card combined-attendance-card">
+          <div className="card-head">
+            <h3>
+              <CalendarDays size={16} className="txt-blue" /> Attendance Overview (3-Month View) &amp; Calendar
+            </h3>
+            <div className="card-head-actions">
+              <button
+                type="button"
+                className="btn-outline btn-xs"
+                onClick={() => onNavigate('attendance', 'view-all')}
+              >
+                View Full Calendar &rarr;
+              </button>
+            </div>
+          </div>
+
+          {/* 3 Months Data Switcher Strip */}
+          <div className="three-month-strip">
+            {ATTENDANCE_OVERVIEW_MONTHS.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                className={`three-month-pill ${selectedOverviewMonth === m.key ? 'active' : ''}`}
+                onClick={() => setSelectedOverviewMonth(m.key)}
+              >
+                <strong>{m.shortLabel}</strong>
+                <span>
+                  {m.present}P · {m.late}L · {m.absent}A · {m.avgHours}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="combined-att-grid">
+            <div className="combined-att-bars">
+              <div className="combined-subhead">
+                <strong>{activeMonthStats.month}</strong>
+                <span className="muted-xs">Avg {activeMonthStats.avgHours} / day</span>
+              </div>
+
+              <div className="att-bar-row">
+                <span>Present</span>
+                <div className="att-track">
+                  <div className="att-fill green" style={{ width: `${(activeMonthStats.present / 24) * 100}%` }} />
+                </div>
+                <strong>{activeMonthStats.present}d</strong>
+              </div>
+              <div className="att-bar-row">
+                <span>Leave</span>
+                <div className="att-track">
+                  <div className="att-fill blue" style={{ width: `${(activeMonthStats.leave / 24) * 100}%` }} />
+                </div>
+                <strong>{activeMonthStats.leave}d</strong>
+              </div>
+              <div className="att-bar-row">
+                <span>Late</span>
+                <div className="att-track">
+                  <div className="att-fill amber" style={{ width: `${Math.max(8, (activeMonthStats.late / 24) * 100)}%` }} />
+                </div>
+                <strong>{activeMonthStats.late}d</strong>
+              </div>
+              <div className="att-bar-row">
+                <span>Absent</span>
+                <div className="att-track">
+                  <div className="att-fill red" style={{ width: `${Math.max(4, (activeMonthStats.absent / 24) * 100)}%` }} />
+                </div>
+                <strong>{activeMonthStats.absent}d</strong>
+              </div>
+              <div className="att-bar-row">
+                <span>Week Off / Hol</span>
+                <div className="att-track">
+                  <div className="att-fill slate" style={{ width: `${((activeMonthStats.weekOff + activeMonthStats.holiday) / 24) * 100}%` }} />
+                </div>
+                <strong>{activeMonthStats.weekOff + activeMonthStats.holiday}d</strong>
+              </div>
+
+              {selectedDay && (
+                <div className="selected-day-inline-strip">
+                  <strong>{selectedDay.day} Oct:</strong> {selectedDay.note} ({selectedDay.hours})
+                </div>
+              )}
+            </div>
+
+            <div className="mini-calendar-box">
+              <div className="cal-weekdays">
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                  <span key={i}>{d}</span>
+                ))}
+              </div>
+              <div className="cal-days-grid">
+                {[1, 2, 3, 4].map((empty) => (
+                  <span key={`e-${empty}`} className="cal-empty" />
+                ))}
+                {ATTENDANCE_CALENDAR_OCT.map((cell) => (
+                  <button
+                    key={cell.day}
+                    type="button"
+                    className={`cal-day ${statusClass(cell.status)} ${selectedDay?.day === cell.day ? 'selected' : ''}`}
+                    onClick={() => setSelectedDay(cell)}
+                    title={`${cell.day} Oct — ${cell.note}`}
+                  >
+                    {cell.day}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Row 2: Leaves, Manager & Reportee Celebrations, Location Holidays */}
+      <section className="dash-row-2">
         <div className="hrms-card">
           <div className="card-head">
-            <h3>Celebrations</h3>
+            <h3>
+              <CalendarPlus size={16} className="txt-blue" /> Leave Summary
+            </h3>
+            <button type="button" className="card-link" onClick={() => onNavigate('leaves')}>
+              Tracker ({totalRemainingLeave.toFixed(1)}d Left)
+            </button>
+          </div>
+          <div className="leave-mini-list">
+            {leaveBalances.slice(0, 3).map((b) => {
+              const avail = Math.max(0, Number(b.total) + Number(b.carryForward || 0) - Number(b.used));
+              return (
+                <div key={b.id} className="leave-mini-row">
+                  <div>
+                    <strong>{b.type}</strong>
+                    <span className="muted-xs">
+                      Credited: {b.total}d · CF: {b.carryForward || 0}d · Used: {b.used}d
+                    </span>
+                  </div>
+                  <span className="pill-green-soft">{avail.toFixed(1)} left</span>
+                </div>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="btn-primary btn-full"
+            onClick={() => onOpenModal('applyLeave')}
+          >
+            + Apply Leave (Shows Approvers)
+          </button>
+        </div>
+
+        {/* Celebrations: Manager Birthday + Reportees reporting to Manager */}
+        <div className="hrms-card">
+          <div className="card-head">
+            <h3>
+              <Sparkles size={16} className="txt-amber" /> Celebrations (Manager &amp; Team)
+            </h3>
             <button type="button" className="card-link" onClick={() => onNavigate('celebrations')}>
               View All
             </button>
           </div>
 
-          <div className="celebration-list">
-            {CELEBRATIONS.length === 0 ? (
-              <div className="admin-empty-box">No upcoming celebrations.</div>
-            ) : (
-              CELEBRATIONS.slice(0, 2).map((cel) => {
-                const wished = wishedIds.includes(cel.id);
-                return (
-                  <div key={cel.id} className={`celebration-item ${cel.type}`}>
-                    <div className="cel-top">
-                      <span className="cel-badge">
-                        {cel.type === 'birthday' ? <Cake size={14} /> : <Award size={14} />}
-                        {cel.title}
-                      </span>
-                      <Sparkles size={14} className="cel-sparkle" />
-                    </div>
-                    <div className="cel-person-row">
-                      <div
-                        className="cel-avatar"
-                        style={{ background: cel.avatarBg, color: cel.avatarColor }}
-                      >
-                        {cel.person
-                          .split(' ')
-                          .map((n) => n[0])
-                          .join('')}
-                      </div>
-                      <div className="cel-meta">
-                        <div className="cel-name">{cel.person}</div>
-                        <div className="cel-sub">
-                          {cel.role} {cel.when !== 'Today' ? `· ${cel.when}` : ''}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className={`wish-btn ${wished ? 'wished' : ''}`}
-                        onClick={() => onSendWish(cel)}
-                        disabled={wished}
-                      >
-                        {wished ? 'Wished ✓' : 'Wish'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Row 3: Leave Tracker | Employee Documents | Holiday Calendar */}
-      <section className="dash-row-3">
-        {/* Leave Tracker (2x2 Radial Balance Tiles) */}
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>Leave Tracker</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('leave')}>
-              View All
-            </button>
-          </div>
-          <div className="leave-tile-grid">
-            {leaveBalances.map((lv, idx) => {
-              const palette = [
-                { stroke: '#1d4ed8', soft: '#eff6ff', pillBg: '#dbeafe', text: '#1d4ed8' },
-                { stroke: '#4f46e5', soft: '#eef2ff', pillBg: '#e0e7ff', text: '#4338ca' },
-                { stroke: '#d97706', soft: '#fffbeb', pillBg: '#fef3c7', text: '#b45309' },
-                { stroke: '#0284c7', soft: '#f0f9ff', pillBg: '#e0f2fe', text: '#0369a1' },
-              ][idx % 4];
-              const remaining = Math.max(0, lv.total - lv.used);
-              const pctUsed = Math.min(100, (lv.used / lv.total) * 100);
-              const r = 16;
-              const circ = 2 * Math.PI * r;
-              const dash = (pctUsed / 100) * circ;
-              return (
-                <button
-                  key={lv.id}
-                  type="button"
-                  className="leave-mini-card"
-                  style={{ background: palette.soft }}
-                  onClick={onOpenApplyLeave}
-                >
-                  <div className="lmc-top">
-                    <span className="lmc-code" style={{ background: palette.pillBg, color: palette.text }}>
-                      {lv.code}
-                    </span>
-                    <svg width="40" height="40" viewBox="0 0 40 40" className="lmc-ring">
-                      <circle cx="20" cy="20" r={r} fill="none" stroke="#e2e8f0" strokeWidth="4" />
-                      <circle
-                        cx="20"
-                        cy="20"
-                        r={r}
-                        fill="none"
-                        stroke={palette.stroke}
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeDasharray={`${dash} ${circ - dash}`}
-                        transform="rotate(-90 20 20)"
-                      />
-                      <text x="20" y="23" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#13223b">
-                        {Math.round(pctUsed)}%
-                      </text>
-                    </svg>
-                  </div>
-                  <div className="lmc-title">{lv.type}</div>
-                  <div className="lmc-stats">
-                    <strong>{remaining.toFixed(1)}d left</strong>
-                    <span>{lv.used.toFixed(1)}/{lv.total.toFixed(1)}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <div className="card-foot-action">
-            <button type="button" className="btn-soft-blue" onClick={onOpenApplyLeave}>
-              <CalendarPlus size={14} /> Apply for Leave
-            </button>
-          </div>
-        </div>
-
-        {/* Employee Documents */}
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>Employee Documents</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('documents')}>
-              View All
-            </button>
-          </div>
-          <div className="doc-list">
-            {EMPLOYEE_DOCUMENTS.length === 0 ? (
-              <div className="admin-empty-box">No employee documents added yet.</div>
-            ) : (
-              EMPLOYEE_DOCUMENTS.map((doc) => (
-                <button
-                  key={doc.id}
-                  type="button"
-                  className="doc-row"
-                  onClick={() => onOpenDoc(doc)}
-                >
-                  <span className="doc-ico" style={{ background: `${doc.color}16`, color: doc.color }}>
-                    <FileCheck2 size={15} />
+          {managerCeleb && (
+            <div className="celeb-manager-highlight">
+              <div className="celeb-avatar" style={{ background: managerCeleb.color }}>
+                {managerCeleb.initials}
+              </div>
+              <div className="celeb-info">
+                <div className="celeb-badge-line">
+                  <span className="pill-blue-soft">
+                    <UserCheck size={11} /> Manager Birthday
                   </span>
-                  <span className="doc-title">{doc.title}</span>
-                  <span className="doc-date">{doc.date}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Holiday Calendar */}
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>Holiday Calendar</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('holidays')}>
-              View All
-            </button>
-          </div>
-          <div className="holiday-list">
-            {HOLIDAYS.length === 0 ? (
-              <div className="admin-empty-box">No holidays scheduled yet.</div>
-            ) : (
-              HOLIDAYS.slice(0, 4).map((h) => (
-                <div key={h.id} className="holiday-row">
-                  <span className="hol-ico-wrap">
-                    <HolidayIcon type={h.icon} />
-                  </span>
-                  <span className="hol-name">{h.name}</span>
-                  <span className="hol-date">{h.date}</span>
+                  <span className="muted-xs">{managerCeleb.date}</span>
                 </div>
-              ))
-            )}
+                <strong>{managerCeleb.name}</strong>
+                <span>{managerCeleb.event}</span>
+              </div>
+              <button
+                type="button"
+                className={`wish-btn ${managerCeleb.wished ? 'sent' : ''}`}
+                disabled={managerCeleb.wished}
+                onClick={() => onWish(managerCeleb.id)}
+              >
+                <Heart size={13} /> {managerCeleb.wished ? 'Sent' : 'Wish'}
+              </button>
+            </div>
+          )}
+
+          <div className="celeb-list">
+            {reporteeCelebs.slice(0, 2).map((c) => (
+              <div key={c.id} className="celeb-row">
+                <div className="celeb-avatar sm" style={{ background: c.color }}>
+                  {c.initials}
+                </div>
+                <div className="celeb-info">
+                  <strong>{c.name}</strong>
+                  <span>{c.role} · {c.date}</span>
+                </div>
+                <button
+                  type="button"
+                  className={`wish-btn ${c.wished ? 'sent' : ''}`}
+                  disabled={c.wished}
+                  onClick={() => onWish(c.id)}
+                >
+                  <Heart size={12} /> {c.wished ? 'Sent' : 'Wish'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="hrms-card">
+          <div className="card-head">
+            <h3>
+              <CalendarDays size={16} className="txt-green" /> Location Holidays
+            </h3>
+            <button type="button" className="card-link" onClick={() => onNavigate('leaves', 'holidays')}>
+              All Holidays
+            </button>
+          </div>
+          <div className="holiday-peek-list">
+            {holidays.slice(0, 3).map((h) => (
+              <div key={h.id} className="holiday-peek-row">
+                <HolidayIcon type={h.icon} />
+                <div className="holiday-peek-info">
+                  <strong>{h.name}</strong>
+                  <span>
+                    {h.date} · {h.city || 'All Cities'}
+                  </span>
+                </div>
+                <span className={h.type === 'Optional' ? 'pill-amber' : 'pill-green-soft'}>
+                  {h.type || 'Fixed'}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Row 4: Company Policies (top 5 policies + View All) */}
-      <section className="dash-row-policies">
-        <CompanyPoliciesCard
-          policies={policies}
-          personaKey="employee"
-          currentEmployeeId={persona.id}
-          onOpenPolicy={onOpenPolicy}
-          onToggleAcknowledge={onToggleAcknowledgePolicy}
-          onViewAll={() => onNavigate('policy')}
-          limit={5}
+      {/* Row 3: Notice Board, Payroll Summary (View-Only), Quick Links */}
+      <section className="dash-row-3">
+        <NoticeBoardCard
+          announcements={announcements}
+          personaKey={personaKey}
+          onOpenAnnouncements={() => onOpenModal('announcements')}
+          onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
         />
+
+        <div className="hrms-card payroll-peek-card">
+          <div className="card-head">
+            <h3>
+              <Wallet size={16} className="txt-blue" /> Payroll Summary
+            </h3>
+            <button type="button" className="card-link" onClick={() => onNavigate('payroll')}>
+              Open Payroll Suite
+            </button>
+          </div>
+          <div className="payroll-peek-body">
+            <div>
+              <span className="muted-xs">{PAYSLIP_DATA.month} Net Salary</span>
+              <div className="payroll-net">{formatINR(PAYSLIP_DATA.netPay)}</div>
+            </div>
+            <div className="payroll-ctc-col">
+              <span className="muted-xs">Annual CTC</span>
+              <strong>{formatINR(PAYSLIP_DATA.ctcAnnual)}</strong>
+            </div>
+          </div>
+          <div className="payroll-peek-foot">
+            <button type="button" className="card-link" onClick={() => onOpenModal('payslip')}>
+              <Eye size={14} /> View Payslip (View-Only · Mobile Download Only)
+            </button>
+          </div>
+        </div>
+
+        <div className="hrms-card">
+          <div className="card-head">
+            <h3>Quick Links</h3>
+          </div>
+          <div className="quick-links-grid">
+            {QUICK_LINKS.map((ql) => (
+              <button
+                key={ql.id}
+                type="button"
+                className="quick-link-tile"
+                onClick={() => handleQuickAction(ql.action)}
+              >
+                <span className="ql-ico">{renderQuickIcon(ql.icon)}</span>
+                <span>{ql.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <footer className="dash-footer">
-        <span>{COMPANY.tagline}</span>
-        <span className="footer-sep" />
-        <a href="#policies" onClick={(e) => { e.preventDefault(); onNavigate('policy'); }}>
-          {COMPANY.website}
-        </a>
-      </footer>
+      {/* Company Policies Card */}
+      <CompanyPoliciesCard
+        policies={policies}
+        personaKey={personaKey}
+        currentEmployeeId={currentEmployeeId}
+        totalEmployeesCount={employees.length}
+        onOpenPolicy={onOpenPolicy}
+        onToggleAcknowledge={onToggleAcknowledgePolicy}
+        onOpenAddPolicy={onOpenAddPolicy}
+        onEditPolicy={onEditPolicy}
+        onDeletePolicy={onDeletePolicy}
+        onOpenAckList={onOpenAckList}
+        onQuickUploadPdf={onQuickUploadPdf}
+        onViewAll={() => onNavigate('policies')}
+        limit={5}
+      />
+
+      {/* QR Mobile Verification Modal */}
+      {showMobileScanner && (
+        <div className="modal-backdrop" onClick={() => setShowMobileScanner(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>
+                <Smartphone size={18} /> Mobile App Verification &amp; Digital ID Scan
+              </h3>
+              <button type="button" className="icon-btn" onClick={() => setShowMobileScanner(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mobile-scan-modal-body">
+              <QrCodeGraphic size={150} />
+              <div className="mobile-scan-details">
+                <strong>Scan with Trusent Mobile App (iOS / Android)</strong>
+                <p>
+                  Employee: <b>{persona.name}</b> ({currentEmployeeId})<br />
+                  Blood Group: <b>{persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}</b> · Emergency:{' '}
+                  <b>{persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}</b>
+                </p>
+                <div className="mobile-scan-security-note">
+                  <ShieldCheck size={15} />
+                  <span>
+                    Scanning links your verified mobile device, unlocking official PDF downloads in the Mobile App
+                    (strictly disabled on web browsers).
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="modal-foot">
+              <button type="button" className="btn-outline" onClick={() => setShowMobileScanner(false)}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  onVerifyMobileDevice?.();
+                  setShowMobileScanner(false);
+                }}
+              >
+                <CheckCircle2 size={15} /> Complete Mobile Verification Scan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Search, Megaphone } from 'lucide-react';
 import { CompanyPoliciesCard } from './PolicyCenter';
+import { isAdminRole } from '../../data/demoAccounts';
 import { COMPANY } from '../../data/mockHrmsData';
 
 export function PoliciesView({
@@ -36,16 +37,16 @@ export function PoliciesView({
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>{personaKey === 'admin' ? 'Company Policies & Announcements' : 'Company Policies'}</h2>
-          <p>Official workplace guidelines, PDFs, and acknowledgment compliance for {COMPANY.legalName}.</p>
+          <h2>{isAdminRole(personaKey) ? 'Company Policies & Announcements' : 'Company Policies'}</h2>
+          <p>Official workplace guidelines, view-only PDFs, and acknowledgment compliance for {COMPANY.name}.</p>
         </div>
         <div className="module-actions-row">
-          {personaKey === 'admin' && onOpenPostAnnouncement && (
+          {isAdminRole(personaKey) && onOpenPostAnnouncement && (
             <button type="button" className="btn-outline" onClick={onOpenPostAnnouncement}>
               <Megaphone size={15} /> Post Announcement
             </button>
           )}
-          {personaKey === 'admin' && onOpenAddPolicy && (
+          {isAdminRole(personaKey) && onOpenAddPolicy && (
             <button type="button" className="btn-primary" onClick={onOpenAddPolicy}>
               <Plus size={15} /> Add Policy
             </button>

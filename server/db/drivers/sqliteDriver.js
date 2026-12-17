@@ -65,6 +65,30 @@ export function createSqliteDriver() {
       const db = getDb();
       const schemaSql = await fs.readFile(SCHEMA_PATH, 'utf8');
       db.exec(schemaSql);
+      const migrations = [
+        ['employees', 'city', "TEXT NOT NULL DEFAULT 'Gurugram'"],
+        ['employees', 'employment_type', "TEXT NOT NULL DEFAULT 'Full-Time Employee'"],
+        ['employees', 'reporting_manager_id', "TEXT DEFAULT 'EMP1006'"],
+        ['leave_balances', 'carry_forward', 'REAL NOT NULL DEFAULT 0'],
+        ['leave_balances', 'lapsed', 'REAL NOT NULL DEFAULT 0'],
+        ['leave_requests', 'approver_chain', "TEXT NOT NULL DEFAULT 'Reporting Manager → HR Admin'"],
+        ['leave_requests', 'is_proxy', 'INTEGER NOT NULL DEFAULT 0'],
+        ['hr_requests', 'details', "TEXT NOT NULL DEFAULT ''"],
+        ['reimbursements', 'purpose', "TEXT NOT NULL DEFAULT ''"],
+        ['reimbursements', 'travel_city', "TEXT NOT NULL DEFAULT ''"],
+        ['reimbursements', 'travel_dates', "TEXT NOT NULL DEFAULT ''"],
+      ];
+      const colCache = new Map();
+      for (const [table, col, def] of migrations) {
+        if (!colCache.has(table)) {
+          const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+          colCache.set(table, new Set(cols));
+        }
+        if (!colCache.get(table).has(col)) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+          colCache.get(table).add(col);
+        }
+      }
     },
     async getMeta() {
       const db = getDb();

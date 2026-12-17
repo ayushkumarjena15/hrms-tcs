@@ -52,6 +52,9 @@ export function mapEmployeeRow(row) {
     designation: row.designation,
     department: row.department,
     location: row.location,
+    city: row.city || 'Gurugram',
+    employmentType: row.employment_type || 'Full-Time Employee',
+    reportingManagerId: row.reporting_manager_id || 'EMP1006',
     email: row.email,
     status: row.status,
     checkIn: row.check_in,
@@ -91,7 +94,43 @@ export function mapLeaveBalanceRow(row) {
     code: row.code,
     used: Number(row.used),
     total: Number(row.total),
+    carryForward: Number(row.carry_forward || 0),
+    lapsed: Number(row.lapsed || 0),
     color: row.color,
+  };
+}
+
+export function mapLeaveRuleRow(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    leaveType: row.leave_type,
+    accrualFrequency: row.accrual_frequency,
+    annualQuota: Number(row.annual_quota),
+    accrualBasis: row.accrual_basis,
+    sickLeaveRule: row.sick_leave_rule,
+    maxAccumulation: Number(row.max_accumulation),
+    autoLapse: Boolean(row.auto_lapse),
+    carryForwardLimit: Number(row.carry_forward_limit),
+    encashmentLimit: Number(row.encashment_limit),
+    labourCategory: row.labour_category,
+    employmentType: row.employment_type,
+    hierarchyTier: row.hierarchy_tier,
+    govtClause: row.govt_clause,
+    stateName: row.state_name,
+  };
+}
+
+export function mapHolidayRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    date: row.holiday_date,
+    month: row.month_label,
+    city: row.city || 'All Cities',
+    type: row.holiday_type || 'Fixed',
+    govtClause: row.govt_clause || 'Central / State',
+    icon: row.icon_key || 'national',
   };
 }
 
@@ -104,6 +143,8 @@ export function mapLeaveRequestRow(row) {
     to: row.to_date,
     days: Number(row.days),
     reason: row.reason,
+    approverChain: row.approver_chain || 'Reporting Manager → HR Admin',
+    isProxy: Boolean(row.is_proxy),
     status: row.status,
     appliedOn: row.applied_on,
   };
@@ -114,6 +155,7 @@ export function mapHrRequestRow(row) {
     id: row.id,
     category: row.category,
     subject: row.subject,
+    details: row.details || '',
     priority: row.priority,
     status: row.status,
     createdAt: row.created_at_label,
@@ -125,8 +167,50 @@ export function mapReimbursementRow(row) {
     id: row.id,
     title: row.title,
     category: row.category,
+    purpose: row.purpose || '',
+    travelCity: row.travel_city || '',
+    travelDates: row.travel_dates || '',
     amount: Number(row.amount),
     date: row.expense_date,
+    status: row.status,
+  };
+}
+
+export function mapOnboardingRow(row) {
+  return {
+    id: row.id,
+    employeeName: row.employee_name,
+    email: row.email,
+    designation: row.designation,
+    department: row.department,
+    city: row.city,
+    joiningDate: row.joining_date,
+    mailDraftSent: Boolean(row.mail_draft_sent),
+    mailSubject: row.mail_subject || '',
+    mailBody: row.mail_body || '',
+    documentsUploaded: Boolean(row.documents_uploaded),
+    digitalSigned: Boolean(row.digital_signed),
+    declarationAccepted: Boolean(row.declaration_accepted),
+    nominationStatus: row.nomination_status,
+    insuranceStatus: row.insurance_status,
+    uanNumber: row.uan_number || '',
+    pfNumber: row.pf_number || '',
+    status: row.status,
+  };
+}
+
+export function mapOffboardingRow(row) {
+  return {
+    id: row.id,
+    employeeId: row.employee_id,
+    employeeName: row.employee_name,
+    resignationDate: row.resignation_date,
+    lastWorkingDay: row.last_working_day,
+    noticeDays: Number(row.notice_days || 60),
+    reason: row.reason,
+    handoverNotes: row.handover_notes || '',
+    approvals: parseJsonSafe(row.approvals, []),
+    checklist: parseJsonSafe(row.checklist, []),
     status: row.status,
   };
 }

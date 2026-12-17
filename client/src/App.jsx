@@ -1,427 +1,500 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { CheckCircle2, Info, Loader2 } from 'lucide-react';
+import AdminDashboardView from './components/dashboard/AdminDashboardView';
+import DashboardView from './components/dashboard/DashboardView';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
-import DashboardView from './components/dashboard/DashboardView';
-import AdminDashboardView from './components/dashboard/AdminDashboardView';
 import {
-  GlobalSearchModal,
-  ApplyLeaveModal,
-  RaiseRequestModal,
-  PayslipModal,
-  PolicyModal,
-  DocumentPreviewModal,
-  AnnouncementsModal,
   AddEmployeeModal,
-  PostAnnouncementModal,
-  PolicyEditorModal,
+  AnnouncementsModal,
+  ApplyLeaveModal,
+  DocumentPreviewModal,
+  GlobalSearchModal,
+  PayslipModal,
   PolicyAckModal,
+  PolicyEditorModal,
+  PolicyModal,
+  PostAnnouncementModal,
+  RaiseRequestModal,
 } from './components/modals';
-import LoginView from './pages/auth/LoginView';
-import OrgChartView from './pages/people/OrgChartView';
-import { EmployeeDirectoryView } from './pages/people/EmployeeDirectoryPage';
-import { DigitalIdView, HolidaysAndCelebrationsView } from './pages/people/DigitalAndCelebrationsPages';
-import { PersonalInfoView, DocumentsView } from './pages/profile/ProfileAndDocsPages';
-import { PunchAndAttendanceView, AdminAttendanceMonitorView } from './pages/attendance/AttendancePage';
-import { LeaveTrackerView } from './pages/leaves/LeaveTrackerPage';
-import { PayslipsAndPayrollView, TaxInvestmentsView, ReimbursementsView } from './pages/finance/FinancePages';
-import { PoliciesView } from './pages/policies/PoliciesPage';
-import { RequestsAndHelpdeskView } from './pages/workspace/RequestsAndHelpdeskPage';
-import { ReportsAndSettingsView } from './pages/workspace/ReportsAndSettingsPage';
-import { PERSONAL_DOCUMENTS } from './data/mockHrmsData';
+import { DEMO_USERS, isAdminRole } from './data/demoAccounts';
+import { PAYSLIP_DATA } from './data/mockHrmsData';
 import { useHrmsPortal } from './hooks/useHrmsPortal';
+import RoleGovernancePage from './pages/admin/RoleGovernancePage';
+import AttendancePage from './pages/attendance/AttendancePage';
+import LoginView from './pages/auth/LoginView';
+import { PayrollView, ReimbursementsView } from './pages/finance/FinancePages';
+import LeaveTrackerPage from './pages/leaves/LeaveTrackerPage';
+import {
+  CelebrationsView,
+  DigitalIdView,
+  HolidayCalendarView,
+} from './pages/people/DigitalAndCelebrationsPages';
+import { EmployeeDirectoryView } from './pages/people/EmployeeDirectoryPage';
+import OrgChartView from './pages/people/OrgChartView';
+import { PoliciesView } from './pages/policies/PoliciesPage';
+import { DocumentsView, PersonalInfoView } from './pages/profile/ProfileAndDocsPages';
+import OnboardingPage from './pages/workforce/OnboardingPage';
+import OffboardingPage from './pages/workforce/OffboardingPage';
+import { ReportsAndSettingsView } from './pages/workspace/ReportsAndSettingsPage';
+import { HelpDeskView, RequestsView } from './pages/workspace/RequestsAndHelpdeskPage';
 
 export default function App() {
   const portal = useHrmsPortal();
-  const {
-    persona,
-    personaKey,
-    authUser,
-    authChecking,
-    dbStatus,
-    employees,
-    announcements,
-    policies,
-    payrollReleased,
-    activePage,
-    setActivePage,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    mobileSidebarOpen,
-    setMobileSidebarOpen,
-    sidebarBadges,
-    punchState,
-    attendanceRegularizations,
-    leaveBalances,
-    leaveRequests,
-    hrRequests,
-    reimbursements,
-    notifications,
-    wishedIds,
-    taxRegime,
-    notificationPrefs,
-    toast,
-    showToast,
-    modals,
-    actions,
-  } = portal;
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const renderPage = () => {
-    if (activePage === 'dashboard') {
-      if (personaKey === 'admin') {
-        return (
+  if (portal.isHydrating) {
+    return (
+      <div className="app-loading-screen">
+        <Loader2 size={28} className="spin-icon" />
+        <p>Loading Trusent Enterprise HRMS Portal...</p>
+      </div>
+    );
+  }
+
+  if (!portal.authUser) {
+    return (
+      <LoginView
+        onLogin={portal.login}
+        onSsoLogin={portal.ssoLogin}
+        onRegister={portal.register}
+      />
+    );
+  }
+
+  const activePersonaObj =
+    portal.persona === portal.authUser.role
+      ? { ...DEMO_USERS[portal.persona], ...portal.authUser }
+      : DEMO_USERS[portal.persona] || portal.authUser;
+
+  const currentProfile = portal.profiles[portal.persona] || portal.profiles.employee || {};
+  const personalDocuments = currentProfile.documents || [];
+
+  const renderMainContent = () => {
+    switch (portal.activeMenu) {
+      case 'home':
+        return portal.persona === 'employee' ? (
+          <DashboardView
+            persona={activePersonaObj}
+            personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
+            employees={portal.employees}
+            punchState={portal.punchState}
+            onTogglePunch={portal.togglePunch}
+            onPunchLogOpen={() => portal.selectMenu('attendance')}
+            onNavigate={portal.selectMenu}
+            leaveBalances={portal.leaveBalances}
+            holidays={portal.holidays}
+            celebrations={portal.celebrations}
+            onWish={portal.wishCelebration}
+            announcements={portal.announcements}
+            policies={portal.policies}
+            mobileVerified={portal.mobileVerified}
+            onVerifyMobileDevice={portal.verifyMobileDevice}
+            onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
+            onToggleAcknowledgePolicy={portal.acknowledgePolicy}
+            onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
+            onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
+            onDeletePolicy={portal.deletePolicy}
+            onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
+            onQuickUploadPdf={portal.uploadPolicyPdf}
+            onOpenModal={portal.openModal}
+          />
+        ) : (
           <AdminDashboardView
-            persona={persona}
-            employees={employees}
-            leaveRequests={leaveRequests}
-            hrRequests={hrRequests}
-            reimbursements={reimbursements}
-            payrollReleased={payrollReleased}
-            policies={policies}
-            announcements={announcements}
-            onUpdateLeaveStatus={actions.handleUpdateLeaveStatus}
-            onResolveHrRequest={actions.handleResolveHrRequest}
-            onUpdateReimbursementStatus={actions.handleUpdateReimbursementStatus}
-            onReleasePayroll={actions.handleReleasePayroll}
-            onNavigate={setActivePage}
-            onOpenAddEmployee={() => modals.setAddEmployeeOpen(true)}
-            onOpenPostAnnouncement={() => modals.setPostAnnouncementOpen(true)}
-            onOpenAnnouncements={() => modals.setAnnouncementsOpen(true)}
-            onOpenPolicy={modals.setActivePolicy}
-            onOpenAddPolicy={actions.openAddPolicyModal}
-            onEditPolicy={actions.openEditPolicyModal}
-            onDeletePolicy={actions.handleDeletePolicy}
-            onOpenAckList={modals.setActivePolicyAck}
-            onQuickUploadPdf={actions.handleQuickUploadPolicyPdf}
+            persona={activePersonaObj}
+            personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
+            employees={portal.employees}
+            leaveRequests={portal.leaveRequests}
+            hrRequests={portal.hrRequests}
+            reimbursements={portal.reimbursements}
+            onboardingRecords={portal.onboardingRecords}
+            offboardingRequests={portal.offboardingRequests}
+            announcements={portal.announcements}
+            policies={portal.policies}
+            onUpdateLeaveStatus={portal.updateLeaveStatus}
+            onResolveHrRequest={portal.resolveHrRequest}
+            onUpdateReimbursementStatus={portal.updateReimbursementStatus}
+            onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
+            onToggleAcknowledgePolicy={portal.acknowledgePolicy}
+            onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
+            onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
+            onDeletePolicy={portal.deletePolicy}
+            onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
+            onQuickUploadPdf={portal.uploadPolicyPdf}
+            onOpenModal={portal.openModal}
+            onNavigate={portal.selectMenu}
           />
         );
-      }
 
-      return (
-        <DashboardView
-          persona={persona}
-          punchState={punchState}
-          onPunchIn={actions.handlePunchIn}
-          onPunchOut={actions.handlePunchOut}
-          leaveBalances={leaveBalances}
-          policies={policies}
-          announcements={announcements}
-          onNavigate={setActivePage}
-          onOpenApplyLeave={() => modals.setApplyLeaveOpen(true)}
-          onOpenRaiseRequest={() => modals.setRaiseRequestOpen(true)}
-          onOpenPayslip={modals.setActivePayslip}
-          onOpenPolicy={modals.setActivePolicy}
-          onToggleAcknowledgePolicy={actions.handleToggleAcknowledgePolicy}
-          onOpenDoc={modals.setActiveDoc}
-          onOpenAnnouncements={() => modals.setAnnouncementsOpen(true)}
-          onSendWish={actions.handleSendWish}
-          wishedIds={wishedIds}
-        />
-      );
+      case 'role-workspace':
+        return (
+          <RoleGovernancePage
+            personaKey={portal.persona}
+            users={portal.users}
+            onUpdateUserRole={portal.updateUserRole}
+            employees={portal.employees}
+            leaveRequests={portal.leaveRequests}
+            reimbursements={portal.reimbursements}
+            regularizations={portal.regularizations}
+            hrRequests={portal.hrRequests}
+            onboardingRecords={portal.onboardingRecords}
+            offboardingRequests={portal.offboardingRequests}
+            onUpdateLeaveStatus={portal.updateLeaveStatus}
+            onUpdateReimbursementStatus={portal.updateReimbursementStatus}
+            onUpdateRegularizationStatus={portal.updateRegularizationStatus}
+            onResolveHrRequest={portal.resolveHrRequest}
+            onApproveOffboarding={portal.approveOffboarding}
+            onNavigate={portal.selectMenu}
+            onResetPortalData={portal.resetPortalData}
+            dbStatus={portal.dbStatus}
+          />
+        );
+
+      case 'org-chart':
+        return (
+          <OrgChartView
+            persona={activePersonaObj}
+            personaKey={portal.persona}
+            employees={portal.employees}
+            punchState={portal.punchState}
+            onNavigate={portal.selectMenu}
+            onShowToast={portal.showToast}
+          />
+        );
+
+      case 'attendance':
+        return (
+          <AttendancePage
+            activeSub={portal.activeSub}
+            personaKey={portal.persona}
+            punchState={portal.punchState}
+            punchLogs={portal.punchLogs}
+            onTogglePunch={portal.togglePunch}
+            attendanceConfig={portal.attendanceConfig}
+            onSaveAttendanceConfig={portal.saveAttendanceConfig}
+            onSendAttendanceCommand={portal.sendAttendanceCommand}
+            regularizations={portal.regularizations}
+            onSubmitRegularization={portal.submitRegularization}
+            onUpdateRegularizationStatus={portal.updateRegularizationStatus}
+            onDeleteRegularization={portal.deleteRegularization}
+          />
+        );
+
+      case 'leaves':
+        return (
+          <LeaveTrackerPage
+            activeSub={portal.activeSub}
+            personaKey={portal.persona}
+            employees={portal.employees}
+            leaveBalances={portal.leaveBalances}
+            leaveRules={portal.leaveRules}
+            onCreateLeaveRule={portal.createLeaveRule}
+            onDeleteLeaveRule={portal.deleteLeaveRule}
+            onRunAutoLapse={portal.runAutoLapse}
+            holidays={portal.holidays}
+            onAddHoliday={portal.addHoliday}
+            onDeleteHoliday={portal.deleteHoliday}
+            leaveRequests={portal.leaveRequests}
+            onOpenApplyLeave={() => portal.openModal('applyLeave')}
+            onApplyProxyLeave={portal.applyProxyLeave}
+            onUpdateLeaveStatus={portal.updateLeaveStatus}
+          />
+        );
+
+      case 'payroll':
+        return (
+          <PayrollView
+            persona={activePersonaObj}
+            mobileVerified={portal.mobileVerified}
+            onOpenPayslip={() => portal.openModal('payslip')}
+            onShowToast={portal.showToast}
+          />
+        );
+
+      case 'reimbursements':
+        return (
+          <ReimbursementsView
+            personaKey={portal.persona}
+            reimbursements={portal.reimbursements}
+            onAddReimbursement={portal.addReimbursement}
+            onUpdateStatus={portal.updateReimbursementStatus}
+          />
+        );
+
+      case 'requests':
+        return (
+          <RequestsView
+            personaKey={portal.persona}
+            hrRequests={portal.hrRequests}
+            onOpenRaiseRequest={() => portal.openModal('raiseRequest')}
+            onResolveRequest={portal.resolveHrRequest}
+          />
+        );
+
+      case 'onboarding':
+        return (
+          <OnboardingPage
+            personaKey={portal.persona}
+            personaName={activePersonaObj.name}
+            onboardingRecords={portal.onboardingRecords}
+            onCreateOnboarding={portal.createOnboarding}
+            onUpdateOnboarding={portal.updateOnboarding}
+            onDeleteOnboarding={portal.deleteOnboarding}
+          />
+        );
+
+      case 'offboarding':
+        return (
+          <OffboardingPage
+            personaKey={portal.persona}
+            personaName={activePersonaObj.name}
+            currentEmployeeId={portal.currentEmployeeId}
+            offboardingRequests={portal.offboardingRequests}
+            onCreateOffboarding={portal.createOffboarding}
+            onApproveOffboarding={portal.approveOffboarding}
+            onToggleChecklist={portal.toggleOffboardingChecklist}
+          />
+        );
+
+      case 'policies':
+        return (
+          <PoliciesView
+            personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
+            employees={portal.employees}
+            policies={portal.policies}
+            onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
+            onToggleAcknowledgePolicy={portal.acknowledgePolicy}
+            onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
+            onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
+            onDeletePolicy={portal.deletePolicy}
+            onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
+            onQuickUploadPdf={portal.uploadPolicyPdf}
+            onOpenPostAnnouncement={() => portal.openModal('postAnnouncement')}
+          />
+        );
+
+      case 'helpdesk':
+        return (
+          <HelpDeskView
+            persona={activePersonaObj}
+            leaveBalances={portal.leaveBalances}
+            attendanceConfig={portal.attendanceConfig}
+            onRaiseTicketFromBot={portal.raiseHrRequest}
+            onOpenApplyLeave={() => portal.openModal('applyLeave')}
+            onNavigate={portal.selectMenu}
+          />
+        );
+
+      case 'employees':
+        return (
+          <EmployeeDirectoryView
+            employees={portal.employees}
+            onOpenAddEmployee={() => portal.openModal('addEmployee')}
+          />
+        );
+
+      case 'digital-id':
+        return (
+          <DigitalIdView
+            persona={activePersonaObj}
+            mobileVerified={portal.mobileVerified}
+            onVerifyMobileDevice={portal.verifyMobileDevice}
+            onShowToast={portal.showToast}
+          />
+        );
+
+      case 'celebrations':
+        return (
+          <CelebrationsView
+            celebrations={portal.celebrations}
+            holidays={portal.holidays}
+            onWish={portal.wishCelebration}
+          />
+        );
+
+      case 'profile':
+        return (
+          <PersonalInfoView
+            persona={isAdminRole(portal.persona) ? 'admin' : 'employee'}
+            activeSub={portal.activeSub}
+            onSaveProfile={(data) => portal.saveProfile(portal.persona, data)}
+            onOpenDoc={(doc) => portal.openModal('docPreview', doc)}
+            onShowToast={portal.showToast}
+          />
+        );
+
+      case 'documents':
+        return (
+          <DocumentsView
+            personalDocuments={personalDocuments}
+            onSavePersonalDocuments={(docs) =>
+              portal.saveProfile(portal.persona, { ...currentProfile, documents: docs })
+            }
+            onOpenDoc={(doc) => portal.openModal('docPreview', doc)}
+            onShowToast={portal.showToast}
+          />
+        );
+
+      case 'settings':
+        return (
+          <ReportsAndSettingsView
+            mode="settings"
+            dbStatus={portal.dbStatus}
+            onResetDb={portal.resetPortalData}
+            onChangePassword={(currentPassword, newPassword) =>
+              portal.changePassword({ currentPassword, newPassword })
+            }
+            employees={portal.employees}
+            leaveRequests={portal.leaveRequests}
+            hrRequests={portal.hrRequests}
+            reimbursements={portal.reimbursements}
+          />
+        );
+
+      default:
+        return null;
     }
-
-    if (activePage === 'org-chart') {
-      return (
-        <OrgChartView
-          persona={persona}
-          personaKey={personaKey}
-          employees={employees}
-          punchState={punchState}
-          onNavigate={setActivePage}
-          onShowToast={showToast}
-        />
-      );
-    }
-
-    if (activePage === 'admin-employees') {
-      return (
-        <EmployeeDirectoryView
-          employees={employees}
-          onOpenAddEmployee={() => modals.setAddEmployeeOpen(true)}
-        />
-      );
-    }
-
-    if (activePage === 'admin-attendance') {
-      return <AdminAttendanceMonitorView employees={employees} />;
-    }
-
-    if (activePage.startsWith('personal')) {
-      return (
-        <PersonalInfoView
-          persona={persona}
-          activeSub={activePage}
-          onSaveProfile={actions.handleSaveProfile}
-          onOpenDoc={modals.setActiveDoc}
-          onShowToast={showToast}
-        />
-      );
-    }
-
-    if (activePage === 'punch' || activePage.startsWith('attendance')) {
-      return (
-        <PunchAndAttendanceView
-          persona={persona}
-          punchState={punchState}
-          onPunchIn={actions.handlePunchIn}
-          onPunchOut={actions.handlePunchOut}
-          attendanceRegularizations={attendanceRegularizations}
-          onSubmitRegularization={actions.handleSubmitRegularization}
-          onWithdrawRegularization={actions.handleWithdrawRegularization}
-          onShowToast={showToast}
-        />
-      );
-    }
-
-    if (activePage === 'leave') {
-      return (
-        <LeaveTrackerView
-          personaKey={personaKey}
-          leaveBalances={leaveBalances}
-          leaveRequests={leaveRequests}
-          onOpenApplyLeave={() => modals.setApplyLeaveOpen(true)}
-          onUpdateLeaveStatus={actions.handleUpdateLeaveStatus}
-        />
-      );
-    }
-
-    if (activePage === 'payslips' || activePage === 'payroll') {
-      return (
-        <PayslipsAndPayrollView
-          persona={persona}
-          personaKey={personaKey}
-          employees={employees}
-          payrollReleased={payrollReleased}
-          onReleasePayroll={actions.handleReleasePayroll}
-          onOpenPayslip={modals.setActivePayslip}
-        />
-      );
-    }
-
-    if (activePage === 'digital-id') {
-      return <DigitalIdView persona={persona} onShowToast={showToast} />;
-    }
-
-    if (activePage === 'documents') {
-      return (
-        <DocumentsView
-          personalDocuments={persona.personalDocuments || PERSONAL_DOCUMENTS}
-          onSavePersonalDocuments={(nextDocs) => actions.handleSaveProfile({ personalDocuments: nextDocs })}
-          onOpenDoc={modals.setActiveDoc}
-          onShowToast={showToast}
-        />
-      );
-    }
-
-    if (activePage === 'tax') {
-      return (
-        <TaxInvestmentsView
-          taxRegime={taxRegime}
-          onSaveTaxRegime={actions.handleSaveTaxRegime}
-          onShowToast={showToast}
-        />
-      );
-    }
-
-    if (activePage === 'reimbursements') {
-      return (
-        <ReimbursementsView
-          personaKey={personaKey}
-          reimbursements={reimbursements}
-          onAddReimbursement={actions.handleAddReimbursement}
-          onUpdateReimbursementStatus={actions.handleUpdateReimbursementStatus}
-        />
-      );
-    }
-
-    if (activePage.startsWith('hr-') || activePage === 'helpdesk') {
-      return (
-        <RequestsAndHelpdeskView
-          personaKey={personaKey}
-          hrRequests={hrRequests}
-          onOpenRaiseRequest={() => modals.setRaiseRequestOpen(true)}
-          onResolveHrRequest={actions.handleResolveHrRequest}
-          mode={activePage === 'helpdesk' ? 'helpdesk' : 'requests'}
-        />
-      );
-    }
-
-    if (activePage === 'policy') {
-      return (
-        <PoliciesView
-          personaKey={personaKey}
-          currentEmployeeId={persona.id}
-          employees={employees}
-          policies={policies}
-          onOpenPolicy={modals.setActivePolicy}
-          onToggleAcknowledgePolicy={actions.handleToggleAcknowledgePolicy}
-          onOpenAddPolicy={actions.openAddPolicyModal}
-          onEditPolicy={actions.openEditPolicyModal}
-          onDeletePolicy={actions.handleDeletePolicy}
-          onOpenAckList={modals.setActivePolicyAck}
-          onQuickUploadPdf={actions.handleQuickUploadPolicyPdf}
-          onOpenPostAnnouncement={() => modals.setPostAnnouncementOpen(true)}
-        />
-      );
-    }
-
-    if (activePage === 'holidays' || activePage === 'celebrations') {
-      return (
-        <HolidaysAndCelebrationsView
-          mode={activePage}
-          onSendWish={actions.handleSendWish}
-          wishedIds={wishedIds}
-        />
-      );
-    }
-
-    return (
-      <ReportsAndSettingsView
-        mode={activePage}
-        dbStatus={dbStatus}
-        onRefreshDb={() => actions.syncWithDatabase(false)}
-        onResetDb={actions.handleResetDb}
-        notificationPrefs={notificationPrefs}
-        onSaveNotificationPrefs={actions.handleSaveNotificationPrefs}
-        authUser={authUser}
-        onChangePassword={actions.handleChangePassword}
-        onLogout={actions.handleLogout}
-        onShowToast={showToast}
-      />
-    );
   };
 
-  if (authChecking) {
-    return (
-      <div className="auth-loading-screen">
-        <div className="auth-loading-card">Loading Trusent HRMS Portal...</div>
-      </div>
-    );
-  }
-
-  if (!authUser) {
-    return (
-      <>
-        <LoginView
-          dbStatus={dbStatus}
-          onLogin={actions.handleLogin}
-          onRegister={actions.handleRegister}
-        />
-        {toast && <div className="hrms-toast">{toast}</div>}
-      </>
-    );
-  }
-
   return (
-    <div className="hrms-shell">
+    <div className="hrms-app-shell">
       <Sidebar
-        personaKey={personaKey}
-        badges={sidebarBadges}
-        activePage={activePage}
-        onNavigate={setActivePage}
+        personaKey={portal.persona}
+        activeMenu={portal.activeMenu}
+        onSelectMenu={portal.selectMenu}
         collapsed={sidebarCollapsed}
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="hrms-main-area">
+      <div className="hrms-main-col">
         <Topbar
-          persona={persona}
-          personaKey={personaKey}
-          authUser={authUser}
-          activePage={activePage}
-          onSwitchPersona={actions.handleSwitchPersona}
-          onToggleSidebar={() => {
-            if (window.innerWidth <= 960) {
-              setMobileSidebarOpen((v) => !v);
-            } else {
-              setSidebarCollapsed((v) => !v);
-            }
-          }}
-          onOpenSearch={() => modals.setSearchOpen(true)}
-          notifications={notifications}
-          onMarkAllRead={actions.handleMarkAllRead}
-          onNavigate={setActivePage}
-          onOpenHelp={() => showToast('Tip: Press Ctrl + K for Global Search across HRMS')}
-          onLogout={actions.handleLogout}
+          persona={activePersonaObj}
+          personaKey={portal.persona}
+          activeMenu={portal.activeMenu}
+          notifications={portal.notifications}
+          onMarkAllRead={portal.markAllNotificationsRead}
+          onSwitchPersona={portal.switchPersona}
+          onOpenSearch={() => portal.openModal('globalSearch')}
+          onNavigate={portal.selectMenu}
+          onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+          onLogout={portal.logout}
         />
 
-        <main className="hrms-content">{renderPage()}</main>
+        <main className="hrms-content-area">{renderMainContent()}</main>
       </div>
 
+      {/* Portal Modals */}
       <GlobalSearchModal
-        open={modals.searchOpen}
-        onClose={() => modals.setSearchOpen(false)}
-        onNavigate={setActivePage}
-        onOpenPolicy={modals.setActivePolicy}
-        onOpenDoc={modals.setActiveDoc}
-        policies={policies}
-      />
-      <ApplyLeaveModal
-        open={modals.applyLeaveOpen}
-        onClose={() => modals.setApplyLeaveOpen(false)}
-        leaveBalances={leaveBalances}
-        onSubmit={actions.handleApplyLeave}
-      />
-      <RaiseRequestModal
-        open={modals.raiseRequestOpen}
-        onClose={() => modals.setRaiseRequestOpen(false)}
-        onSubmit={actions.handleRaiseRequest}
-      />
-      <PayslipModal
-        payslip={modals.activePayslip}
-        persona={persona}
-        onClose={() => modals.setActivePayslip(null)}
-        onDownloadToast={showToast}
-      />
-      <PolicyModal
-        policy={modals.resolvedActivePolicy}
-        personaKey={personaKey}
-        currentEmployeeId={persona.id}
-        employees={employees}
-        onToggleAcknowledge={actions.handleToggleAcknowledgePolicy}
-        onDownloadToast={showToast}
-        onClose={() => modals.setActivePolicy(null)}
-      />
-      <PolicyEditorModal
-        open={modals.policyEditorOpen}
-        policy={modals.editingPolicy}
-        onClose={() => {
-          modals.setPolicyEditorOpen(false);
-          modals.setEditingPolicy(null);
+        open={portal.modals.active === 'globalSearch'}
+        onClose={portal.closeModal}
+        onNavigate={(id, sub) => {
+          portal.selectMenu(id, sub || '');
+          portal.closeModal();
         }}
-        onSave={actions.handleSavePolicy}
-      />
-      <PolicyAckModal
-        policy={modals.resolvedAckPolicy}
-        employees={employees}
-        onClose={() => modals.setActivePolicyAck(null)}
-        onRemind={(emp, pol) =>
-          showToast(`Acknowledgement reminder sent to ${emp.name} for "${pol.title}"`)
-        }
-      />
-      <DocumentPreviewModal
-        doc={modals.activeDoc}
-        persona={persona}
-        onClose={() => modals.setActiveDoc(null)}
-        onDownloadToast={showToast}
-      />
-      <AnnouncementsModal
-        open={modals.announcementsOpen}
-        onClose={() => modals.setAnnouncementsOpen(false)}
-        announcements={announcements}
-      />
-      <AddEmployeeModal
-        open={modals.addEmployeeOpen}
-        onClose={() => modals.setAddEmployeeOpen(false)}
-        onSubmit={actions.handleAddEmployee}
-      />
-      <PostAnnouncementModal
-        open={modals.postAnnouncementOpen}
-        onClose={() => modals.setPostAnnouncementOpen(false)}
-        onSubmit={actions.handlePostAnnouncement}
+        policies={portal.policies}
+        announcements={portal.announcements}
+        employees={portal.employees}
       />
 
-      {toast && <div className="hrms-toast">{toast}</div>}
+      <AnnouncementsModal
+        open={portal.modals.active === 'announcements'}
+        onClose={portal.closeModal}
+        announcements={portal.announcements}
+      />
+
+      <PostAnnouncementModal
+        open={portal.modals.active === 'postAnnouncement'}
+        onClose={portal.closeModal}
+        onSubmit={portal.addAnnouncement}
+      />
+
+      <AddEmployeeModal
+        open={portal.modals.active === 'addEmployee'}
+        onClose={portal.closeModal}
+        onSubmit={portal.addEmployee}
+      />
+
+      {portal.modals.active === 'applyLeave' && (
+        <ApplyLeaveModal
+          leaveBalances={portal.leaveBalances}
+          personaName={activePersonaObj.name}
+          onSubmit={portal.applyLeave}
+          onClose={portal.closeModal}
+        />
+      )}
+
+      {portal.modals.active === 'raiseRequest' && (
+        <RaiseRequestModal
+          onSubmit={portal.raiseHrRequest}
+          onClose={portal.closeModal}
+        />
+      )}
+
+      {portal.modals.active === 'payslip' && (
+        <PayslipModal
+          payslip={PAYSLIP_DATA}
+          persona={activePersonaObj}
+          onClose={portal.closeModal}
+          onDownloadToast={(msg) => portal.showToast(msg, 'info')}
+        />
+      )}
+
+      {portal.modals.active === 'docPreview' && (
+        <DocumentPreviewModal
+          doc={portal.modals.data}
+          persona={activePersonaObj}
+          onClose={portal.closeModal}
+          onDownloadToast={(msg) => portal.showToast(msg, 'info')}
+        />
+      )}
+
+      {portal.modals.active === 'policyDetail' && (
+        <PolicyModal
+          policy={portal.modals.data}
+          personaKey={portal.persona}
+          currentEmployeeId={portal.currentEmployeeId}
+          employees={portal.employees}
+          onToggleAcknowledge={portal.acknowledgePolicy}
+          onDownloadToast={(msg) => portal.showToast(msg, 'info')}
+          onClose={portal.closeModal}
+        />
+      )}
+
+      <PolicyEditorModal
+        open={portal.modals.active === 'policyEditor'}
+        policy={portal.modals.data}
+        onClose={portal.closeModal}
+        onSave={(payload) => {
+          if (portal.modals.data?.id) {
+            portal.updatePolicy(portal.modals.data.id, payload);
+          } else {
+            portal.addPolicy(payload);
+          }
+          portal.closeModal();
+        }}
+      />
+
+      {portal.modals.active === 'policyAck' && (
+        <PolicyAckModal
+          policy={portal.modals.data}
+          employees={portal.employees}
+          onClose={portal.closeModal}
+          onRemind={(name) => portal.showToast(`Reminder sent to ${name}`, 'info')}
+        />
+      )}
+
+      {portal.toast && (
+        <div className={`hrms-toast ${portal.toast.tone || 'success'}`}>
+          {portal.toast.tone === 'info' ? <Info size={16} /> : <CheckCircle2 size={16} />}
+          <span>{portal.toast.message}</span>
+        </div>
+      )}
     </div>
   );
 }

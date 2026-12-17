@@ -19,6 +19,7 @@ import {
   ArrowRight,
   Upload,
 } from 'lucide-react';
+import { isAdminRole } from '../../data/demoAccounts';
 
 const ICON_MAP = {
   safety: Ban,
@@ -56,7 +57,7 @@ export function NoticeBoardCard({
           <Megaphone size={16} className="txt-blue" /> Notice Board
         </h3>
         <div className="card-head-actions">
-          {personaKey === 'admin' && onOpenPostAnnouncement && (
+          {isAdminRole(personaKey) && onOpenPostAnnouncement && (
             <button
               type="button"
               className="btn-outline btn-xs"
@@ -111,7 +112,7 @@ export function CompanyPoliciesCard({
   onViewAll,
   limit = 5,
 }) {
-  const isAdmin = personaKey === 'admin';
+  const isAdmin = isAdminRole(personaKey);
   const visiblePolicies = limit ? policies.slice(0, limit) : policies;
   const unacknowledgedCount = policies.filter(
     (p) => !(p.acknowledgedBy || []).includes(currentEmployeeId)

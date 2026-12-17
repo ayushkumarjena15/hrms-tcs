@@ -73,6 +73,22 @@ export function createPostgresDriver() {
     async initSchema() {
       const sql = await fs.readFile(SCHEMA_PATH, 'utf8');
       await getPool().query(sql);
+      const migrations = [
+        "ALTER TABLE employees ADD COLUMN IF NOT EXISTS city TEXT NOT NULL DEFAULT 'Gurugram'",
+        "ALTER TABLE employees ADD COLUMN IF NOT EXISTS employment_type TEXT NOT NULL DEFAULT 'Full-Time Employee'",
+        "ALTER TABLE employees ADD COLUMN IF NOT EXISTS reporting_manager_id TEXT DEFAULT 'EMP1006'",
+        'ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS carry_forward NUMERIC NOT NULL DEFAULT 0',
+        'ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS lapsed NUMERIC NOT NULL DEFAULT 0',
+        "ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS approver_chain TEXT NOT NULL DEFAULT 'Reporting Manager → HR Admin'",
+        'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS is_proxy BOOLEAN NOT NULL DEFAULT FALSE',
+        "ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS details TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS travel_city TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS travel_dates TEXT NOT NULL DEFAULT ''",
+      ];
+      for (const stmt of migrations) {
+        await getPool().query(stmt);
+      }
     },
     async getMeta() {
       const res = await getPool().query('SELECT version() AS version');

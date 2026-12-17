@@ -1,986 +1,594 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { clearAuthSession, getAuthToken, getStoredUser, hrmsApi } from '../api/hrmsApi';
+import { DEMO_USERS, isAdminRole, isApproverRole } from '../data/demoAccounts';
 import {
-  PERSONAS,
-  INITIAL_EMPLOYEES,
-  INITIAL_LEAVE_BALANCES,
-  INITIAL_LEAVE_REQUESTS,
-  INITIAL_HR_REQUESTS,
-  INITIAL_REIMBURSEMENTS,
-  INITIAL_NOTIFICATIONS,
   ANNOUNCEMENTS,
-  COMPANY_POLICIES,
+  CELEBRATIONS,
+  INITIAL_HR_REQUESTS,
+  INITIAL_LEAVE_REQUESTS,
+  INITIAL_LEAVE_RULES,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_OFFBOARDING_REQUESTS,
+  INITIAL_ONBOARDING_RECORDS,
+  INITIAL_POLICIES,
+  INITIAL_REGULARIZATIONS,
+  INITIAL_REIMBURSEMENTS,
+  LEAVE_BALANCES,
+  SEED_HOLIDAYS,
+  TEAM_DIRECTORY,
 } from '../data/mockHrmsData';
-import {
-  OFFLINE_DEMO_USERS,
-  DEFAULT_PUNCH_STATE,
-  DEFAULT_NOTIFICATION_PREFS,
-} from '../data/demoAccounts';
-import {
-  hrmsApi,
-  getAuthToken,
-  setAuthToken,
-  loadLocalCache,
-  saveLocalCache,
-  loadOfflineUser,
-  saveOfflineUser,
-} from '../api/hrmsApi';
+
+const DEFAULT_ATTENDANCE_CONFIG = {
+  regularizationEnabled: true,
+  allowSingle: true,
+  allowMultiple: true,
+  allowInterval: true,
+  maxWindowHours: 48,
+  requireManagerApproval: true,
+  policyNote: 'Employees may regularize missed punches within 48 hours via Single, Multiple Dates, or Date Interval.',
+  commandHistory: ['DEFAULT: Attendance regularization enabled (Single, Multiple, Interval, 48h window)'],
+};
 
 export function useHrmsPortal() {
-  const initialCache = useMemo(() => loadLocalCache(), []);
+  const [authUser, setAuthUser] = useState(() => (getAuthToken() ? getStoredUser() : null));
+  const [isHydrating, setIsHydrating] = useState(Boolean(getAuthToken()));
+  const [dbMode, setDbMode] = useState('server');
+  const [dbStatus, setDbStatus] = useState(null);
 
-  const [personaKey, setPersonaKey] = useState('employee');
-  const [profileOverrides, setProfileOverrides] = useState(
-    initialCache?.profileOverrides || { employee: {}, admin: {} }
-  );
-  const [employees, setEmployees] = useState(initialCache?.employees || INITIAL_EMPLOYEES);
-  const [announcements, setAnnouncements] = useState(initialCache?.announcements || ANNOUNCEMENTS);
-  const [policies, setPolicies] = useState(initialCache?.policies || COMPANY_POLICIES);
-  const [payrollReleased, setPayrollReleased] = useState(
-    Boolean(initialCache?.payrollReleased)
-  );
-
-  const [activePage, setActivePage] = useState('dashboard');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-
-  const [punchState, setPunchState] = useState(initialCache?.punchState || DEFAULT_PUNCH_STATE);
-  const [attendanceRegularizations, setAttendanceRegularizations] = useState(
-    initialCache?.attendanceRegularizations || []
-  );
-
-  const [leaveBalances, setLeaveBalances] = useState(
-    initialCache?.leaveBalances || INITIAL_LEAVE_BALANCES
-  );
-  const [leaveRequests, setLeaveRequests] = useState(
-    initialCache?.leaveRequests || INITIAL_LEAVE_REQUESTS
-  );
-  const [hrRequests, setHrRequests] = useState(initialCache?.hrRequests || INITIAL_HR_REQUESTS);
-  const [reimbursements, setReimbursements] = useState(
-    initialCache?.reimbursements || INITIAL_REIMBURSEMENTS
-  );
-  const [notifications, setNotifications] = useState(
-    initialCache?.notifications || INITIAL_NOTIFICATIONS
-  );
-  const [wishedIds, setWishedIds] = useState(initialCache?.wishedIds || []);
-  const [taxRegime, setTaxRegime] = useState(
-    initialCache?.taxRegime || 'New Tax Regime (Default)'
-  );
-  const [notificationPrefs, setNotificationPrefs] = useState(
-    initialCache?.notificationPrefs || DEFAULT_NOTIFICATION_PREFS
-  );
-
-  const [dbStatus, setDbStatus] = useState({
-    configured: false,
-    connected: false,
-    checked: false,
+  const [persona, setPersona] = useState(() => getStoredUser()?.role || 'employee');
+  const [activeMenu, setActiveMenu] = useState(() => {
+    const role = getStoredUser()?.role || 'employee';
+    return role === 'employee' ? 'home' : 'home';
   });
-  const [dbChecked, setDbChecked] = useState(false);
-  const [authUser, setAuthUser] = useState(null);
-  const [authChecking, setAuthChecking] = useState(true);
+  const [activeSub, setActiveSub] = useState('');
 
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [applyLeaveOpen, setApplyLeaveOpen] = useState(false);
-  const [raiseRequestOpen, setRaiseRequestOpen] = useState(false);
-  const [announcementsOpen, setAnnouncementsOpen] = useState(false);
-  const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
-  const [postAnnouncementOpen, setPostAnnouncementOpen] = useState(false);
-  const [policyEditorOpen, setPolicyEditorOpen] = useState(false);
-  const [editingPolicy, setEditingPolicy] = useState(null);
-  const [activePayslip, setActivePayslip] = useState(null);
-  const [activePolicy, setActivePolicy] = useState(null);
-  const [activePolicyAck, setActivePolicyAck] = useState(null);
-  const [activeDoc, setActiveDoc] = useState(null);
+  const [users, setUsers] = useState(Object.values(DEMO_USERS));
+  const [employees, setEmployees] = useState(TEAM_DIRECTORY);
+  const [profiles, setProfiles] = useState({});
+  const [mobileVerified, setMobileVerified] = useState(false);
+
+  const [punchState, setPunchState] = useState({
+    isCheckedIn: true,
+    checkInTime: '09:15 AM',
+    checkOutTime: null,
+    totalHours: '06h 14m',
+    lastPunchOut: '06:31 PM (Yesterday)',
+  });
+  const [punchLogs, setPunchLogs] = useState([
+    { id: 1, employeeId: 'EMP1001', action: 'Check-In', time: '09:15 AM', location: 'Gurugram Office' },
+  ]);
+  const [attendanceConfig, setAttendanceConfig] = useState(DEFAULT_ATTENDANCE_CONFIG);
+  const [regularizations, setRegularizations] = useState(INITIAL_REGULARIZATIONS);
+
+  const [leaveBalances, setLeaveBalances] = useState(LEAVE_BALANCES);
+  const [leaveRules, setLeaveRules] = useState(INITIAL_LEAVE_RULES);
+  const [holidays, setHolidays] = useState(SEED_HOLIDAYS);
+  const [leaveRequests, setLeaveRequests] = useState(INITIAL_LEAVE_REQUESTS);
+  const [hrRequests, setHrRequests] = useState(INITIAL_HR_REQUESTS);
+  const [reimbursements, setReimbursements] = useState(INITIAL_REIMBURSEMENTS);
+  const [onboardingRecords, setOnboardingRecords] = useState(INITIAL_ONBOARDING_RECORDS);
+  const [offboardingRequests, setOffboardingRequests] = useState(INITIAL_OFFBOARDING_REQUESTS);
+
+  const [announcements, setAnnouncements] = useState(ANNOUNCEMENTS);
+  const [policies, setPolicies] = useState(INITIAL_POLICIES);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [celebrations, setCelebrations] = useState(CELEBRATIONS);
+  const [salaryMode, setSalaryMode] = useState(false);
+
   const [toast, setToast] = useState(null);
+  const [modals, setModals] = useState({ active: null, data: null });
 
-  const persona = useMemo(() => {
-    const base = PERSONAS[personaKey];
-    const overrides = profileOverrides[personaKey] || {};
-    if (!authUser) {
-      return { ...base, ...overrides };
-    }
+  const showToast = useCallback((message, tone = 'success') => {
+    setToast({ id: Date.now(), message, tone });
+  }, []);
 
-    const isPrimaryDemo =
-      authUser.employeeId === 'EMP1001' || authUser.employeeId === 'ADMIN';
-    const identityFields = isPrimaryDemo
-      ? {
-          roleMode: personaKey === 'admin' ? 'Admin' : 'Employee',
-        }
-      : {
-          id: authUser.employeeId,
-          name: authUser.name,
-          firstName: authUser.name.split(' ')[0] || authUser.name,
-          initials: authUser.name
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part[0].toUpperCase())
-            .join(''),
-          email: authUser.email,
-          designation: authUser.designation,
-          department: authUser.department,
-          roleMode: authUser.role === 'admin' ? 'Admin' : 'Employee',
-          avatarUrl: null,
-          avatarCutoutUrl: null,
-          avatarBodyUrl: null,
-          avatarHandUrl: null,
-          avatarCuffUrl: null,
-        };
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 3800);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-    return {
-      ...base,
-      ...identityFields,
-      ...overrides,
-    };
-  }, [personaKey, profileOverrides, authUser]);
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
-  };
-
-  const applyBootstrapData = (data) => {
+  const applyBootstrap = useCallback((data) => {
     if (!data) return;
+    if (data.mode) setDbMode(data.mode);
+    if (data.dbStatus) setDbStatus(data.dbStatus);
+    if (Array.isArray(data.users) && data.users.length) setUsers(data.users);
     if (Array.isArray(data.employees)) setEmployees(data.employees);
-    if (data.profileOverrides) setProfileOverrides(data.profileOverrides);
+    if (data.profiles) setProfiles(data.profiles);
     if (data.punchState) setPunchState(data.punchState);
-    if (Array.isArray(data.attendanceRegularizations)) {
-      setAttendanceRegularizations(data.attendanceRegularizations);
-    }
+    if (Array.isArray(data.punchLogs)) setPunchLogs(data.punchLogs);
+    if (Array.isArray(data.regularizations)) setRegularizations(data.regularizations);
     if (Array.isArray(data.leaveBalances)) setLeaveBalances(data.leaveBalances);
+    if (Array.isArray(data.leaveRules)) setLeaveRules(data.leaveRules);
+    if (Array.isArray(data.holidays)) setHolidays(data.holidays);
     if (Array.isArray(data.leaveRequests)) setLeaveRequests(data.leaveRequests);
     if (Array.isArray(data.hrRequests)) setHrRequests(data.hrRequests);
     if (Array.isArray(data.reimbursements)) setReimbursements(data.reimbursements);
+    if (Array.isArray(data.onboardingRecords)) setOnboardingRecords(data.onboardingRecords);
+    if (Array.isArray(data.offboardingRequests)) setOffboardingRequests(data.offboardingRequests);
     if (Array.isArray(data.announcements)) setAnnouncements(data.announcements);
     if (Array.isArray(data.policies)) setPolicies(data.policies);
     if (Array.isArray(data.notifications)) setNotifications(data.notifications);
-    if (typeof data.payrollReleased === 'boolean') setPayrollReleased(data.payrollReleased);
-    if (Array.isArray(data.wishedIds)) setWishedIds(data.wishedIds);
-    if (data.taxRegime) setTaxRegime(data.taxRegime);
-    if (data.notificationPrefs) setNotificationPrefs(data.notificationPrefs);
-  };
+    if (data.settings?.attendanceConfig) setAttendanceConfig(data.settings.attendanceConfig);
+    if (data.user) {
+      setAuthUser(data.user);
+      setPersona(data.user.role || 'employee');
+    }
+  }, []);
 
-  const syncWithDatabase = async (silent = true, hasSession = Boolean(authUser)) => {
+  const hydratePortal = useCallback(async () => {
+    setIsHydrating(true);
     try {
-      const health = await hrmsApi.getHealth();
-      setDbStatus({ ...health, checked: true });
-      if (health.connected && hasSession) {
-        const data = await hrmsApi.getBootstrap();
-        applyBootstrapData(data);
-        if (!silent) {
-          showToast(`Synced with ${health.provider || 'Database'} (${health.host})`);
-        }
-      } else if (!health.connected && !silent) {
-        showToast(health.error || health.message || 'Database connection unavailable');
-      }
-    } catch {
-      setDbStatus({
-        configured: false,
-        connected: false,
-        checked: true,
-        message: 'Backend API server offline — local browser persistence active.',
-      });
-      if (!silent) {
-        showToast('Backend server is offline — using local browser storage');
+      const data = await hrmsApi.getBootstrap();
+      applyBootstrap(data);
+    } catch (err) {
+      if (err.status === 401) {
+        clearAuthSession();
+        setAuthUser(null);
       }
     } finally {
-      setDbChecked(true);
+      setIsHydrating(false);
     }
-  };
+  }, [applyBootstrap]);
 
   useEffect(() => {
-    let cancelled = false;
-    async function restoreSession() {
-      try {
-        const health = await hrmsApi.getHealth();
-        if (cancelled) return;
-        setDbStatus({ ...health, checked: true });
-
-        const token = getAuthToken();
-        if (health.connected && token) {
-          try {
-            const meRes = await hrmsApi.getMe();
-            if (cancelled) return;
-            const user = meRes.user;
-            setAuthUser(user);
-            setPersonaKey(user.role === 'admin' ? 'admin' : 'employee');
-            const data = await hrmsApi.getBootstrap();
-            if (!cancelled) applyBootstrapData(data);
-          } catch {
-            setAuthToken('');
-            setAuthUser(null);
-          }
-        }
-      } catch {
-        if (cancelled) return;
-        setDbStatus({
-          configured: false,
-          connected: false,
-          checked: true,
-          message: 'Backend API server offline — local browser persistence active.',
-        });
-        const cachedUser = loadOfflineUser();
-        if (cachedUser) {
-          setAuthUser(cachedUser);
-          setPersonaKey(cachedUser.role === 'admin' ? 'admin' : 'employee');
-        }
-      } finally {
-        if (!cancelled) {
-          setDbChecked(true);
-          setAuthChecking(false);
-        }
-      }
-    }
-    restoreSession();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!dbChecked || dbStatus.connected) return;
-    saveLocalCache({
-      profileOverrides,
-      employees,
-      announcements,
-      policies,
-      payrollReleased,
-      punchState,
-      attendanceRegularizations,
-      leaveBalances,
-      leaveRequests,
-      hrRequests,
-      reimbursements,
-      notifications,
-      wishedIds,
-      taxRegime,
-      notificationPrefs,
-    });
-  }, [
-    dbChecked,
-    dbStatus.connected,
-    profileOverrides,
-    employees,
-    announcements,
-    policies,
-    payrollReleased,
-    punchState,
-    attendanceRegularizations,
-    leaveBalances,
-    leaveRequests,
-    hrRequests,
-    reimbursements,
-    notifications,
-    wishedIds,
-    taxRegime,
-    notificationPrefs,
-  ]);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((v) => !v);
-      } else if (e.key === 'Escape') {
-        setSearchOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const handleLogin = async ({ identifier, password }) => {
-    const cleanId = String(identifier || '').trim();
-    try {
-      const res = await hrmsApi.login({ identifier: cleanId, password });
-      setAuthToken(res.token);
-      saveOfflineUser(null);
-      setAuthUser(res.user);
-      setPersonaKey(res.user.role === 'admin' ? 'admin' : 'employee');
-      setActivePage('dashboard');
-      await syncWithDatabase(true, true);
-      showToast(`Welcome back, ${res.user.name}!`);
-    } catch (err) {
-      if (err.status === 401 || err.status === 400 || err.status === 403) {
-        throw err;
-      }
-      const match = OFFLINE_DEMO_USERS.find(
-        (u) =>
-          (u.email.toLowerCase() === cleanId.toLowerCase() ||
-            u.employeeId.toUpperCase() === cleanId.toUpperCase()) &&
-          u.password === password
-      );
-      if (!match) {
-        throw new Error('Backend offline — use demo account credentials or start server with npm run dev.');
-      }
-      const { password: _pw, ...safeUser } = match;
-      saveOfflineUser(safeUser);
-      setAuthUser(safeUser);
-      setPersonaKey(safeUser.role === 'admin' ? 'admin' : 'employee');
-      setActivePage('dashboard');
-      showToast(`Signed in locally as ${safeUser.name}`);
-    }
-  };
-
-  const handleRegister = async ({ name, email, department, designation, password }) => {
-    try {
-      const res = await hrmsApi.register({ name, email, department, designation, password });
-      setAuthToken(res.token);
-      saveOfflineUser(null);
-      setAuthUser(res.user);
-      setPersonaKey('employee');
-      setActivePage('dashboard');
-      await syncWithDatabase(true, true);
-      showToast(`Account created! Welcome, ${res.user.name}`);
-    } catch (err) {
-      if (err.status && err.status < 500) {
-        throw err;
-      }
-      const nextId = `EMP${1001 + employees.length}`;
-      const offlineUser = {
-        id: `usr-${Date.now()}`,
-        employeeId: nextId,
-        email: email.trim().toLowerCase(),
-        name: name.trim(),
-        role: 'employee',
-        designation: designation.trim(),
-        department: department.trim(),
-      };
-      setEmployees((prev) => [
-        ...prev,
-        {
-          id: nextId,
-          name: offlineUser.name,
-          designation: offlineUser.designation,
-          department: offlineUser.department,
-          location: 'Gurugram Office',
-          email: offlineUser.email,
-          status: 'Present',
-          checkIn: '09:30 AM',
-          salaryMonthly: 70000,
-        },
-      ]);
-      saveOfflineUser(offlineUser);
-      setAuthUser(offlineUser);
-      setPersonaKey('employee');
-      setActivePage('dashboard');
-      showToast(`Created local account for ${offlineUser.name}`);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      if (dbStatus.connected && getAuthToken()) {
-        await hrmsApi.logout();
-      }
-    } catch {
-      // Stateless logout
-    }
-    setAuthToken('');
-    saveOfflineUser(null);
-    setAuthUser(null);
-    setPersonaKey('employee');
-    setActivePage('dashboard');
-    setSearchOpen(false);
-    showToast('Signed out of HRMS Portal');
-  };
-
-  const handleChangePassword = async (currentPassword, newPassword) => {
-    if (!dbStatus.connected) {
-      showToast('Password updates require the backend API server');
-      return;
-    }
-    try {
-      await hrmsApi.changePassword({ currentPassword, newPassword });
-      showToast('Password updated successfully');
-    } catch (err) {
-      showToast(err.message || 'Could not update password');
-    }
-  };
-
-  const handleSwitchPersona = (nextKey) => {
-    if (nextKey === 'admin' && authUser?.role !== 'admin') {
-      showToast('Sign in with an HR Admin account to access Admin Controls');
-      return;
-    }
-    setPersonaKey(nextKey);
-    if (nextKey === 'employee' && activePage.startsWith('admin-')) {
-      setActivePage('dashboard');
-    } else if (nextKey === 'admin' && ['punch', 'digital-id', 'tax', 'documents'].includes(activePage)) {
-      setActivePage('dashboard');
-    }
-    showToast(`Switched to ${nextKey === 'admin' ? 'Admin Control View' : 'Employee Self-Service View'}`);
-  };
-
-  const handlePunchIn = async () => {
-    const nowStr = new Date().toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-    setPunchState((prev) => ({
-      ...prev,
-      isCheckedIn: true,
-      checkInTime: nowStr,
-      checkOutTime: null,
-      totalHours: '00h 01m',
-    }));
-    showToast(`Punched In at ${nowStr} (${persona.workLocation})`);
-    if (dbStatus.connected) {
-      try {
-        const updated = await hrmsApi.punchAttendance({
-          employeeId: persona.id,
-          action: 'IN',
-          eventTime: nowStr,
-          workLocation: persona.workLocation,
-        });
-        setPunchState(updated);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handlePunchOut = async () => {
-    const nowStr = new Date().toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-    setPunchState((prev) => ({
-      ...prev,
-      isCheckedIn: false,
-      checkOutTime: nowStr,
-      lastPunchOut: `${nowStr} (Today)`,
-    }));
-    showToast(`Punched Out at ${nowStr}`);
-    if (dbStatus.connected) {
-      try {
-        const updated = await hrmsApi.punchAttendance({
-          employeeId: persona.id,
-          action: 'OUT',
-          eventTime: nowStr,
-          workLocation: persona.workLocation,
-        });
-        setPunchState(updated);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleSubmitRegularization = async (entry) => {
-    setAttendanceRegularizations((prev) => [entry, ...prev]);
-    showToast(`${entry.modeLabel} regularization submitted: ${entry.summary}`);
-    if (dbStatus.connected) {
-      try {
-        const saved = await hrmsApi.submitRegularization(entry);
-        setAttendanceRegularizations((prev) => prev.map((r) => (r.id === entry.id ? saved : r)));
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleWithdrawRegularization = async (item) => {
-    setAttendanceRegularizations((prev) => prev.filter((r) => r.id !== item.id));
-    showToast(`Withdrew ${item.modeLabel.toLowerCase()} regularization request`);
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.deleteRegularization(item.id);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleApplyLeave = async ({ type, from, to, days, reason }) => {
-    if (dbStatus.connected) {
-      try {
-        const saved = await hrmsApi.applyLeave({
-          employee: persona.name,
-          type,
-          from,
-          to,
-          days,
-          reason,
-        });
-        setLeaveRequests((prev) => [saved, ...prev]);
-        showToast(`Leave request ${saved.id} submitted (${days} day${days > 1 ? 's' : ''})`);
-        return;
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-    const newReq = {
-      id: `LR-${1043 + leaveRequests.length}`,
-      employee: persona.name,
-      type,
-      from,
-      to,
-      days,
-      reason,
-      status: 'Pending',
-      appliedOn: '01 Dec 2026',
-    };
-    setLeaveRequests((prev) => [newReq, ...prev]);
-    showToast(`Leave request ${newReq.id} submitted (${days} day${days > 1 ? 's' : ''})`);
-  };
-
-  const handleUpdateLeaveStatus = async (id, status) => {
-    const target = leaveRequests.find((r) => r.id === id);
-    setLeaveRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
-    if (status === 'Approved' && target && target.status !== 'Approved') {
-      setLeaveBalances((prev) =>
-        prev.map((b) =>
-          b.type === target.type ? { ...b, used: Math.min(b.total, b.used + target.days) } : b
-        )
-      );
-    }
-    showToast(`Leave ${id} marked as ${status}`);
-    if (dbStatus.connected) {
-      try {
-        const res = await hrmsApi.updateLeaveStatus(id, status);
-        if (res.request) {
-          setLeaveRequests((prev) => prev.map((r) => (r.id === id ? res.request : r)));
-        }
-        if (Array.isArray(res.leaveBalances)) {
-          setLeaveBalances(res.leaveBalances);
-        }
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleRaiseRequest = async ({ category, subject, priority }) => {
-    if (dbStatus.connected) {
-      try {
-        const saved = await hrmsApi.raiseHrRequest({ category, subject, priority });
-        setHrRequests((prev) => [saved, ...prev]);
-        showToast(`HR Request ${saved.id} submitted`);
-        return;
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-    const newReq = {
-      id: `REQ-${409 + hrRequests.length}`,
-      category,
-      subject,
-      priority,
-      status: 'Awaiting Approval',
-      createdAt: '01 Dec 2026',
-    };
-    setHrRequests((prev) => [newReq, ...prev]);
-    showToast(`HR Request ${newReq.id} submitted`);
-  };
-
-  const handleResolveHrRequest = async (id) => {
-    setHrRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'Resolved' } : r)));
-    showToast(`Ticket ${id} marked as Resolved`);
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.resolveHrRequest(id);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleAddReimbursement = async ({ title, amount, category }) => {
-    if (dbStatus.connected) {
-      try {
-        const saved = await hrmsApi.addReimbursement({ title, amount, category });
-        setReimbursements((prev) => [saved, ...prev]);
-        showToast(`Expense claim ${saved.id} submitted for ₹ ${amount.toLocaleString('en-IN')}`);
-        return;
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-    const item = {
-      id: `RMB-${215 + reimbursements.length}`,
-      title,
-      amount,
-      category,
-      date: '01 Dec 2026',
-      status: 'Pending',
-    };
-    setReimbursements((prev) => [item, ...prev]);
-    showToast(`Expense claim ${item.id} submitted for ₹ ${amount.toLocaleString('en-IN')}`);
-  };
-
-  const handleUpdateReimbursementStatus = async (id, status) => {
-    setReimbursements((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
-    showToast(`Expense claim ${id} marked as ${status}`);
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.updateReimbursementStatus(id, status);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleAddEmployee = async ({ name, designation, department, email, salaryMonthly }) => {
-    if (dbStatus.connected) {
-      try {
-        const saved = await hrmsApi.addEmployee({
-          name,
-          designation,
-          department,
-          email,
-          salaryMonthly,
-        });
-        setEmployees((prev) => [...prev, saved]);
-        showToast(`Added ${saved.name} (${saved.id}) to Employee Directory`);
-        return;
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-    const emp = {
-      id: `EMP${1001 + employees.length}`,
-      name,
-      designation,
-      department,
-      location: 'Gurugram Office',
-      email,
-      status: 'Present',
-      checkIn: '09:30 AM',
-      salaryMonthly,
-    };
-    setEmployees((prev) => [...prev, emp]);
-    showToast(`Added ${name} (${emp.id}) to Employee Directory`);
-  };
-
-  const handlePostAnnouncement = async ({ title, tag, body }) => {
-    if (dbStatus.connected) {
-      try {
-        const res = await hrmsApi.postAnnouncement({ title, tag, body });
-        if (res.announcement) setAnnouncements((prev) => [res.announcement, ...prev]);
-        if (res.notification) setNotifications((prev) => [res.notification, ...prev]);
-        showToast(`Published announcement: ${title}`);
-        return;
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-    const ann = {
-      id: `ann-${Date.now()}`,
-      title,
-      tag,
-      body,
-      date: '01 Dec 2026',
-    };
-    setAnnouncements((prev) => [ann, ...prev]);
-    setNotifications((prev) => [
-      { id: `n-${Date.now()}`, title: `Announcement: ${title}`, time: 'Just now', unread: true },
-      ...prev,
-    ]);
-    showToast(`Published announcement: ${title}`);
-  };
-
-  const handleReleasePayroll = async () => {
-    setPayrollReleased(true);
-    showToast('November 2026 payroll batch approved and released!');
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.saveSetting('payrollReleased', { released: true });
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleSaveProfile = async (fields) => {
-    setProfileOverrides((prev) => ({
-      ...prev,
-      [personaKey]: { ...(prev[personaKey] || {}), ...fields },
-    }));
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.saveProfile(personaKey, fields);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleSendWish = async (cel) => {
-    const nextIds = wishedIds.includes(cel.id) ? wishedIds : [...wishedIds, cel.id];
-    setWishedIds(nextIds);
-    showToast(`Sent warm wishes to ${cel.person}! 🎉`);
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.saveSetting('wishedIds', { ids: nextIds });
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleToggleAcknowledgePolicy = async (policyId) => {
-    const empId = persona.id;
-    const target = policies.find((p) => p.id === policyId);
-    const currentList = target?.acknowledgedBy || [];
-    const nextAck = !currentList.includes(empId);
-    const title = target?.title || '';
-
-    setPolicies((prev) =>
-      prev.map((p) => {
-        if (p.id !== policyId) return p;
-        const list = p.acknowledgedBy || [];
-        return {
-          ...p,
-          acknowledgedBy: nextAck ? [...list, empId] : list.filter((id) => id !== empId),
-        };
-      })
-    );
-    showToast(
-      nextAck
-        ? `Acknowledged "${title}" policy ✓`
-        : `Unmarked acknowledgement for "${title}"`
-    );
-
-    if (dbStatus.connected) {
-      try {
-        const res = await hrmsApi.toggleAcknowledgePolicy(policyId, empId);
-        if (res.policy) {
-          setPolicies((prev) => prev.map((p) => (p.id === policyId ? res.policy : p)));
-        }
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
-  };
-
-  const handleSavePolicy = async (payload, editingId) => {
-    const todayLabel = '01 Dec 2026';
-    if (editingId) {
-      setPolicies((prev) =>
-        prev.map((p) => (p.id === editingId ? { ...p, ...payload, updated: todayLabel } : p))
-      );
-      showToast(`Updated policy "${payload.title}"`);
-      if (dbStatus.connected) {
-        try {
-          const updated = await hrmsApi.updatePolicy(editingId, payload);
-          setPolicies((prev) => prev.map((p) => (p.id === editingId ? updated : p)));
-        } catch (err) {
-          showToast(`DB sync warning: ${err.message}`);
-        }
-      }
+    if (authUser && getAuthToken()) {
+      hydratePortal();
     } else {
-      const created = {
-        id: `pol-${Date.now()}`,
-        ...payload,
-        updated: todayLabel,
-        acknowledgedBy: [],
-      };
-      setPolicies((prev) => [created, ...prev]);
-      showToast(`Published new policy "${created.title}"`);
-      if (dbStatus.connected) {
-        try {
-          const saved = await hrmsApi.createPolicy(created);
-          setPolicies((prev) => prev.map((p) => (p.id === created.id ? saved : p)));
-        } catch (err) {
-          showToast(`DB sync warning: ${err.message}`);
-        }
+      setIsHydrating(false);
+    }
+  }, [hydratePortal]);
+
+  const currentEmployeeId = authUser?.employeeId || DEMO_USERS[persona]?.employeeId || 'EMP1001';
+  const isAdminPersona = isAdminRole(persona);
+  const isApproverPersona = isApproverRole(persona);
+
+  const openModal = useCallback((active, data = null) => setModals({ active, data }), []);
+  const closeModal = useCallback(() => setModals({ active: null, data: null }), []);
+
+  const selectMenu = useCallback((menuId, subId = '') => {
+    setActiveMenu(menuId);
+    setActiveSub(subId);
+  }, []);
+
+  const switchPersona = useCallback(
+    (nextPersona) => {
+      setPersona(nextPersona);
+      setActiveSub('');
+      if (['super_admin', 'admin', 'ops_admin', 'hr_admin', 'manager'].includes(nextPersona) && activeMenu === 'role-workspace') {
+        setActiveMenu('role-workspace');
+      } else {
+        setActiveMenu('home');
       }
+      showToast(`Switched workspace view to ${nextPersona.replace('_', ' ').toUpperCase()}`, 'info');
+    },
+    [activeMenu, showToast]
+  );
+
+  const login = async (credentials) => {
+    const res = await hrmsApi.login(credentials);
+    setAuthUser(res.user);
+    setPersona(res.user.role || 'employee');
+    setActiveMenu('home');
+    setActiveSub('');
+    await hydratePortal();
+    showToast(`Welcome back, ${res.user.name}!`);
+    return res;
+  };
+
+  const ssoLogin = async (ssoPayload) => {
+    const res = await hrmsApi.ssoLogin(ssoPayload);
+    setAuthUser(res.user);
+    setPersona(res.user.role || 'employee');
+    setActiveMenu('home');
+    setActiveSub('');
+    await hydratePortal();
+    showToast(`Signed in via ${res.provider || 'Corporate SSO'} as ${res.user.name}!`);
+    return res;
+  };
+
+  const register = async (form) => {
+    const res = await hrmsApi.register(form);
+    setAuthUser(res.user);
+    setPersona(res.user.role || 'employee');
+    setActiveMenu('home');
+    await hydratePortal();
+    showToast(`Account created for ${res.user.name}.`);
+    return res;
+  };
+
+  const logout = () => {
+    clearAuthSession();
+    setAuthUser(null);
+    setActiveMenu('home');
+    setActiveSub('');
+    showToast('Signed out of Trusent HRMS Portal.', 'info');
+  };
+
+  const changePassword = async (payload) => {
+    await hrmsApi.changePassword(payload);
+    showToast('Password updated securely.');
+  };
+
+  const updateUserRole = async (id, patch) => {
+    const res = await hrmsApi.updateUserRole(id, patch);
+    if (res.user) {
+      setUsers((prev) => prev.map((u) => (u.id === id ? res.user : u)));
+      showToast(`Updated role for ${res.user.name} -> ${res.user.role.toUpperCase()}`);
     }
   };
 
-  const handleDeletePolicy = async (policyId) => {
-    const target = policies.find((p) => p.id === policyId);
-    setPolicies((prev) => prev.filter((p) => p.id !== policyId));
-    if (activePolicy?.id === policyId) setActivePolicy(null);
-    if (activePolicyAck?.id === policyId) setActivePolicyAck(null);
-    showToast(`Deleted policy "${target?.title || policyId}"`);
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.deletePolicy(policyId);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
-    }
+  const verifyMobileDevice = () => {
+    setMobileVerified(true);
+    showToast('Mobile App device verified via Digital ID QR scan! Mobile PDF downloads unlocked on device.');
   };
 
-  const handleQuickUploadPolicyPdf = async (policyId, fileName) => {
-    setPolicies((prev) =>
-      prev.map((p) =>
-        p.id === policyId
-          ? { ...p, pdfName: fileName, updated: '01 Dec 2026', isNew: true }
-          : p
-      )
+  const togglePunch = async (location = 'Gurugram Office') => {
+    const res = await hrmsApi.punchAttendance({ employeeId: currentEmployeeId, location });
+    if (res.punchState) setPunchState(res.punchState);
+    if (res.punchLogs) setPunchLogs(res.punchLogs);
+    showToast(res.punchState?.isCheckedIn ? `Checked in at ${res.punchState.checkInTime}` : `Checked out at ${res.punchState?.checkOutTime}`);
+  };
+
+  const saveAttendanceConfig = async (nextConfig) => {
+    setAttendanceConfig(nextConfig);
+    await hrmsApi.saveSetting('attendanceConfig', nextConfig);
+    showToast(
+      nextConfig.regularizationEnabled
+        ? 'Attendance regularization policy saved & active.'
+        : 'Attendance regularization DISABLED per company configuration.'
     );
-    showToast(`Uploaded PDF "${fileName}" to policy`);
-    if (dbStatus.connected) {
-      try {
-        const updated = await hrmsApi.uploadPolicyPdf(policyId, fileName);
-        setPolicies((prev) => prev.map((p) => (p.id === policyId ? updated : p)));
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
+  };
+
+  const sendAttendanceCommand = async (command) => {
+    const res = await hrmsApi.sendAttendanceCommand(command);
+    if (res.attendanceConfig) {
+      setAttendanceConfig(res.attendanceConfig);
+      showToast(`Applied command: "${command}"`);
     }
   };
 
-  const handleSaveTaxRegime = async (regime) => {
-    setTaxRegime(regime);
-    showToast(`Tax declaration saved under ${regime}`);
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.saveSetting('taxRegime', { regime });
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
+  const submitRegularization = async (payload) => {
+    const res = await hrmsApi.submitRegularization({ ...payload, employeeId: currentEmployeeId });
+    if (res.regularization) {
+      setRegularizations((prev) => [res.regularization, ...prev]);
+      showToast('Attendance regularization request submitted.');
     }
   };
 
-  const handleSaveNotificationPrefs = async (prefs) => {
-    setNotificationPrefs(prefs);
-    showToast('Workspace preferences saved');
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.saveSetting('notificationPrefs', prefs);
-      } catch (err) {
-        showToast(`DB sync warning: ${err.message}`);
-      }
+  const updateRegularizationStatus = async (id, status) => {
+    const res = await hrmsApi.updateRegularizationStatus(id, status);
+    if (res.regularization) {
+      setRegularizations((prev) => prev.map((r) => (r.id === id ? res.regularization : r)));
+      showToast(`Regularization ${id} marked ${status}.`);
     }
   };
 
-  const handleMarkAllRead = async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-    if (dbStatus.connected) {
-      try {
-        await hrmsApi.markAllNotificationsRead();
-      } catch {
-        // Non-blocking
-      }
+  const deleteRegularization = async (id) => {
+    await hrmsApi.deleteRegularization(id);
+    setRegularizations((prev) => prev.filter((r) => r.id !== id));
+    showToast(`Regularization ${id} removed.`, 'info');
+  };
+
+  const applyLeave = async (payload) => {
+    const res = await hrmsApi.applyLeave({ ...payload, employee: payload.employee || authUser?.name || 'Ayush Kumar Jena' });
+    if (res.leaveRequest) {
+      setLeaveRequests((prev) => [res.leaveRequest, ...prev]);
+      showToast(`Leave request ${res.leaveRequest.id} submitted to ${res.leaveRequest.approverChain}.`);
     }
   };
 
-  const handleResetDb = async () => {
-    if (!dbStatus.connected) return;
-    try {
-      const res = await hrmsApi.resetDb();
-      if (res.data) applyBootstrapData(res.data);
-      await syncWithDatabase(true);
-      showToast('Database reset and reseeded cleanly');
-    } catch (err) {
-      showToast(`Reset failed: ${err.message}`);
+  const applyProxyLeave = async (payload) => {
+    const res = await hrmsApi.applyProxyLeave(payload);
+    if (res.leaveRequest) setLeaveRequests((prev) => [res.leaveRequest, ...prev]);
+    if (res.updatedBalance) {
+      setLeaveBalances((prev) => prev.map((b) => (b.id === res.updatedBalance.id ? res.updatedBalance : b)));
+    }
+    showToast(`Proxy leave logged for ${payload.reporteeName}.`);
+  };
+
+  const updateLeaveStatus = async (id, status) => {
+    const res = await hrmsApi.updateLeaveStatus(id, status);
+    if (res.leaveRequest) {
+      setLeaveRequests((prev) => prev.map((r) => (r.id === id ? res.leaveRequest : r)));
+    }
+    if (res.updatedBalance) {
+      setLeaveBalances((prev) => prev.map((b) => (b.id === res.updatedBalance.id ? res.updatedBalance : b)));
+    }
+    showToast(`Leave ${id} ${status}.`);
+  };
+
+  const createLeaveRule = async (rule) => {
+    const res = await hrmsApi.createLeaveRule(rule);
+    if (res.rule) {
+      setLeaveRules((prev) => [res.rule, ...prev]);
+      showToast(`Added leave rule: ${res.rule.leaveType} (${res.rule.labourCategory}).`);
     }
   };
 
-  const openAddPolicyModal = () => {
-    setEditingPolicy(null);
-    setPolicyEditorOpen(true);
+  const updateLeaveRule = async (id, patch) => {
+    const res = await hrmsApi.updateLeaveRule(id, patch);
+    if (res.rule) {
+      setLeaveRules((prev) => prev.map((r) => (r.id === id ? res.rule : r)));
+      showToast(`Updated leave rule ${res.rule.leaveType}.`);
+    }
   };
 
-  const openEditPolicyModal = (pol) => {
-    setEditingPolicy(pol);
-    setPolicyEditorOpen(true);
+  const deleteLeaveRule = async (id) => {
+    await hrmsApi.deleteLeaveRule(id);
+    setLeaveRules((prev) => prev.filter((r) => r.id !== id));
+    showToast('Leave rule deleted.', 'info');
   };
 
-  const sidebarBadges = {
-    pendingLeaves: leaveRequests.filter((l) => l.status === 'Pending').length,
-    openTickets: hrRequests.filter((r) => r.status === 'Awaiting Approval').length,
-    pendingExpenses: reimbursements.filter((r) => r.status === 'Pending').length,
+  const runAutoLapse = async (balanceId, maxAccumulation) => {
+    const res = await hrmsApi.runAutoLapse(balanceId, maxAccumulation);
+    if (res.balance) {
+      setLeaveBalances((prev) => prev.map((b) => (b.id === balanceId ? res.balance : b)));
+      showToast(`Auto-lapse check completed for ${res.balance.type}.`);
+    }
   };
 
-  const resolvedActivePolicy = activePolicy
-    ? policies.find((p) => p.id === activePolicy.id) || activePolicy
-    : null;
-  const resolvedAckPolicy = activePolicyAck
-    ? policies.find((p) => p.id === activePolicyAck.id) || activePolicyAck
-    : null;
+  const addHoliday = async (holiday) => {
+    const res = await hrmsApi.addHoliday(holiday);
+    if (res.holiday) {
+      setHolidays((prev) => [res.holiday, ...prev]);
+      showToast(`Added ${res.holiday.type} holiday: ${res.holiday.name} (${res.holiday.city}).`);
+    }
+  };
+
+  const deleteHoliday = async (id) => {
+    await hrmsApi.deleteHoliday(id);
+    setHolidays((prev) => prev.filter((h) => h.id !== id));
+    showToast('Holiday removed.', 'info');
+  };
+
+  const raiseHrRequest = async (payload) => {
+    const res = await hrmsApi.raiseHrRequest(payload);
+    if (res.hrRequest) {
+      setHrRequests((prev) => [res.hrRequest, ...prev]);
+      showToast(`HR Ticket ${res.hrRequest.id} submitted (${res.hrRequest.category}).`);
+    }
+  };
+
+  const resolveHrRequest = async (id, status = 'Resolved') => {
+    const res = await hrmsApi.resolveHrRequest(id, status);
+    if (res.hrRequest) {
+      setHrRequests((prev) => prev.map((r) => (r.id === id ? res.hrRequest : r)));
+      showToast(`HR Ticket ${id} marked ${status}.`);
+    }
+  };
+
+  const addReimbursement = async (payload) => {
+    const res = await hrmsApi.addReimbursement(payload);
+    if (res.reimbursement) {
+      setReimbursements((prev) => [res.reimbursement, ...prev]);
+      showToast(`Claim ${res.reimbursement.id} (${res.reimbursement.category}) submitted.`);
+    }
+  };
+
+  const updateReimbursementStatus = async (id, status) => {
+    const res = await hrmsApi.updateReimbursementStatus(id, status);
+    if (res.reimbursement) {
+      setReimbursements((prev) => prev.map((r) => (r.id === id ? res.reimbursement : r)));
+      showToast(`Claim ${id} marked ${status}.`);
+    }
+  };
+
+  const createOnboarding = async (payload) => {
+    const res = await hrmsApi.createOnboarding(payload);
+    if (res.record) {
+      setOnboardingRecords((prev) => [res.record, ...prev]);
+      showToast(`Onboarding initialized for ${res.record.employeeName}.`);
+    }
+  };
+
+  const updateOnboarding = async (id, patch) => {
+    const res = await hrmsApi.updateOnboarding(id, patch);
+    if (res.record) {
+      setOnboardingRecords((prev) => prev.map((r) => (r.id === id ? res.record : r)));
+      showToast(`Onboarding ${res.record.id} updated (${res.record.status}).`);
+    }
+  };
+
+  const deleteOnboarding = async (id) => {
+    await hrmsApi.deleteOnboarding(id);
+    setOnboardingRecords((prev) => prev.filter((r) => r.id !== id));
+    showToast('Onboarding record removed.', 'info');
+  };
+
+  const createOffboarding = async (payload) => {
+    const res = await hrmsApi.createOffboarding({
+      ...payload,
+      employeeId: payload.employeeId || currentEmployeeId,
+      employeeName: payload.employeeName || authUser?.name || 'Ayush Kumar Jena',
+    });
+    if (res.request) {
+      setOffboardingRequests((prev) => [res.request, ...prev]);
+      showToast(`Resignation ${res.request.id} submitted to Level 1 Manager.`);
+    }
+  };
+
+  const approveOffboarding = async (id, payload) => {
+    const res = await hrmsApi.approveOffboarding(id, payload);
+    if (res.request) {
+      setOffboardingRequests((prev) => prev.map((r) => (r.id === id ? res.request : r)));
+      showToast(`Resignation ${id} Level ${payload.level} ${payload.decision}.`);
+    }
+  };
+
+  const toggleOffboardingChecklist = async (id, itemId) => {
+    const res = await hrmsApi.toggleOffboardingChecklist(id, itemId);
+    if (res.request) {
+      setOffboardingRequests((prev) => prev.map((r) => (r.id === id ? res.request : r)));
+    }
+  };
+
+  const addEmployee = async (payload) => {
+    const res = await hrmsApi.addEmployee(payload);
+    if (res.employee) {
+      setEmployees((prev) => [...prev, res.employee]);
+      showToast(`Added ${res.employee.name} (${res.employee.id}) to directory.`);
+    }
+  };
+
+  const saveProfile = async (personaKey, profileData) => {
+    const res = await hrmsApi.saveProfile(personaKey, currentEmployeeId, profileData);
+    setProfiles((prev) => ({ ...prev, [personaKey]: res.profile || profileData }));
+    showToast('Profile details saved securely.');
+  };
+
+  const addAnnouncement = async (payload) => {
+    const res = await hrmsApi.addAnnouncement(payload);
+    if (res.announcement) {
+      setAnnouncements((prev) => [res.announcement, ...prev]);
+      showToast('Announcement published.');
+    }
+  };
+
+  const deleteAnnouncement = async (id) => {
+    await hrmsApi.deleteAnnouncement(id);
+    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+    showToast('Announcement deleted.', 'info');
+  };
+
+  const addPolicy = async (payload) => {
+    const res = await hrmsApi.addPolicy(payload);
+    if (res.policy) {
+      setPolicies((prev) => [res.policy, ...prev]);
+      showToast(`Policy "${res.policy.title}" published.`);
+    }
+  };
+
+  const updatePolicy = async (id, patch) => {
+    const res = await hrmsApi.updatePolicy(id, patch);
+    if (res.policy) {
+      setPolicies((prev) => prev.map((p) => (p.id === id ? res.policy : p)));
+      showToast(`Policy "${res.policy.title}" updated.`);
+    }
+  };
+
+  const uploadPolicyPdf = async (id, pdfName) => {
+    const res = await hrmsApi.uploadPolicyPdf(id, pdfName);
+    if (res.policy) {
+      setPolicies((prev) => prev.map((p) => (p.id === id ? res.policy : p)));
+      showToast(`Attached view-only PDF "${pdfName}".`);
+    }
+  };
+
+  const acknowledgePolicy = async (id) => {
+    const res = await hrmsApi.acknowledgePolicy(id, currentEmployeeId);
+    if (res.policy) {
+      setPolicies((prev) => prev.map((p) => (p.id === id ? res.policy : p)));
+      showToast(`Policy "${res.policy.title}" acknowledged.`);
+    }
+  };
+
+  const deletePolicy = async (id) => {
+    await hrmsApi.deletePolicy(id);
+    setPolicies((prev) => prev.filter((p) => p.id !== id));
+    showToast('Policy removed.', 'info');
+  };
+
+  const markAllNotificationsRead = async () => {
+    const res = await hrmsApi.markAllNotificationsRead();
+    if (res.notifications) setNotifications(res.notifications);
+    showToast('All notifications marked read.', 'info');
+  };
+
+  const wishCelebration = (id) => {
+    setCelebrations((prev) => prev.map((c) => (c.id === id ? { ...c, wished: true } : c)));
+    showToast('Warm birthday / anniversary wishes sent!');
+  };
+
+  const resetPortalData = async () => {
+    const fresh = await hrmsApi.resetDemoDatabase();
+    applyBootstrap(fresh);
+    showToast('Database & workspace restored cleanly to defaults.', 'info');
+  };
 
   return {
-    persona,
-    personaKey,
     authUser,
-    authChecking,
+    isHydrating,
+    dbMode,
     dbStatus,
+    persona,
+    isAdminPersona,
+    isApproverPersona,
+    currentEmployeeId,
+    activeMenu,
+    activeSub,
+    selectMenu,
+    switchPersona,
+    login,
+    ssoLogin,
+    register,
+    logout,
+    changePassword,
+    users,
+    updateUserRole,
     employees,
-    announcements,
-    policies,
-    payrollReleased,
-    activePage,
-    setActivePage,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    mobileSidebarOpen,
-    setMobileSidebarOpen,
-    sidebarBadges,
+    addEmployee,
+    profiles,
+    saveProfile,
+    mobileVerified,
+    verifyMobileDevice,
     punchState,
-    attendanceRegularizations,
+    punchLogs,
+    togglePunch,
+    attendanceConfig,
+    saveAttendanceConfig,
+    sendAttendanceCommand,
+    regularizations,
+    submitRegularization,
+    updateRegularizationStatus,
+    deleteRegularization,
     leaveBalances,
+    leaveRules,
+    createLeaveRule,
+    updateLeaveRule,
+    deleteLeaveRule,
+    runAutoLapse,
+    holidays,
+    addHoliday,
+    deleteHoliday,
     leaveRequests,
+    applyLeave,
+    applyProxyLeave,
+    updateLeaveStatus,
     hrRequests,
+    raiseHrRequest,
+    resolveHrRequest,
     reimbursements,
+    addReimbursement,
+    updateReimbursementStatus,
+    onboardingRecords,
+    createOnboarding,
+    updateOnboarding,
+    deleteOnboarding,
+    offboardingRequests,
+    createOffboarding,
+    approveOffboarding,
+    toggleOffboardingChecklist,
+    announcements,
+    addAnnouncement,
+    deleteAnnouncement,
+    policies,
+    addPolicy,
+    updatePolicy,
+    uploadPolicyPdf,
+    acknowledgePolicy,
+    deletePolicy,
     notifications,
-    wishedIds,
-    taxRegime,
-    notificationPrefs,
+    markAllNotificationsRead,
+    celebrations,
+    wishCelebration,
+    salaryMode,
+    setSalaryMode,
     toast,
     showToast,
-    modals: {
-      searchOpen,
-      setSearchOpen,
-      applyLeaveOpen,
-      setApplyLeaveOpen,
-      raiseRequestOpen,
-      setRaiseRequestOpen,
-      announcementsOpen,
-      setAnnouncementsOpen,
-      addEmployeeOpen,
-      setAddEmployeeOpen,
-      postAnnouncementOpen,
-      setPostAnnouncementOpen,
-      policyEditorOpen,
-      setPolicyEditorOpen,
-      editingPolicy,
-      setEditingPolicy,
-      activePayslip,
-      setActivePayslip,
-      resolvedActivePolicy,
-      setActivePolicy,
-      resolvedAckPolicy,
-      setActivePolicyAck,
-      activeDoc,
-      setActiveDoc,
-    },
-    actions: {
-      handleLogin,
-      handleRegister,
-      handleLogout,
-      handleChangePassword,
-      handleSwitchPersona,
-      handlePunchIn,
-      handlePunchOut,
-      handleSubmitRegularization,
-      handleWithdrawRegularization,
-      handleApplyLeave,
-      handleUpdateLeaveStatus,
-      handleRaiseRequest,
-      handleResolveHrRequest,
-      handleAddReimbursement,
-      handleUpdateReimbursementStatus,
-      handleAddEmployee,
-      handlePostAnnouncement,
-      handleReleasePayroll,
-      handleSaveProfile,
-      handleSendWish,
-      handleToggleAcknowledgePolicy,
-      handleSavePolicy,
-      handleDeletePolicy,
-      handleQuickUploadPolicyPdf,
-      handleSaveTaxRegime,
-      handleSaveNotificationPrefs,
-      handleMarkAllRead,
-      handleResetDb,
-      openAddPolicyModal,
-      openEditPolicyModal,
-      syncWithDatabase,
-    },
+    modals,
+    openModal,
+    closeModal,
+    resetPortalData,
   };
 }
