@@ -105,49 +105,52 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
   return (
     <div className="auth-page-shell">
       <div className="auth-split-card auth-split-elevated">
-        {/* Brand Panel: Logo, Company Name + Mission, Vision, Purpose, Core Values */}
+        {/* Left Side: Company Logo, Name, Mission, Values, Purpose, Vision */}
         <div className="auth-brand-panel">
           <div>
-            <div className="auth-brand-header">
-              <div className="brand-logo-wrap">
-                <HrmsBadgeIcon variant="dark" size={42} />
+            <div className="auth-brand-header auth-brand-prominent">
+              <div className="brand-logo-medallion">
+                <img
+                  src="/trusent-logo.svg"
+                  alt={`${COMPANY.name} Logo`}
+                  className="brand-logo-svg-img"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
               </div>
               <div>
-                <div className="auth-company-name">{COMPANY.name}</div>
+                <div className="auth-company-name auth-company-lg">{COMPANY.name}</div>
                 <div className="auth-portal-tag">Enterprise Single Sign-On &amp; HRMS Portal</div>
+                <div className="auth-company-loc">{COMPANY.location}</div>
               </div>
             </div>
 
-            <h1 className="auth-hero-title">People-first workforce operations, unified in one place.</h1>
-            <p className="auth-hero-sub">
-              {COMPANY.location} · {COMPANY.shift}
-            </p>
-
-            {/* Mission, Vision, Purpose Cards */}
+            {/* Mission, Vision & Purpose */}
             <div className="auth-mvp-grid">
               <div className="auth-mvp-card">
                 <div className="auth-mvp-head">
-                  <Target size={14} /> <strong>Mission</strong>
+                  <Target size={15} /> <strong>Mission</strong>
                 </div>
                 <p>{COMPANY.mission}</p>
               </div>
               <div className="auth-mvp-card">
                 <div className="auth-mvp-head">
-                  <Compass size={14} /> <strong>Vision</strong>
+                  <Compass size={15} /> <strong>Vision</strong>
                 </div>
                 <p>{COMPANY.vision}</p>
               </div>
               <div className="auth-mvp-card auth-mvp-wide">
                 <div className="auth-mvp-head">
-                  <Sparkles size={14} /> <strong>Purpose</strong>
+                  <Sparkles size={15} /> <strong>Purpose</strong>
                 </div>
                 <p>{COMPANY.purpose}</p>
               </div>
             </div>
 
-            {/* Values */}
+            {/* Organizational Values */}
             <div className="auth-values-title">
-              <HeartHandshake size={14} /> Core Values
+              <HeartHandshake size={15} /> Core Values
             </div>
             <div className="auth-values-grid">
               {COMPANY.values.map((val) => (
@@ -167,28 +170,32 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
             <span>
               {dbStatus?.connected
                 ? `Connected: ${dbStatus.provider} (${dbStatus.host})`
-                : 'View-Only Web Protection · Dual SQLite & PostgreSQL Ready'}
+                : 'View-Only Web Protection · SAML / OIDC SSO Ready'}
             </span>
           </div>
         </div>
 
-        {/* Form Panel: Single Sign-On + Credentials + 6 Role Demo Pills */}
+        {/* Right Side: Single Sign-On & Credentials */}
         <div className="auth-form-panel">
           <div className="auth-form-top">
+            <span className="pill-blue-soft" style={{ marginBottom: 6 }}>
+              <KeyRound size={12} /> Single Sign-On (SSO)
+            </span>
             <h2>{mode === 'login' ? 'Sign in to Trusent HRMS' : 'Create Employee Account'}</h2>
             <p>
               {mode === 'login'
-                ? 'Authenticate with Corporate SSO or your work credentials.'
+                ? 'One-click Single Sign-On via your corporate workspace or sign in with credentials.'
                 : 'Register a new employee profile synced with the HRMS database.'}
             </p>
           </div>
 
           {/* Single Sign-On Box */}
           {mode === 'login' && (
-            <div className="sso-section">
+            <div className="sso-section sso-section-elevated">
               <div className="sso-head">
                 <KeyRound size={14} />
-                <strong>Corporate Single Sign-On (SSO)</strong>
+                <strong>Continue with Corporate SSO</strong>
+                <span className="pill-green" style={{ marginLeft: 'auto' }}>SAML / OIDC</span>
               </div>
               <input
                 type="email"
@@ -211,6 +218,12 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {mode === 'login' && (
+            <div className="auth-divider">
+              <span>OR USE WORK CREDENTIALS</span>
             </div>
           )}
 

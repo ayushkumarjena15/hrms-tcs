@@ -8135,3 +8135,53 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Enhanced Sign-On Left Logo Medallion, Company Name & SSO Styling */
+.auth-brand-prominent {
+  margin-bottom: 18px !important;
+  gap: 14px !important;
+}
+
+.brand-logo-medallion {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid rgba(147, 197, 253, 0.55);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 5px;
+}
+
+.brand-logo-svg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.auth-company-lg {
+  font-size: 19px !important;
+  line-height: 1.2;
+}
+
+.auth-company-loc {
+  font-size: 11px;
+  color: #cbd5e1;
+  margin-top: 3px;
+}
+
+.auth-values-title {
+  margin-top: 14px;
+}
+
+.sso-section-elevated {
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%) !important;
+  border: 1px solid #bfdbfe !important;
+  padding: 13px 14px !important;
+  margin-bottom: 4px;
+}
