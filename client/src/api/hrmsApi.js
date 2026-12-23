@@ -428,6 +428,18 @@ export const hrmsApi = {
     }
   },
 
+  async deleteLeaveRequest(id) {
+    try {
+      return await apiRequest(`/leaves/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      if (!err.isNetworkError) throw err;
+      const state = loadOfflineState();
+      state.leaveRequests = state.leaveRequests.filter((l) => l.id !== id);
+      saveOfflineState(state);
+      return { deletedId: id };
+    }
+  },
+
   async createLeaveRule(rule) {
     try {
       return await apiRequest('/leave-rules', { method: 'POST', body: JSON.stringify(rule) });

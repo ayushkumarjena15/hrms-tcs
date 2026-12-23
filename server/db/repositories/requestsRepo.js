@@ -166,6 +166,11 @@ export function createRequestsRepository(driver) {
     return { deletedId: id };
   }
 
+  async function deleteLeaveRequest(id) {
+    await driver.run('DELETE FROM leave_requests WHERE id = $1', [id]);
+    return { deletedId: id };
+  }
+
   async function runAutoLapse(balanceId, maxAccumulation = 30) {
     const row = await driver.get('SELECT * FROM leave_balances WHERE id = $1', [balanceId]);
     if (!row) {
@@ -341,6 +346,7 @@ export function createRequestsRepository(driver) {
     applyLeave,
     applyProxyLeave,
     updateLeaveStatus,
+    deleteLeaveRequest,
     createLeaveRule,
     updateLeaveRule,
     deleteLeaveRule,

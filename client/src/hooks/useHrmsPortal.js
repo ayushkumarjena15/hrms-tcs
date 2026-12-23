@@ -62,6 +62,10 @@ export function useHrmsPortal() {
 
   const [leaveBalances, setLeaveBalances] = useState(LEAVE_BALANCES);
   const [leaveRules, setLeaveRules] = useState(INITIAL_LEAVE_RULES);
+  const [leaveApprovalStages, setLeaveApprovalStages] = useState([
+    { id: 'stg-1', level: 1, role: 'Reporting Manager', rule: 'Mandatory first-level approval for all leaves' },
+    { id: 'stg-2', level: 2, role: 'HR Admin', rule: 'Mandatory second-level approval for Earned / 3+ Day leaves' },
+  ]);
   const [holidays, setHolidays] = useState(SEED_HOLIDAYS);
   const [leaveRequests, setLeaveRequests] = useState(INITIAL_LEAVE_REQUESTS);
   const [hrRequests, setHrRequests] = useState(INITIAL_HR_REQUESTS);
@@ -110,6 +114,9 @@ export function useHrmsPortal() {
     if (Array.isArray(data.policies)) setPolicies(data.policies);
     if (Array.isArray(data.notifications)) setNotifications(data.notifications);
     if (data.settings?.attendanceConfig) setAttendanceConfig(data.settings.attendanceConfig);
+    if (Array.isArray(data.settings?.leaveApprovalStages)) {
+      setLeaveApprovalStages(data.settings.leaveApprovalStages);
+    }
     if (data.user) {
       setAuthUser(data.user);
       setPersona(data.user.role || 'employee');
@@ -328,6 +335,18 @@ export function useHrmsPortal() {
     }
   };
 
+  const deleteLeaveRequest = async (id) => {
+    await hrmsApi.deleteLeaveRequest(id);
+    setLeaveRequests((prev) => prev.filter((r) => r.id !== id));
+    showToast(`Leave record ${id} deleted by Admin.`, 'info');
+  };
+
+  const saveLeaveApprovalStages = async (stages) => {
+    setLeaveApprovalStages(stages);
+    await hrmsApi.saveSetting('leaveApprovalStages', stages);
+    showToast('Admin Leave Approval stages updated & saved.');
+  };
+
   const addHoliday = async (holiday) => {
     const res = await hrmsApi.addHoliday(holiday);
     if (res.holiday) {
@@ -544,6 +563,8 @@ export function useHrmsPortal() {
     deleteRegularization,
     leaveBalances,
     leaveRules,
+    leaveApprovalStages,
+    saveLeaveApprovalStages,
     createLeaveRule,
     updateLeaveRule,
     deleteLeaveRule,
@@ -555,6 +576,7 @@ export function useHrmsPortal() {
     applyLeave,
     applyProxyLeave,
     updateLeaveStatus,
+    deleteLeaveRequest,
     hrRequests,
     raiseHrRequest,
     resolveHrRequest,

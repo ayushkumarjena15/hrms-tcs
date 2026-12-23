@@ -119,6 +119,9 @@ export default function AdminDashboardView({
           <p className="dash-subtitle">{roleMeta.description}</p>
         </div>
         <div className="dash-header-actions">
+          <button type="button" className="btn-primary" onClick={() => onNavigate('leaves')}>
+            <CalendarClock size={15} /> Leave Policy &amp; Holidays
+          </button>
           <button type="button" className="btn-outline" onClick={() => onNavigate('role-workspace')}>
             <Crown size={15} /> Role Governance
           </button>
@@ -127,7 +130,7 @@ export default function AdminDashboardView({
               <button type="button" className="btn-outline" onClick={() => onOpenModal('postAnnouncement')}>
                 <Megaphone size={15} /> Post Notice
               </button>
-              <button type="button" className="btn-primary" onClick={() => onOpenModal('addEmployee')}>
+              <button type="button" className="btn-outline" onClick={() => onOpenModal('addEmployee')}>
                 <UserPlus size={15} /> Add Employee
               </button>
             </>

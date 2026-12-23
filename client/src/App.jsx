@@ -222,7 +222,10 @@ export default function App() {
             employees={portal.employees}
             leaveBalances={portal.leaveBalances}
             leaveRules={portal.leaveRules}
+            leaveApprovalStages={portal.leaveApprovalStages}
+            onSaveLeaveApprovalStages={portal.saveLeaveApprovalStages}
             onCreateLeaveRule={portal.createLeaveRule}
+            onUpdateLeaveRule={portal.updateLeaveRule}
             onDeleteLeaveRule={portal.deleteLeaveRule}
             onRunAutoLapse={portal.runAutoLapse}
             holidays={portal.holidays}
@@ -232,6 +235,7 @@ export default function App() {
             onOpenApplyLeave={() => portal.openModal('applyLeave')}
             onApplyProxyLeave={portal.applyProxyLeave}
             onUpdateLeaveStatus={portal.updateLeaveStatus}
+            onDeleteLeaveRequest={portal.deleteLeaveRequest}
           />
         );
 

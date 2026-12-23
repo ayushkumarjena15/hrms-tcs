@@ -59,6 +59,15 @@ router.patch(
   })
 );
 
+router.delete(
+  '/leaves/:id',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const out = await getStore().deleteLeaveRequest(req.params.id);
+    res.json(out);
+  })
+);
+
 router.post(
   '/leave-rules',
   requireAdmin,
