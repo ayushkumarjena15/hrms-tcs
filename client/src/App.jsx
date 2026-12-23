@@ -357,7 +357,7 @@ export default function App() {
       case 'profile':
         return (
           <PersonalInfoView
-            persona={isAdminRole(portal.persona) ? 'admin' : 'employee'}
+            persona={activePersonaObj}
             activeSub={portal.activeSub}
             onSaveProfile={(data) => portal.saveProfile(portal.persona, data)}
             onOpenDoc={(doc) => portal.openModal('docPreview', doc)}
