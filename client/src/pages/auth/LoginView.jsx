@@ -16,24 +16,19 @@ import {
   Compass,
   Sparkles,
   HeartHandshake,
-  KeyRound,
 } from 'lucide-react';
-import { HrmsBadgeIcon } from '../../components/layout/BrandAssets';
-import { DEMO_LOGIN_ACCOUNTS, SSO_PROVIDERS } from '../../data/demoAccounts';
 import { COMPANY } from '../../data/mockHrmsData';
 
-export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister }) {
+export default function LoginView({ dbStatus, onLogin, onRegister }) {
   const [mode, setMode] = useState('login');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [loginForm, setLoginForm] = useState({
-    identifier: 'ayush.jena@company.com',
-    password: 'password123',
+    identifier: '',
+    password: '',
   });
-
-  const [ssoEmail, setSsoEmail] = useState('ayush.jena@company.com');
 
   const [registerForm, setRegisterForm] = useState({
     name: '',
@@ -52,21 +47,6 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
       await onLogin(loginForm);
     } catch (err) {
       setErrorMsg(err.message || 'Sign in failed');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSsoClick = async (prov) => {
-    setErrorMsg('');
-    setSubmitting(true);
-    try {
-      await onSsoLogin({
-        provider: prov.shortName,
-        email: ssoEmail || prov.domainHint,
-      });
-    } catch (err) {
-      setErrorMsg(err.message || 'Corporate SSO failed');
     } finally {
       setSubmitting(false);
     }
@@ -95,13 +75,6 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
     }
   };
 
-  const handleQuickFill = (acc) => {
-    setMode('login');
-    setErrorMsg('');
-    setLoginForm({ identifier: acc.email, password: acc.password });
-    setSsoEmail(acc.email);
-  };
-
   return (
     <div className="auth-page-shell">
       <div className="auth-split-card auth-split-elevated">
@@ -114,9 +87,6 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
                   src="/trusent-logo.svg"
                   alt={`${COMPANY.name} Logo`}
                   className="brand-logo-svg-img"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
                 />
               </div>
               <div>
@@ -170,62 +140,21 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
             <span>
               {dbStatus?.connected
                 ? `Connected: ${dbStatus.provider} (${dbStatus.host})`
-                : 'View-Only Web Protection · SAML / OIDC SSO Ready'}
+                : 'View-Only Web Protection · Dual SQLite & PostgreSQL Ready'}
             </span>
           </div>
         </div>
 
-        {/* Right Side: Single Sign-On & Credentials */}
-        <div className="auth-form-panel">
+        {/* Right Side: Sign In (Only Email and Password) & Create Account */}
+        <div className="auth-form-panel" style={{ justifyContent: 'center' }}>
           <div className="auth-form-top">
-            <span className="pill-blue-soft" style={{ marginBottom: 6 }}>
-              <KeyRound size={12} /> Single Sign-On (SSO)
-            </span>
-            <h2>{mode === 'login' ? 'Sign in to Trusent HRMS' : 'Create Employee Account'}</h2>
+            <h2>{mode === 'login' ? 'Sign In' : 'Create Employee Account'}</h2>
             <p>
               {mode === 'login'
-                ? 'One-click Single Sign-On via your corporate workspace or sign in with credentials.'
+                ? 'Enter your work email and password to access Trusent HRMS.'
                 : 'Register a new employee profile synced with the HRMS database.'}
             </p>
           </div>
-
-          {/* Single Sign-On Box */}
-          {mode === 'login' && (
-            <div className="sso-section sso-section-elevated">
-              <div className="sso-head">
-                <KeyRound size={14} />
-                <strong>Continue with Corporate SSO</strong>
-                <span className="pill-green" style={{ marginLeft: 'auto' }}>SAML / OIDC</span>
-              </div>
-              <input
-                type="email"
-                className="sso-email-input"
-                placeholder="Work email for SSO (e.g. ayush.jena@company.com)"
-                value={ssoEmail}
-                onChange={(e) => setSsoEmail(e.target.value)}
-              />
-              <div className="sso-btn-grid">
-                {SSO_PROVIDERS.map((prov) => (
-                  <button
-                    key={prov.id}
-                    type="button"
-                    className="sso-provider-btn"
-                    disabled={submitting}
-                    onClick={() => handleSsoClick(prov)}
-                  >
-                    <span className="sso-dot" style={{ background: prov.color }} />
-                    <span>{prov.shortName}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {mode === 'login' && (
-            <div className="auth-divider">
-              <span>OR USE WORK CREDENTIALS</span>
-            </div>
-          )}
 
           <div className="tab-pills auth-tabs" role="tablist">
             <button
@@ -239,7 +168,7 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
               }}
             >
               <LogIn size={15} />
-              <span>Password Sign In</span>
+              <span>Sign In</span>
             </button>
             <button
               type="button"
@@ -264,74 +193,48 @@ export default function LoginView({ dbStatus, onLogin, onSsoLogin, onRegister })
           )}
 
           {mode === 'login' ? (
-            <>
-              <form className="auth-form" onSubmit={handleLoginSubmit}>
-                <label>
-                  Work Email or Employee ID
-                  <div className="auth-input-wrap">
-                    <Mail size={15} className="auth-input-icon" />
-                    <input
-                      type="text"
-                      placeholder="ayush.jena@company.com or EMP1001"
-                      value={loginForm.identifier}
-                      onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
-                      required
-                    />
-                  </div>
-                </label>
-
-                <label>
-                  Password
-                  <div className="auth-input-wrap">
-                    <Lock size={15} className="auth-input-icon" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter your password"
-                      value={loginForm.password}
-                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="auth-eye-btn"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label="Toggle password visibility"
-                    >
-                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
-                  </div>
-                </label>
-
-                <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
-                  <LogIn size={16} />
-                  <span>{submitting ? 'Signing in...' : 'Sign In to Workspace'}</span>
-                </button>
-              </form>
-
-              <div className="auth-demo-box">
-                <div className="auth-demo-title">Quick Demo Role Switcher (6 Enterprise Roles)</div>
-                <div className="auth-demo-grid auth-demo-3col">
-                  {DEMO_LOGIN_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      className={`auth-demo-pill ${
-                        loginForm.identifier.toLowerCase() === acc.email ? 'active' : ''
-                      }`}
-                      onClick={() => handleQuickFill(acc)}
-                    >
-                      <div className="auth-demo-top">
-                        <strong>{acc.label}</strong>
-                        <span className="pill-blue-soft">{acc.badge}</span>
-                      </div>
-                      <div className="auth-demo-creds">
-                        <span>{acc.email}</span>
-                      </div>
-                    </button>
-                  ))}
+            <form className="auth-form" onSubmit={handleLoginSubmit}>
+              <label>
+                Email
+                <div className="auth-input-wrap">
+                  <Mail size={15} className="auth-input-icon" />
+                  <input
+                    type="email"
+                    placeholder="Enter your work email"
+                    value={loginForm.identifier}
+                    onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
+                    required
+                  />
                 </div>
-              </div>
-            </>
+              </label>
+
+              <label>
+                Password
+                <div className="auth-input-wrap">
+                  <Lock size={15} className="auth-input-icon" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Enter your password"
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-eye-btn"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </label>
+
+              <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
+                <LogIn size={16} />
+                <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+              </button>
+            </form>
           ) : (
             <form className="auth-form" onSubmit={handleRegisterSubmit}>
               <label>
