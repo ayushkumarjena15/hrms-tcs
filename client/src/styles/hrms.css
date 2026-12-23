@@ -5614,6 +5614,7 @@ textarea {
 }
 
 .auth-demo-pill {
+  min-width: 0;
   text-align: left;
   padding: 9px 10px;
   border-radius: 10px;
@@ -5621,6 +5622,11 @@ textarea {
   background: #f8fafc;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.auth-demo-pill:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .auth-demo-pill:hover,
@@ -5645,6 +5651,12 @@ textarea {
   gap: 2px;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+.auth-demo-creds span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .auth-demo-creds code {

@@ -16,7 +16,9 @@ import {
   Compass,
   Sparkles,
   HeartHandshake,
+  KeyRound,
 } from 'lucide-react';
+import { DEMO_LOGIN_ACCOUNTS } from '../../data/demoAccounts';
 import { COMPANY } from '../../data/mockHrmsData';
 
 export default function LoginView({ dbStatus, onLogin, onRegister }) {
@@ -70,6 +72,20 @@ export default function LoginView({ dbStatus, onLogin, onRegister }) {
       });
     } catch (err) {
       setErrorMsg(err.message || 'Account creation failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDemoSignOn = async (acc) => {
+    setMode('login');
+    setErrorMsg('');
+    setLoginForm({ identifier: acc.email, password: acc.password });
+    setSubmitting(true);
+    try {
+      await onLogin({ identifier: acc.email, password: acc.password });
+    } catch (err) {
+      setErrorMsg(err.message || 'Demo sign on failed');
     } finally {
       setSubmitting(false);
     }
@@ -193,48 +209,82 @@ export default function LoginView({ dbStatus, onLogin, onRegister }) {
           )}
 
           {mode === 'login' ? (
-            <form className="auth-form" onSubmit={handleLoginSubmit}>
-              <label>
-                Email
-                <div className="auth-input-wrap">
-                  <Mail size={15} className="auth-input-icon" />
-                  <input
-                    type="email"
-                    placeholder="Enter your work email"
-                    value={loginForm.identifier}
-                    onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
-                    required
-                  />
-                </div>
-              </label>
+            <>
+              <form className="auth-form" onSubmit={handleLoginSubmit}>
+                <label>
+                  Email
+                  <div className="auth-input-wrap">
+                    <Mail size={15} className="auth-input-icon" />
+                    <input
+                      type="email"
+                      placeholder="Enter your work email"
+                      value={loginForm.identifier}
+                      onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
+                      required
+                    />
+                  </div>
+                </label>
 
-              <label>
-                Password
-                <div className="auth-input-wrap">
-                  <Lock size={15} className="auth-input-icon" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter your password"
-                    value={loginForm.password}
-                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="auth-eye-btn"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </label>
+                <label>
+                  Password
+                  <div className="auth-input-wrap">
+                    <Lock size={15} className="auth-input-icon" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter your password"
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye-btn"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </label>
 
-              <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
-                <LogIn size={16} />
-                <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
-              </button>
-            </form>
+                <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
+                  <LogIn size={16} />
+                  <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+                </button>
+              </form>
+
+              <div className="auth-demo-box">
+                <div className="auth-demo-title">
+                  <KeyRound size={13} />
+                  <span>Demo Sign On</span>
+                  <span className="pill-blue-soft" style={{ marginLeft: 'auto', textTransform: 'none' }}>
+                    One-Click Access
+                  </span>
+                </div>
+                <div className="auth-demo-grid">
+                  {DEMO_LOGIN_ACCOUNTS.map((acc) => {
+                    const isActive = loginForm.identifier.toLowerCase() === acc.email;
+                    return (
+                      <button
+                        key={acc.email}
+                        type="button"
+                        disabled={submitting}
+                        className={`auth-demo-pill ${isActive ? 'active' : ''}`}
+                        onClick={() => handleDemoSignOn(acc)}
+                      >
+                        <div className="auth-demo-top">
+                          <strong>{acc.label}</strong>
+                          <span className="pill-blue-soft">{acc.badge}</span>
+                        </div>
+                        <div className="auth-demo-creds">
+                          <span title={acc.email}>{acc.email}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
           ) : (
             <form className="auth-form" onSubmit={handleRegisterSubmit}>
               <label>
