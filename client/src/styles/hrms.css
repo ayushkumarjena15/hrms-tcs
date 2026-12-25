@@ -5089,6 +5089,8 @@ textarea {
 .pf-avatar-circle {
   width: 146px;
   height: 146px;
+  padding: 0;
+  cursor: pointer;
   border-radius: 50%;
   border: 3px solid #1d4ed8;
   background: linear-gradient(145deg, #8b6eff 0%, #6c4bf4 65%, #5b3ce6 100%);
@@ -10987,4 +10989,15 @@ textarea {
   .tour-bar span {
     transition: none;
   }
+}
+
+/* Uploaded profile photo */
+.avatar-photo {
+  display: block;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.id-photo-stage-wrap .avatar-photo {
+  border: 2px solid #1d4ed8;
 }

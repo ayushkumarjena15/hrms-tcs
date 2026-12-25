@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Save,
   ShieldCheck,
@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
+import { PICTURE_TYPES, readProfilePhoto } from '../../utils/pictures';
 import { EMPLOYEE_DOCUMENTS } from '../../data/mockHrmsData';
 import {
   formatDocumentSize,
@@ -435,13 +436,28 @@ export default function ProfileWorkspace({
     setSectionTab(resolvePersonalTab(activeSub));
   }, [activeSub]);
 
+  // The photo is saved on its own. It must not reset the form and lose what the person is typing.
+  const savedDetails = useMemo(() => JSON.stringify({ ...persona, photo: undefined }), [persona]);
+
   useEffect(() => {
     setGeneralForm(getGeneralDetails(persona));
     setCommForm(getContactDetails(persona));
     setEducationList(persona.education || []);
     setBankList(persona.bankAccounts || []);
     setFamilyList(persona.family || []);
-  }, [persona]);
+  }, [savedDetails]);
+
+  const photoInputRef = useRef(null);
+  const handlePhotoPicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      await onSaveProfile({ photo: await readProfilePhoto(file) });
+    } catch (err) {
+      onShowToast(err.message, 'info');
+    }
+  };
 
   const openSection = (id) => {
     const isProfileTab = ['general', 'communication', 'education'].includes(id);
@@ -906,18 +922,31 @@ export default function ProfileWorkspace({
 
               <div className="pf-avatar-col">
                 <div className="pf-avatar-ring-wrap">
-                  <div className="pf-avatar-circle">
-                    <EmployeeAvatar persona={persona} size={112} popOut />
-                  </div>
+                  <button
+                    type="button"
+                    className="pf-avatar-circle"
+                    onClick={() => photoInputRef.current?.click()}
+                    aria-label="Change profile photo"
+                    title="Change profile photo"
+                  >
+                    <EmployeeAvatar persona={persona} size={persona.photo ? 140 : 112} popOut />
+                  </button>
                   <button
                     type="button"
                     className="pf-camera-btn"
-                    onClick={() => onShowToast('Avatar upload dialog ready')}
+                    onClick={() => photoInputRef.current?.click()}
+                    aria-label="Upload photo"
                     title="Change profile photo"
                   >
                     <Camera size={14} />
                   </button>
+                  <input ref={photoInputRef} type="file" accept={PICTURE_TYPES} onChange={handlePhotoPicked} hidden />
                 </div>
+                {persona.photo && (
+                  <button type="button" className="card-link" onClick={() => onSaveProfile({ photo: null })}>
+                    Remove photo
+                  </button>
+                )}
                 <strong className="pf-side-name">{persona.name}</strong>
                 <span className="pf-side-role">
                   {persona.designation} · {persona.department}

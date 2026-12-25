@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, ImagePlus, Image as ImageIcon, LifeBuoy, Send, X } from 'lucide-react';
 import { ROLE_META } from '../../data/demoAccounts';
-import { readScreenshot } from '../../utils/screenshot';
+import { PICTURE_TYPES, readScreenshot } from '../../utils/pictures';
 
 const STATUSES = ['Open', 'In Progress', 'Resolved'];
 const STATUS_PILL = { Open: 'pill-amber', 'In Progress': 'pill-blue-soft', Resolved: 'pill-green' };
@@ -85,7 +85,7 @@ function RaiseTicketForm({ onRaise, onShowToast }) {
           </span>
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept={PICTURE_TYPES}
             className="ticket-file"
             onChange={(e) => {
               if (e.target.files?.[0]) addPicture(e.target.files[0]);

@@ -56,6 +56,17 @@ export function EmployeeAvatar({ persona: basePersona, size = 48, animated = fal
   const isFemale = basePersona?.gender === 'Female';
   const persona = isFemale ? { ...basePersona, ...GIRL_AVATAR } : basePersona;
   const radius = shape === 'rounded' ? '10px' : '50%';
+  if (basePersona?.photo) {
+    return (
+      <img
+        src={basePersona.photo}
+        alt={basePersona.name || 'Employee photo'}
+        className="avatar-photo"
+        style={{ width: size, height: size, borderRadius: radius }}
+      />
+    );
+  }
+
   const hasWavingRig = Boolean(persona?.avatarBodyUrl && persona?.avatarHandUrl && persona?.avatarCuffUrl);
 
   if (popOut && !imgFailed && (hasWavingRig || persona?.avatarCutoutUrl || persona?.avatarUrl)) {

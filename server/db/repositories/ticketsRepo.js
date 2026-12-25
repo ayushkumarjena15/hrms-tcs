@@ -1,10 +1,10 @@
 import { httpError } from '../../utils/httpError.js';
+import { isPicture } from '../../utils/pictures.js';
 
 export const TICKET_STATUSES = ['Open', 'In Progress', 'Resolved'];
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_PER_DAY = 20;
 const MAX_SCREENSHOT = 900000;
-const SIGNATURES = { png: '89504e47', jpeg: 'ffd8ff', webp: '52494646' };
 
 function cleanText(value, label, max, required = true) {
   if (value !== undefined && value !== null && typeof value !== 'string') throw httpError(400, `${label} must be text.`);
@@ -14,11 +14,9 @@ function cleanText(value, label, max, required = true) {
   return text;
 }
 
-/** Only real PNG, JPEG or WebP pictures. SVG is refused because it can hold scripts. */
 function cleanScreenshot(value) {
   if (value === undefined || value === null || value === '') return null;
-  const match = typeof value === 'string' && value.length <= MAX_SCREENSHOT && /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
-  if (!match || !Buffer.from(match[2].slice(0, 16), 'base64').toString('hex').startsWith(SIGNATURES[match[1]])) {
+  if (!isPicture(value, MAX_SCREENSHOT)) {
     throw httpError(400, 'The screenshot must be a PNG, JPG or WebP picture and not too large.');
   }
   return value;

@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { getStore } from '../db/pool.js';
 import { requireAdmin, requireApprover } from '../middleware/requireAuth.js';
+import { isPicture } from '../utils/pictures.js';
 import { asyncHandler, readDecision, readPlace, resolveCompanyScope } from './routeHelpers.js';
+
+const MAX_PHOTO = 300000;
 
 const router = Router();
 
@@ -86,6 +89,9 @@ router.put(
     const { data } = req.body;
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return res.status(400).json({ error: 'Profile details are required.' });
+    }
+    if (data.photo && !isPicture(data.photo, MAX_PHOTO)) {
+      return res.status(400).json({ error: 'The photo must be a PNG, JPG or WebP picture and not too large.' });
     }
     res.json({ profile: await getStore().saveProfile(req.user.employeeId, data) });
   })

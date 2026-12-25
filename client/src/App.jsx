@@ -127,6 +127,7 @@ export default function App() {
   const activePersonaObj = {
     ...personaBase,
     gender: portal.profile.gender || personaBase.gender,
+    photo: portal.profile.photo,
     emergencyNumber:
       portal.profile.emergencyNumber ||
       (portal.profile.emergencyPhone
