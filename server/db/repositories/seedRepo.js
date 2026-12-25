@@ -17,6 +17,7 @@ import {
   mapOffboardingRow,
   mapOnboardingRow,
   mapPolicyRow,
+  mapAttendanceDays,
   mapPunchLogRow,
   mapPunchStateRow,
   mapRegularizationRow,
@@ -62,6 +63,7 @@ export const DEFAULT_ATTENDANCE_CONFIG = {
   commandHistory: ['DEFAULT: Attendance regularization enabled (Single, Multiple, Interval, 48h window)'],
 };
 
+const ATTENDANCE_HISTORY_DAYS = 400;
 const DEFAULT_SECURITY_CONFIG = {
   webDownloadAllowed: false,
   screenshotProtection: true,
@@ -934,6 +936,7 @@ export function createSeedRepository(driver) {
       contactRow,
       punchRow,
       punchLogRows,
+      attendanceRows,
       teamPunchRows,
       regRows,
       balanceRows,
@@ -965,6 +968,11 @@ export function createSeedRepository(driver) {
       driver.all(
         "SELECT * FROM punch_logs WHERE employee_id = $1 ORDER BY COALESCE(punch_date, '') DESC, id DESC LIMIT 12",
         own
+      ),
+      driver.all(
+        `SELECT punch_date, action, event_time, is_proxy, proxy_by_name FROM punch_logs
+         WHERE employee_id = $1 AND punch_date >= $2 ORDER BY punch_date ASC, id ASC`,
+        [user.employeeId, getTodayDateKey(-ATTENDANCE_HISTORY_DAYS)]
       ),
       // Today's punches: HR sees the company, a manager only the team, an employee none but their own above.
       isAdmin || isManager
@@ -1039,6 +1047,7 @@ export function createSeedRepository(driver) {
       verifiedContact: mapVerifiedContact(contactRow),
       punchState: mapPunchStateRow(punchRow),
       punchLogs: punchLogRows.map(mapPunchLogRow),
+      attendanceDays: mapAttendanceDays(attendanceRows),
       teamPunches: teamPunchRows.map((row) => ({ ...mapPunchLogRow(row), employeeName: row.employee_name })),
       regularizations: regRows.map(mapRegularizationRow),
       leaveBalances: balanceRows.map(mapLeaveBalanceRow),

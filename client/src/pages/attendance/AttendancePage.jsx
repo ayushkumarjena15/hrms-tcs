@@ -20,7 +20,6 @@ import { ProxyAttendancePanel } from '../../components/attendance/ProxyAttendanc
 import PunchPlace from '../../components/attendance/PunchPlace';
 import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
 import {
-  ATTENDANCE_CALENDAR_OCT,
   ATTENDANCE_LOG_ROWS,
   COMPANY,
   OCTOBER_2026_DAYS,
@@ -65,7 +64,8 @@ function formatCalStatusLabel(cell) {
   }
   if (cell.status === 'holiday') return cell.holiday?.type ? `${cell.holiday.type} Holiday` : 'Holiday';
   if (cell.status === 'weeklyOff') return 'Weekly Off';
-  if (cell.status === 'upcoming') return 'Scheduled Working Day';
+  if (cell.status === 'noRecord') return 'No Record';
+  if (cell.status === 'upcoming') return cell.isToday ? 'Not Punched In Yet' : 'Scheduled Working Day';
   return cell.status;
 }
 
@@ -81,6 +81,7 @@ export default function AttendancePage({
   leaveRequests = [],
   punchState,
   punchLogs = [],
+  attendanceDays = [],
   teamPunches = [],
   isPunching = false,
   onTogglePunch,
@@ -147,9 +148,9 @@ export default function AttendancePage({
     personaName,
     includeAllTeam: isApprover && calendarScope === 'team',
     punchLogs,
+    attendanceDays,
     punchState,
     regularizations,
-    octSeed: ATTENDANCE_CALENDAR_OCT,
   });
 
   const selectedCalDay =
@@ -172,9 +173,9 @@ export default function AttendancePage({
         personaName,
         includeAllTeam: isApprover && calendarScope === 'team',
         punchLogs,
+        attendanceDays,
         punchState,
         regularizations,
-        octSeed: ATTENDANCE_CALENDAR_OCT,
       });
       const highlight = preview.days.find((d) => d.status.startsWith('leave-') || d.status === 'holiday');
       setSelectedCalDayNum(highlight?.day || 1);

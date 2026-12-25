@@ -198,6 +198,7 @@ export default function App() {
       employees={portal.employees}
       punchState={portal.punchState}
       punchLogs={portal.punchLogs}
+      attendanceDays={portal.attendanceDays}
       isPunching={portal.isPunching}
       onTogglePunch={portal.togglePunch}
       onNavigate={portal.selectMenu}
@@ -338,6 +339,7 @@ export default function App() {
             leaveRequests={portal.leaveRequests}
             punchState={portal.punchState}
             punchLogs={portal.punchLogs}
+            attendanceDays={portal.attendanceDays}
             teamPunches={portal.teamPunches}
             isPunching={portal.isPunching}
             onTogglePunch={portal.togglePunch}

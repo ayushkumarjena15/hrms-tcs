@@ -86,6 +86,7 @@ export function useHrmsPortal() {
     canPunchOut: true,
     dailyLimitReached: false,
   });
+  const [attendanceDays, setAttendanceDays] = useState([]);
   const [punchLogs, setPunchLogs] = useState(() => {
     const fmt = (offset) => {
       const d = new Date();
@@ -151,6 +152,7 @@ export function useHrmsPortal() {
     setDemoMode(Boolean(data.demoMode));
     if (data.punchState) setPunchState(data.punchState);
     if (Array.isArray(data.punchLogs)) setPunchLogs(data.punchLogs);
+    setAttendanceDays(data.attendanceDays || []);
     setTeamPunches(data.teamPunches || []);
     if (Array.isArray(data.regularizations)) setRegularizations(data.regularizations);
     if (Array.isArray(data.leaveBalances)) setLeaveBalances(data.leaveBalances);
@@ -782,6 +784,7 @@ export function useHrmsPortal() {
     verifyMobileDevice,
     punchState,
     punchLogs,
+    attendanceDays,
     teamPunches,
     isPunching,
     togglePunch,

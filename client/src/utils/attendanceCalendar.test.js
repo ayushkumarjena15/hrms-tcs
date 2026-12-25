@@ -59,9 +59,9 @@ test('overlays 4 leave types, pending vs approved, and ignores rejected requests
   assert.equal(personalCal.days[9].status, 'leave-pl'); // 10 Dec
   assert.equal(personalCal.days[9].isPendingLeave, true);
   assert.equal(personalCal.days[14].status, 'leave-sl'); // 15 Dec
-  assert.equal(personalCal.days[15].status, 'present'); // 16 Dec Rejected ignored
+  assert.equal(personalCal.days[15].status, 'noRecord'); // 16 Dec Rejected ignored
   assert.equal(personalCal.days[20].status, 'leave-oth'); // 21 Dec Other (Marriage)
-  assert.equal(personalCal.days[22].status, 'present'); // 23 Dec belongs to Siddharth, hidden in personal view
+  assert.equal(personalCal.days[22].status, 'noRecord'); // 23 Dec belongs to Siddharth, hidden in personal view
   assert.deepEqual(personalCal.stats.leaveByType, { CL: 2, PL: 1, SL: 1, OTH: 2 });
 
   const teamCal = buildAttendanceMonth({
@@ -91,8 +91,8 @@ test('overlays fixed/optional holidays by city and keeps professional days as op
 
   assert.equal(gurugramCal.days[24].status, 'holiday'); // 25 Dec Christmas
   assert.equal(gurugramCal.days[24].holiday.name, 'Christmas Day');
-  assert.equal(gurugramCal.days[0].status, 'present'); // Bengaluru-only Dec 1 is not Gurugram off
-  assert.equal(gurugramCal.days[17].status, 'present'); // Professional day keeps office open
+  assert.equal(gurugramCal.days[0].status, 'noRecord'); // Bengaluru-only Dec 1 is not Gurugram off
+  assert.equal(gurugramCal.days[17].status, 'noRecord'); // Professional day keeps office open
   assert.equal(gurugramCal.days[17].professionalList.length, 1);
 
   const blrCal = buildAttendanceMonth({
@@ -127,4 +127,41 @@ test('applies live punches and approved regularizations over baseline days', () 
   assert.equal(cal.days[22].status, 'present'); // 23 Oct proxy punch
   assert.equal(cal.days[22].hours, '9h 00m');
   assert.ok(cal.days[22].note.includes('Proxy (Arvind Mohanty)'));
+});
+
+test('shows only saved attendance and the time worked on each day', () => {
+  const build = (extra) =>
+    buildAttendanceMonth({
+      monthKey: '2026-12',
+      todayYmd: '2026-12-10',
+      nowMinutes: 15 * 60 + 5,
+      attendanceDays: [
+        { date: '2026-12-02', inTime: '09:00 AM', outTime: '06:00 PM' },
+        { date: '2026-12-04', inTime: '10:30 AM', outTime: '05:45 PM' },
+        { date: '2026-12-07', inTime: '09:10 AM' },
+      ],
+      punchLogs: [{ action: 'Check-Out', time: '06:20 PM', punchDate: '2026-12-08' }, { action: 'Check-In', time: '09:20 AM', punchDate: '2026-12-08' }],
+      ...extra,
+    });
+  const cal = build();
+  const worked = (day) => cal.days[day - 1].worked;
+  assert.equal(worked(1), 'No record'); // before the first recorded day
+  assert.equal(worked(2), '9h 00m');
+  assert.equal(worked(3), 'Absent');
+  assert.equal(worked(4), '7h 15m');
+  assert.equal(worked(5), 'Weekly off');
+  assert.equal(worked(7), 'No punch out');
+  assert.equal(worked(8), '9h 00m');
+  assert.equal(worked(10), 'No punch yet');
+  assert.equal(worked(11), 'Upcoming');
+  assert.deepEqual([cal.stats.present, cal.stats.late, cal.stats.absent], [3, 1, 2]);
+
+  assert.equal(build({ punchState: { checkInTime: '09:00 AM' } }).days[9].worked, '6h 05m'); // still working
+  const fixed = build({
+    regularizations: [
+      { mode: 'interval', dates: ['2026-12-03', '2026-12-09'], session: 'Full Day', status: 'Approved' },
+    ],
+  });
+  assert.deepEqual([3, 4, 7, 9].map((d) => fixed.days[d - 1].worked), ['8h 00m', '7h 15m', '8h 00m', '8h 00m']);
+  assert.equal(buildAttendanceMonth({ monthKey: '2026-12', todayYmd: '2026-12-10' }).stats.present, 0);
 });

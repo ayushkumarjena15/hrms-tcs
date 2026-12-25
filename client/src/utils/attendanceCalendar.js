@@ -189,7 +189,7 @@ function parseTimeMinutes(str) {
 }
 
 function formatDurationMinutes(totalMins) {
-  if (totalMins == null || totalMins <= 0) return '—';
+  if (totalMins == null || totalMins < 0) return '—';
   const hrs = Math.floor(totalMins / 60);
   const rem = totalMins % 60;
   return `${hrs}h ${String(rem).padStart(2, '0')}m`;
@@ -270,7 +270,8 @@ function indexRegularizationsByDate(regularizations = [], currentEmployeeId = ''
   const byDate = new Map();
   for (const reg of regularizations) {
     if (currentEmployeeId && reg.employeeId && reg.employeeId !== currentEmployeeId) continue;
-    for (const rawDate of reg.dates || []) {
+    const dates = reg.mode === 'interval' ? expandDateRange(reg.dates?.[0], reg.dates?.[1]) : reg.dates || [];
+    for (const rawDate of dates) {
       const ymd = parseDateToYmd(rawDate);
       if (!ymd) continue;
       const prev = byDate.get(ymd);
@@ -282,8 +283,8 @@ function indexRegularizationsByDate(regularizations = [], currentEmployeeId = ''
   return byDate;
 }
 
-function indexPunchesByDate(punchLogs = [], currentEmployeeId = '') {
-  const byDate = new Map();
+function indexPunchesByDate(punchLogs = [], attendanceDays = [], currentEmployeeId = '') {
+  const byDate = new Map(attendanceDays.map(({ date, ...punch }) => [date, punch]));
   for (const log of punchLogs) {
     if (currentEmployeeId && log.employeeId && log.employeeId !== currentEmployeeId) continue;
     const ymd = parseDateToYmd(log.punchDate);
@@ -291,7 +292,7 @@ function indexPunchesByDate(punchLogs = [], currentEmployeeId = '') {
     if (!byDate.has(ymd)) byDate.set(ymd, {});
     const bucket = byDate.get(ymd);
     if (log.action === 'Check-In' && !bucket.inTime) bucket.inTime = log.time;
-    if (log.action === 'Check-Out') bucket.outTime = log.time;
+    if (log.action === 'Check-Out' && !bucket.outTime) bucket.outTime = log.time;
     if (log.isProxy) {
       bucket.isProxy = true;
       if (log.proxyByName) bucket.proxyByName = log.proxyByName;
@@ -302,7 +303,8 @@ function indexPunchesByDate(punchLogs = [], currentEmployeeId = '') {
 
 /**
  * Builds calendar day tiles and attendance summary stats for any month,
- * overlaying live holidays, leave requests (4 leave types), regularizations, and punch logs.
+ * only from saved holidays, leave requests (4 leave types), regularizations, and punches.
+ * A working day without a punch is absent, but only after the person's first recorded day.
  */
 export function buildAttendanceMonth({
   monthKey = '2026-12',
@@ -314,19 +316,18 @@ export function buildAttendanceMonth({
   personaName = '',
   includeAllTeam = false,
   punchLogs = [],
+  attendanceDays = [],
   punchState = null,
   regularizations = [],
-  octSeed = [],
+  nowMinutes = new Date().getHours() * 60 + new Date().getMinutes(),
 } = {}) {
   const { year, monthIndex0 } = parseMonthKey(monthKey);
   const meta = getMonthGridMeta(year, monthIndex0);
   const holidayIndex = indexHolidaysByDate(holidays, cityScope);
   const leaveIndex = indexLeavesByDate(leaveRequests, { currentEmployeeId, personaName, includeAllTeam });
   const regIndex = indexRegularizationsByDate(regularizations, currentEmployeeId);
-  const punchIndex = indexPunchesByDate(punchLogs, currentEmployeeId);
-
-  const octByDay = new Map((octSeed || []).map((item) => [item.day, item]));
-  const isOct2026 = year === 2026 && monthIndex0 === 9;
+  const punchIndex = indexPunchesByDate(punchLogs, attendanceDays, currentEmployeeId);
+  const firstRecordedYmd = [...punchIndex.keys()].sort()[0] || todayYmd;
 
   const days = [];
   for (let day = 1; day <= meta.daysCount; day += 1) {
@@ -336,38 +337,22 @@ export function buildAttendanceMonth({
     const isToday = ymd === todayYmd;
     const isFuture = ymd > todayYmd;
 
-    let status = isWeekend ? 'weeklyOff' : isFuture ? 'upcoming' : 'present';
-    let inTime = !isWeekend && !isFuture ? '09:15 AM' : '—';
-    let outTime = !isWeekend && !isFuture ? '06:18 PM' : '—';
-    let hours = !isWeekend && !isFuture ? '9h 03m' : '—';
+    const isPastWorkday = !isWeekend && !isFuture && !isToday;
+    const isAbsent = isPastWorkday && ymd > firstRecordedYmd;
+
+    let status = isWeekend ? 'weeklyOff' : isAbsent ? 'absent' : isPastWorkday ? 'noRecord' : 'upcoming';
+    let inTime = '—';
+    let outTime = '—';
+    let hours = '—';
     let note = isWeekend
-      ? utcDay === 6
-        ? 'Weekly Off (Saturday)'
-        : 'Weekly Off (Sunday)'
-      : isFuture
-      ? 'Scheduled Working Day'
-      : `${cityScope || 'Office'} · On Time`;
-
-    if (isOct2026 && octByDay.has(day)) {
-      const seeded = octByDay.get(day);
-      // Let live leaveRequests drive leave tiles with exact leave type (CL/PL/SL/OTH).
-      if (seeded.status !== 'leave') {
-        status = seeded.status === 'weekoff' ? 'weeklyOff' : seeded.status;
-        inTime = seeded.inTime;
-        outTime = seeded.outTime;
-        hours = seeded.hours;
-        note = seeded.note;
-      }
-    }
-
-    const reg = regIndex.get(ymd) || null;
-    if (reg?.status === 'Approved') {
-      status = 'present';
-      inTime = '10:00 AM';
-      outTime = '06:00 PM';
-      hours = '8h 00m';
-      note = `Regularized · ${reg.session || 'Full Day'}`;
-    }
+      ? `Weekly Off (${utcDay === 6 ? 'Saturday' : 'Sunday'})`
+      : isAbsent
+      ? 'Absent · No punch recorded'
+      : isPastWorkday
+      ? 'No attendance record'
+      : isToday
+      ? 'Not Punched In Yet'
+      : 'Scheduled Working Day';
 
     const punch = punchIndex.get(ymd) || null;
     const liveTodayPunch =
@@ -382,25 +367,29 @@ export function buildAttendanceMonth({
 
     if (activePunch?.inTime) {
       inTime = activePunch.inTime;
-      outTime = activePunch.outTime || 'Active';
+      outTime = activePunch.outTime || (isToday ? 'Active' : '—');
       const inMins = parseTimeMinutes(inTime);
-      const outMins = activePunch.outTime ? parseTimeMinutes(activePunch.outTime) : null;
-      hours =
-        outMins !== null && inMins !== null
-          ? formatDurationMinutes(Math.max(0, outMins - inMins))
-          : activePunch.hours || 'Live';
+      const outMins = activePunch.outTime ? parseTimeMinutes(activePunch.outTime) : isToday ? nowMinutes : null;
+      hours = inMins !== null && outMins !== null ? formatDurationMinutes(Math.max(0, outMins - inMins)) : '—';
       status = inMins !== null && inMins >= 10 * 60 + 15 ? 'late' : 'present';
       const proxyLabel = activePunch.isProxy
         ? `Proxy${activePunch.proxyByName ? ` (${activePunch.proxyByName})` : ''} · `
         : '';
       note = activePunch.outTime
         ? `${proxyLabel}${cityScope || 'Office'} · ${inTime} → ${activePunch.outTime}`
-        : `${proxyLabel}Checked in at ${inTime}`;
-    } else if (isToday && !isWeekend) {
-      inTime = '—';
-      outTime = '—';
-      hours = '—';
-      note = 'Not Punched In Yet';
+        : `${proxyLabel}Checked in at ${inTime}${isToday ? '' : ' · No punch out'}`;
+    }
+
+    const reg = regIndex.get(ymd) || null;
+    const isRegularized = reg?.status === 'Approved' && !(activePunch?.inTime && activePunch.outTime);
+    if (isRegularized) {
+      status = 'present';
+      if (/full day/i.test(reg.session || 'Full Day')) {
+        inTime = '10:00 AM';
+        outTime = '06:00 PM';
+        hours = '8h 00m';
+      }
+      note = `Regularized · ${reg.session || 'Full Day'}`;
     }
 
     const offHolidayEntry = holidayIndex.offDays.get(ymd);
@@ -412,11 +401,6 @@ export function buildAttendanceMonth({
       const hasLiveWork = Boolean(activePunch?.inTime && holiday.type !== 'Fixed');
       if (!hasLiveWork) {
         status = 'holiday';
-        if (!activePunch?.inTime) {
-          inTime = '—';
-          outTime = '—';
-          hours = '—';
-        }
         note = `${holiday.name} (${holiday.type} Holiday${holiday.city ? ` · ${holiday.city}` : ''})`;
       }
     }
@@ -429,11 +413,21 @@ export function buildAttendanceMonth({
     if (primaryLeave && (!holiday || holiday.type !== 'Fixed')) {
       leaveMeta = primaryLeave.meta;
       status = leaveMeta.key;
-      inTime = '—';
-      outTime = '—';
-      hours = '—';
       const empPrefix = includeAllTeam && primaryLeave.employee ? `${primaryLeave.employee} · ` : '';
       note = `${empPrefix}${primaryLeave.displayType} (${primaryLeave.status})`;
+    }
+
+    // Shown beside "Work Days" for the picked day: the time worked, or why there is none.
+    let worked = hours;
+    if (hours === '—') {
+      if (leaveMeta) worked = primaryLeave.isApproved ? 'On leave' : 'Leave pending';
+      else if (status === 'holiday') worked = 'Holiday';
+      else if (status === 'weeklyOff') worked = 'Weekly off';
+      else if (isRegularized) worked = 'Regularized';
+      else if (activePunch?.inTime) worked = 'No punch out';
+      else if (status === 'absent') worked = 'Absent';
+      else if (isToday) worked = 'No punch yet';
+      else worked = isFuture ? 'Upcoming' : 'No record';
     }
 
     days.push({
@@ -446,6 +440,7 @@ export function buildAttendanceMonth({
       inTime,
       outTime,
       hours,
+      worked,
       note,
       holiday,
       professionalList,
@@ -467,7 +462,6 @@ export function buildAttendanceMonth({
     holiday: 0,
     leave: 0,
     leaveByType: { CL: 0, PL: 0, SL: 0, OTH: 0 },
-    avgHours: '9h 04m',
   };
 
   for (const d of days) {

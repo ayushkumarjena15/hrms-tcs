@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Megaphone,
   Plus,
@@ -22,7 +22,6 @@ import PunchInOutCard from './PunchInOutCard';
 import { CompanyPoliciesCard, NoticeBoardCard } from '../../pages/policies/PolicyCenter';
 import {
   COMPANY,
-  ATTENDANCE_CALENDAR_OCT,
   EMPLOYEE_DOCUMENTS,
 } from '../../data/mockHrmsData';
 import {
@@ -39,9 +38,9 @@ import {
 const MIN_CAL_MONTH = '2026-08';
 const MAX_CAL_MONTH = '2027-12';
 
-function AttendanceOverviewCompact({ stats }) {
+function AttendanceOverviewCompact({ stats, dayLabel, worked }) {
   const attendedDenom = stats.present + stats.late + stats.absent;
-  const activePct = attendedDenom > 0 ? (((stats.present + stats.late) / attendedDenom) * 100).toFixed(1) : '0.0';
+  const activePct = attendedDenom > 0 ? (((stats.present + stats.late) / attendedDenom) * 100).toFixed(1) : null;
 
   const items = [
     { key: 'present', label: 'Present', value: stats.present, cls: 'present' },
@@ -50,18 +49,22 @@ function AttendanceOverviewCompact({ stats }) {
     { key: 'weeklyOff', label: 'W. Off', value: stats.weeklyOff, cls: 'off' },
   ];
 
-  const metaParts = [];
-  if (stats.leave > 0) metaParts.push(`${stats.leave}d Leave`);
-  if (stats.holiday > 0) metaParts.push(`${stats.holiday} Hol`);
-
   return (
     <div className="att-compact-overview">
       <div className="att-compact-top">
         <div className="att-total-box">
           <strong>{stats.workingDays || 0}</strong>
-          <span>Work Days{metaParts.length ? ` · ${metaParts.join(' · ')}` : ` · ${stats.avgHours}`}</span>
+          <span>Work Days</span>
         </div>
-        <span className="pill-green">{activePct}% Attendance</span>
+        <div className="att-day-worked" aria-live="polite">
+          <span>{dayLabel}</span>
+          <strong>{worked}</strong>
+        </div>
+        {activePct !== null && (
+          <span className="pill-green" title="Attendance this month">
+            {activePct}%
+          </span>
+        )}
       </div>
 
       <div className="att-stat-chips">
@@ -87,6 +90,7 @@ export default function DashboardView({
   employees = [],
   punchState,
   punchLogs = [],
+  attendanceDays = [],
   isPunching = false,
   onTogglePunch,
   onNavigate,
@@ -111,7 +115,11 @@ export default function DashboardView({
   const company = activeCompany || COMPANY;
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [showMobileQrModal, setShowMobileQrModal] = useState(false);
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const currentMonthKey = formatMonthKey(now.getFullYear(), now.getMonth());
   const [activeMonthKey, setActiveMonthKey] = useState(() => formatMonthKey(now.getFullYear(), now.getMonth()));
@@ -140,9 +148,9 @@ export default function DashboardView({
     personaName: persona.name,
     includeAllTeam: false,
     punchLogs,
+    attendanceDays,
     punchState,
     regularizations,
-    octSeed: ATTENDANCE_CALENDAR_OCT,
   });
 
   const calendarMeta = calendarData.meta;
@@ -166,9 +174,9 @@ export default function DashboardView({
         personaName: persona.name,
         includeAllTeam: false,
         punchLogs,
+        attendanceDays,
         punchState,
         regularizations,
-        octSeed: ATTENDANCE_CALENDAR_OCT,
       });
       const highlightDay = preview.days.find((d) => d.status.startsWith('leave-') || d.status === 'holiday');
       setSelectedDay(highlightDay?.day || 1);
@@ -317,7 +325,11 @@ export default function DashboardView({
             ))}
           </div>
 
-          <AttendanceOverviewCompact stats={stats} />
+          <AttendanceOverviewCompact
+            stats={stats}
+            dayLabel={`${selectedDayInfo.day} ${calendarMeta.shortLabel.split(' ')[0]}`}
+            worked={selectedDayInfo.worked}
+          />
 
           <div className="att-in-card-cal">
             <div className="cal-grid cal-weekdays">

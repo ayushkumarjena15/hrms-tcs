@@ -119,6 +119,22 @@ export function mapPunchLogRow(row) {
   };
 }
 
+/** One short record per day, for the attendance calendar. */
+export function mapAttendanceDays(rows) {
+  const days = new Map();
+  for (const row of rows) {
+    if (!days.has(row.punch_date)) days.set(row.punch_date, { date: row.punch_date });
+    const day = days.get(row.punch_date);
+    if (row.action === 'Check-In') day.inTime ||= row.event_time;
+    else day.outTime = row.event_time;
+    if (row.is_proxy) {
+      day.isProxy = true;
+      day.proxyByName = row.proxy_by_name || '';
+    }
+  }
+  return [...days.values()];
+}
+
 export function mapPunchStateRow(row, today = getTodayDateKey()) {
   if (!row) {
     return {

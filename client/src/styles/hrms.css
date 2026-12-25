@@ -2547,6 +2547,7 @@ textarea {
 }
 
 .cal-tile.upcoming,
+.cal-tile.noRecord,
 .cal-tile.none {
   background: #f8fafc;
   border-color: #e2e8f0;
@@ -11000,4 +11001,45 @@ textarea {
 
 .id-photo-stage-wrap .avatar-photo {
   border: 2px solid #1d4ed8;
+}
+
+/* Time worked on the picked day, beside "Work Days" */
+.att-compact-top {
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.att-day-worked {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.att-day-worked strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary, #1d4ed8);
+}
+
+/* In a narrow card the picked date is already marked below, so only the time stays */
+.att-compact-overview {
+  container-type: inline-size;
+}
+
+@container (max-width: 310px) {
+  .att-day-worked span {
+    display: none;
+  }
+
+  .att-day-worked strong {
+    font-size: 11.5px;
+  }
+}
+
+@container (max-width: 240px) {
+  .att-compact-top .pill-green {
+    display: none;
+  }
 }
