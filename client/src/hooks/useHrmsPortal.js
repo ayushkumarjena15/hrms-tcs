@@ -307,6 +307,12 @@ export function useHrmsPortal() {
     showToast('Signed out of HRMS Portal.', 'info');
   };
 
+  const finishTutorial = async () => {
+    if (authUser?.tutorialDone) return;
+    setAuthUser((user) => ({ ...user, tutorialDone: true }));
+    await hrmsApi.finishTutorial();
+  };
+
   const changePassword = async (payload) => {
     const res = await hrmsApi.changePassword(payload);
     setAuthUser(res.user);
@@ -756,6 +762,7 @@ export function useHrmsPortal() {
     register,
     logout,
     changePassword,
+    finishTutorial: safe(finishTutorial),
     users,
     updateUserRole: safe(updateUserRole),
     employees,

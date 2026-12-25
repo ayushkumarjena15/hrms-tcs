@@ -68,6 +68,15 @@ router.post(
   })
 );
 
+router.post(
+  '/auth/tutorial-done',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await getStore().finishTutorial(req.user.id);
+    res.json({ tutorialDone: true });
+  })
+);
+
 router.get(
   '/users',
   requireAuth,

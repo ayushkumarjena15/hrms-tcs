@@ -104,6 +104,7 @@ export function createSqliteDriver() {
         ['punch_logs', 'proxy_note', 'TEXT'],
         ['users', 'session_version', 'INTEGER NOT NULL DEFAULT 1'],
         ['users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0'],
+        ['users', 'tutorial_done', 'INTEGER NOT NULL DEFAULT 0'],
         ['leave_requests', 'employee_id', 'TEXT'],
         ['hr_requests', 'employee_id', 'TEXT'],
         ['reimbursements', 'employee_id', 'TEXT'],

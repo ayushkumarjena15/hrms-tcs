@@ -4,6 +4,7 @@ import AdminDashboardView from './components/dashboard/AdminDashboardView';
 import DashboardView from './components/dashboard/DashboardView';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
+import Tutorial from './components/tutorial/Tutorial';
 import {
   AddEmployeeModal,
   AnnouncementsModal,
@@ -65,6 +66,7 @@ export default function App() {
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [tutorialRequested, setTutorialRequested] = useState(false);
 
   // Restore Ctrl+K Global Search shortcut
   useEffect(() => {
@@ -155,6 +157,22 @@ export default function App() {
   const needsNewUserVerification =
     !isPreseededDemoUser &&
     (!hasSavedEmergency || !hasSavedBloodGroup || !hasSavedEmail);
+
+  // Opens by itself once, after the first details are saved. Later only from the menu under the person's name.
+  const hasTutorial = portal.persona !== 'super_admin' && portal.authUser.role !== 'super_admin';
+  const showTutorial =
+    hasTutorial && !needsNewUserVerification && (tutorialRequested || portal.authUser.tutorialDone === false);
+  const openTutorial = () => {
+    setSidebarCollapsed(false);
+    setMobileMenuOpen(false);
+    setTutorialRequested(true);
+  };
+  const closeTutorial = (skipped) => {
+    setTutorialRequested(false);
+    portal.finishTutorial();
+    portal.selectMenu('home');
+    if (skipped) portal.showToast('Tutorial skipped. To see it later, press your name at the top right.', 'info');
+  };
 
   const currentProfile = portal.profile;
   const personalDocuments = getPersonalDocuments(currentProfile);
@@ -594,6 +612,7 @@ export default function App() {
           onOpenSearch={() => portal.openModal('globalSearch')}
           onNavigate={portal.selectMenu}
           onOpenHelp={() => portal.selectMenu('helpdesk')}
+          onOpenTutorial={hasTutorial ? openTutorial : undefined}
           onLogout={portal.logout}
         />
 
@@ -718,6 +737,10 @@ export default function App() {
         onSaveProfile={(data) => portal.saveProfile({ ...currentProfile, ...data })}
         onLogout={portal.logout}
       />
+
+      {showTutorial && (
+        <Tutorial role={portal.persona} name={portal.authUser.name} onOpenPage={portal.selectMenu} onClose={closeTutorial} />
+      )}
 
       {portal.toast && (
         <div className="hrms-toast">

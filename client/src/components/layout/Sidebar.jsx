@@ -107,6 +107,7 @@ export default function Sidebar({
               <div key={item.id} className="nav-group">
                 <button
                   type="button"
+                  data-tour={item.id}
                   className={`nav-item ${isActive ? 'active' : ''}`}
                   onClick={() => handleClick(item.id)}
                   title={collapsed ? item.label : undefined}

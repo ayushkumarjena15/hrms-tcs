@@ -71,6 +71,7 @@ export function mapUserRow(row) {
     department: row.department,
     isActive: Boolean(row.is_active),
     mustChangePassword: Boolean(row.must_change_password),
+    tutorialDone: Boolean(row.tutorial_done),
     lastLoginAt: row.last_login_at || null,
     createdAt: row.created_at || null,
   };

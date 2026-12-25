@@ -409,6 +409,8 @@ export const hrmsApi = {
     return data;
   },
 
+  finishTutorial: () => apiRequest('/auth/tutorial-done', { method: 'POST' }),
+
   async changePassword({ currentPassword, newPassword }) {
     try {
       const data = await apiRequest('/auth/password', {

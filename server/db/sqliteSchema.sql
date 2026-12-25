@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at TEXT,
   session_version INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
+  tutorial_done INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

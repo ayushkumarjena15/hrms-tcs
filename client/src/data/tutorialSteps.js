@@ -1,0 +1,145 @@
+/**
+ * Steps of the first-use tutorial. menu: the page that opens. target: what is highlighted, if not the menu item.
+ * points can differ by role; a step without points for a role is left out.
+ */
+const STEPS = [
+  {
+    menu: 'home',
+    title: 'Dashboard',
+    points: {
+      employee: [
+        'This is your first page every day.',
+        'Press Punch In when you start work and Punch Out when you finish. Allow location when the browser asks.',
+        'You also see your leave balance, notices, documents and company rules here.',
+      ],
+      manager: [
+        'This is your first page every day.',
+        'Press Punch In when you start work and Punch Out when you finish. Allow location when the browser asks.',
+        'You also see your leave balance, notices, documents and company rules here.',
+      ],
+      hr_admin: [
+        'This page shows the whole company: employees, attendance, leave and open requests.',
+        'You can accept or reject waiting leave and claims directly from here.',
+      ],
+    },
+  },
+  {
+    menu: 'role-workspace',
+    title: 'Role Governance',
+    points: {
+      manager: ['Everything your team is waiting for is on one page: leave, claims and attendance corrections.', 'Press Accept or Reject on each one.'],
+      hr_admin: ['Shortcuts for your HR work: users and roles, company settings, notices, onboarding and exits.'],
+    },
+  },
+  {
+    menu: 'attendance',
+    title: 'Attendance',
+    points: {
+      employee: ['See your punches, work hours and the monthly calendar.', 'Forgot to punch? Send a regularization request from this page.'],
+      manager: ['See your own punches and the monthly calendar.', 'Accept or reject attendance corrections from your team.', 'If a team member cannot punch, use Proxy Attendance.'],
+      hr_admin: ['See punches, places and work hours of all employees.', 'Set the rules for attendance correction, and accept or reject requests.', 'If someone cannot punch, use Proxy Attendance.'],
+    },
+  },
+  {
+    menu: 'leaves',
+    title: 'Leave Tracker',
+    points: {
+      employee: ['See how much leave you have left, and the holiday list.', 'Press Apply Leave to send a request. It goes to your manager and HR.', 'Plans changed? Press Withdraw while the request is still pending.'],
+      manager: ['Apply for your own leave here.', 'Accept or reject leave requests from your team.', 'The holiday list is here too.'],
+      hr_admin: ['Accept or reject leave requests.', 'Change leave types, leave rules and the holiday calendar.'],
+    },
+  },
+  {
+    menu: 'payroll',
+    title: 'Payroll',
+    points: {
+      employee: ['See your salary, payslip and income tax.', 'Choose the old or new tax regime, and add income from a previous job.'],
+      manager: ['See your own salary, payslip and income tax.', 'Choose the old or new tax regime, and add income from a previous job.'],
+      hr_admin: ['Open the payroll of any employee and set the salary.', 'Your own payslip and tax are here too.'],
+    },
+  },
+  {
+    menu: 'reimbursements',
+    title: 'Reimbursements',
+    points: {
+      employee: ['Claim money for travel, leave travel or medical bills.', 'Press New Reimbursement / Claim, fill the form and follow its status here.'],
+      manager: ['Send your own claims with New Reimbursement / Claim.', 'Accept or reject claims from your team.'],
+      hr_admin: ['Accept or reject claims from employees.', 'You can send your own claims here too.'],
+    },
+  },
+  {
+    menu: 'requests',
+    title: 'HR Requests',
+    points: {
+      employee: ['Ask HR for something: a laptop, an ID card, a letter, or a private grievance.', 'Follow the status in the list below.'],
+      manager: ['Ask HR for something, or resolve requests from your team.', 'Grievances go only to HR.'],
+      hr_admin: ['All requests from employees come here.', 'Press Resolve when one is done.'],
+    },
+  },
+  {
+    menu: 'onboarding',
+    title: 'Onboarding',
+    points: {
+      manager: ['Follow new people who are joining your department.'],
+      hr_admin: ['Add a new joiner and follow their documents and UAN, PF and ESIC numbers.'],
+    },
+  },
+  {
+    menu: 'offboarding',
+    title: 'Offboarding',
+    points: {
+      employee: ['If you decide to leave the company, submit your resignation here.', 'It is approved first by your manager, then by HR.'],
+      manager: ['Resignations from your team come to you first, then to HR.', 'Your own resignation is also sent from here.'],
+      hr_admin: ['Give the final approval for people who are leaving, after their manager.'],
+    },
+  },
+  {
+    menu: 'policies',
+    title: 'Company Policy',
+    points: {
+      employee: ['Press View Details and read each policy.', 'Then tick the box and confirm, so that it shows as Read.'],
+      manager: ['Press View Details and read each policy.', 'Then tick the box and confirm, so that it shows as Read.'],
+      hr_admin: ['Add, change or remove company policies.', 'See who has read each policy and who has not.'],
+    },
+  },
+  {
+    menu: 'helpdesk',
+    title: 'Help Desk',
+    points: ['Ask the assistant a question, or read the common questions and answers.'],
+  },
+  {
+    menu: 'tickets',
+    title: 'Support Tickets',
+    points: ['Is something on this website not working? Send a ticket to the Super Admin.', 'Write the problem, add a screenshot, and read the reply here.'],
+  },
+  {
+    menu: 'employees',
+    title: 'Employee Directory',
+    points: {
+      hr_admin: ['Press Add Employee and choose the role: Employee or Manager.', 'Copy the temporary password when it appears. It is shown only once.', 'You can also reset a password, block a login or edit details here.'],
+    },
+  },
+  {
+    menu: 'settings',
+    title: 'Settings',
+    points: ['Change your password and choose your notifications.'],
+  },
+  {
+    menu: 'profile',
+    target: 'profile',
+    title: 'Your profile',
+    points: [
+      'Press your name at the top right to open your profile, digital ID card or to sign out.',
+      'Fill in your details. The bar shows how much of your profile is complete.',
+      'You can open this tutorial again from the same menu.',
+    ],
+  },
+];
+
+export function getTutorialSteps(role) {
+  return STEPS.map(({ points, target, ...step }) => ({
+    ...step,
+    target: target || step.menu,
+    points: Array.isArray(points) ? points : points[role],
+  })).filter((step) => step.points);
+}

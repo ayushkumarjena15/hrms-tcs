@@ -119,6 +119,7 @@ export function createPostgresDriver() {
         'ALTER TABLE punch_logs ADD COLUMN IF NOT EXISTS proxy_note TEXT',
         'ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 1',
         'ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE',
+        'ALTER TABLE users ADD COLUMN IF NOT EXISTS tutorial_done BOOLEAN NOT NULL DEFAULT FALSE',
         'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS employee_id TEXT',
         'ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS employee_id TEXT',
         'ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS employee_id TEXT',

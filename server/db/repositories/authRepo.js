@@ -124,6 +124,11 @@ export function createAuthRepository(driver) {
     );
   }
 
+  /** Finished or skipped: the first-use tutorial does not open by itself again, on any device. */
+  async function finishTutorial(userId) {
+    await driver.run('UPDATE users SET tutorial_done = $1 WHERE id = $2', [true, userId]);
+  }
+
   async function changePassword(userId, currentPassword, newPassword) {
     assertStrongPassword(newPassword);
     if (currentPassword === newPassword) throw httpError(400, 'Please choose a password you have not used here.');
@@ -233,6 +238,7 @@ export function createAuthRepository(driver) {
     registerUser,
     openDemoAccount,
     changePassword,
+    finishTutorial,
     unlockDatabase,
     issueLogin,
     setLoginActive,

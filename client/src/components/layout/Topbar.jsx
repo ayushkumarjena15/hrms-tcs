@@ -5,6 +5,7 @@ import {
   Bell,
   Settings,
   HelpCircle,
+  GraduationCap,
   ChevronDown,
   CheckCheck,
   UserCheck,
@@ -32,6 +33,7 @@ export default function Topbar({
   onMarkAllRead,
   onNavigate,
   onOpenHelp,
+  onOpenTutorial,
   onLogout,
 }) {
   const [notifOpen, setNotifOpen] = useState(false);
@@ -178,6 +180,7 @@ export default function Topbar({
           <button
             type="button"
             className="profile-chip"
+            data-tour="profile"
             onClick={() => setProfileOpen((v) => !v)}
           >
             <EmployeeAvatar persona={persona} size={34} />
@@ -214,6 +217,18 @@ export default function Topbar({
               >
                 <Shield size={15} /> View Digital ID &amp; Mobile QR
               </button>
+              {onOpenTutorial && (
+                <button
+                  type="button"
+                  className="dropdown-action"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onOpenTutorial();
+                  }}
+                >
+                  <GraduationCap size={15} /> Show Tutorial
+                </button>
+              )}
               {canSwitchCompany && companies.length > 1 && (
                 <>
                   <div className="dropdown-divider" />
