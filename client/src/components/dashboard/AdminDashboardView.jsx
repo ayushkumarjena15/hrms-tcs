@@ -14,8 +14,9 @@ import {
   Crown,
   Building2,
 } from 'lucide-react';
-import { ROLE_META } from '../../data/demoAccounts';
-import { COMPANY } from '../../data/mockHrmsData';
+import { ROLE_META } from '../../data/roles';
+import { COMPANY } from '../../data/company';
+import { correctionTimes } from '../../utils/attendanceCalendar';
 import { NoticeBoardCard, CompanyPoliciesCard } from '../../pages/policies/PolicyCenter';
 import { ProxyAttendanceModal } from '../attendance/ProxyAttendancePanel';
 import CompanyWorkforceDashboard from './CompanyWorkforceDashboard';
@@ -34,6 +35,7 @@ function OrgAttendanceVisual({ employees }) {
     { key: 'present', label: 'Present', value: present, color: '#16a34a', soft: '#dcfce7' },
     { key: 'late', label: 'Late', value: late, color: '#f59e0b', soft: '#fef3c7' },
     { key: 'onLeave', label: 'On Leave', value: onLeave, color: '#ef4444', soft: '#fee2e2' },
+    { key: 'away', label: 'Not In', value: staffCount - present - late - onLeave, color: '#94a3b8', soft: '#f1f5f9' },
   ];
 
   return (
@@ -60,7 +62,7 @@ function OrgAttendanceVisual({ employees }) {
         )}
       </div>
 
-      <div className="att-capsule-grid three-cols">
+      <div className="att-capsule-grid">
         {items.map((item) => {
           const heightPct = item.value === 0 ? 0 : Math.max(16, Math.round(pctNum(item.value)));
           return (
@@ -99,6 +101,7 @@ export default function AdminDashboardView({
   leaveRequests = [],
   hrRequests = [],
   reimbursements = [],
+  regularizations = [],
   onboardingRecords = [],
   offboardingRequests = [],
   announcements = [],
@@ -106,6 +109,7 @@ export default function AdminDashboardView({
   onUpdateLeaveStatus,
   onResolveHrRequest,
   onUpdateReimbursementStatus,
+  onUpdateRegularizationStatus,
   onOpenPolicy,
   onOpenAddPolicy,
   onEditPolicy,
@@ -121,16 +125,19 @@ export default function AdminDashboardView({
   const isManager = personaKey === 'manager';
   const [showMobileQrModal, setShowMobileQrModal] = useState(false);
   const [showProxyModal, setShowProxyModal] = useState(false);
-  const pendingLeaves = leaveRequests.filter((l) => l.status === 'Pending');
+  // Nobody decides their own request.
+  const waiting = (r) => r.status === 'Pending' && r.employeeId !== currentEmployeeId;
+  const pendingLeaves = leaveRequests.filter(waiting);
+  const pendingExpenses = reimbursements.filter(waiting);
+  const pendingCorrections = regularizations.filter(waiting);
   const openHrTickets = hrRequests.filter((r) => r.status !== 'Resolved');
-  const pendingExpenses = reimbursements.filter((r) => r.status === 'Pending');
   const presentCount = employees.filter((e) => e.status === 'Present' || e.status === 'Late').length;
   const firstName = persona.firstName || (persona.name || 'Admin').split(' ')[0];
 
   const leaveClaimsCard = (
     <div className="hrms-card">
       <div className="card-head">
-        <h3>Leave &amp; Claim Approvals</h3>
+        <h3>Waiting for Approval ({pendingLeaves.length + pendingExpenses.length + pendingCorrections.length})</h3>
         <button type="button" className="card-link" onClick={() => onNavigate('leaves')}>
           All Leaves
         </button>
@@ -157,7 +164,7 @@ export default function AdminDashboardView({
         {pendingExpenses.map((ex) => (
           <div key={ex.id} className="approval-item compact">
             <div className="approval-info">
-              <strong>{ex.title} (₹{Number(ex.amount).toLocaleString('en-IN')})</strong>
+              <strong>{ex.employeeName} · {ex.title} (₹{Number(ex.amount).toLocaleString('en-IN')})</strong>
               <span>{ex.category} · {ex.purpose}</span>
             </div>
             {onUpdateReimbursementStatus && (
@@ -172,8 +179,26 @@ export default function AdminDashboardView({
             )}
           </div>
         ))}
-        {pendingLeaves.length === 0 && pendingExpenses.length === 0 && (
-          <div className="admin-empty-box">All leaves &amp; travel claims approved!</div>
+        {pendingCorrections.map((reg) => (
+          <div key={reg.id} className="approval-item compact">
+            <div className="approval-info">
+              <strong>{reg.employeeName} · Attendance correction</strong>
+              <span>{reg.summary} · {correctionTimes(reg)} · {reg.reason}</span>
+            </div>
+            {onUpdateRegularizationStatus && (
+              <div className="action-btn-group">
+                <button type="button" className="btn-xs btn-approve" onClick={() => onUpdateRegularizationStatus(reg.id, 'Approved')}>
+                  Accept
+                </button>
+                <button type="button" className="btn-xs btn-reject" onClick={() => onUpdateRegularizationStatus(reg.id, 'Rejected')}>
+                  Reject
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+        {pendingLeaves.length + pendingExpenses.length + pendingCorrections.length === 0 && (
+          <div className="admin-empty-box">Nothing is waiting for approval.</div>
         )}
       </div>
     </div>
@@ -191,18 +216,18 @@ export default function AdminDashboardView({
         {openHrTickets.map((t) => (
           <div key={t.id} className="approval-item compact">
             <div className="approval-info">
-              <strong>{t.id} · {t.category}</strong>
+              <strong>{t.employeeName} · {t.category}</strong>
               <span>{t.subject}</span>
             </div>
             {onResolveHrRequest && (
-              <button type="button" className="btn-approve-sm" onClick={() => onResolveHrRequest(t.id, 'Resolved')}>
+              <button type="button" className="btn-approve-sm" onClick={() => onResolveHrRequest(t.id)}>
                 Resolve
               </button>
             )}
           </div>
         ))}
         {openHrTickets.length === 0 && (
-          <div className="admin-empty-box">All HR &amp; IT tickets resolved!</div>
+          <div className="admin-empty-box">No open HR or IT requests.</div>
         )}
       </div>
     </div>
@@ -306,6 +331,8 @@ export default function AdminDashboardView({
             />
             <PunchInOutCard
               punchState={punchState}
+              regularizations={regularizations}
+              currentEmployeeId={currentEmployeeId}
               punchLogs={punchLogs}
               isPunching={isPunching}
               onTogglePunch={onTogglePunch}
@@ -421,6 +448,8 @@ export default function AdminDashboardView({
           />
           <PunchInOutCard
             punchState={punchState}
+            regularizations={regularizations}
+            currentEmployeeId={currentEmployeeId}
             punchLogs={punchLogs}
             isPunching={isPunching}
             onTogglePunch={onTogglePunch}

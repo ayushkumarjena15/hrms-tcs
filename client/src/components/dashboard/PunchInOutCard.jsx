@@ -1,30 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { buildRecentDays, getTodayYmd } from '../../utils/attendanceCalendar';
 import PunchPlace from '../attendance/PunchPlace';
-
-function getOffsetDateKey(offsetDays = 0) {
-  const d = new Date();
-  if (offsetDays) d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function getShortDayLabel(offsetDays) {
-  if (offsetDays === 0) return 'Today';
-  if (offsetDays === -1) return 'Yesterday';
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-}
-
-function parseTimeMinutes(str) {
-  const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!m) return null;
-  let hh = Number(m[1]);
-  const mm = Number(m[2]);
-  const mer = m[3].toUpperCase();
-  if (mer === 'AM' && hh === 12) hh = 0;
-  if (mer === 'PM' && hh !== 12) hh += 12;
-  return hh * 60 + mm;
-}
 
 function compactTime(str) {
   const m = String(str || '').trim().match(/^0?(\d{1,2}:\d{2})\s*(AM|PM)$/i);
@@ -38,64 +14,35 @@ function formatMinutesLabel(mins) {
   return `${hrs}h ${String(rem).padStart(2, '0')}m`;
 }
 
-function buildThreeDayWorkBars(punchState, punchLogs = [], now = new Date()) {
-  const nowLabel = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-  const raw = [-2, -1, 0].map((offset) => {
-    const dateKey = getOffsetDateKey(offset);
-    const dayLabel = getShortDayLabel(offset);
-    const dayLogs = (punchLogs || []).filter((l) => l.punchDate === dateKey);
-    const inLog = dayLogs.find((l) => l.action === 'Check-In');
-    const outLog = dayLogs.find((l) => l.action === 'Check-Out');
+const DAY_NAMES = ['Today', 'Yesterday'];
 
-    const inTime = offset === 0 ? punchState?.checkInTime || inLog?.time : inLog?.time;
-    const outTime = offset === 0 ? punchState?.checkOutTime || outLog?.time : outLog?.time;
-    let minutes = 0;
-    let rangeLabel = '—';
-    let tone = 'muted';
-    let tooltip = `${dayLabel} (${dateKey}): No punch recorded`;
-
-    if (inTime && outTime) {
-      const start = parseTimeMinutes(inTime);
-      const end = parseTimeMinutes(outTime);
-      minutes = start !== null && end !== null ? Math.max(0, end - start) : 0;
-      rangeLabel = `${compactTime(inTime)}–${compactTime(outTime)}`;
-      tone = minutes >= 480 ? 'green' : minutes > 0 ? 'amber' : 'muted';
-      tooltip = `${dayLabel} (${dateKey}): ${inTime} → ${outTime} (${formatMinutesLabel(minutes)})`;
-    } else if (offset === 0 && inTime && punchState?.isCheckedIn) {
-      const start = parseTimeMinutes(inTime);
-      const end = parseTimeMinutes(nowLabel);
-      minutes = start !== null && end !== null ? Math.max(0, end - start) : 0;
-      rangeLabel = `${compactTime(inTime)}–Live`;
-      tone = 'blue';
-      tooltip = `${dayLabel} (${dateKey}): ${inTime} → Live (${formatMinutesLabel(minutes)})`;
-    } else if (inTime) {
-      rangeLabel = `${compactTime(inTime)}–?`;
-      tone = 'amber';
-      tooltip = `${dayLabel} (${dateKey}): Checked in at ${inTime} (missing check-out)`;
-    }
-
+/** Hours worked today and on the two days before, with approved corrections. */
+function buildWorkBars(options) {
+  const days = buildRecentDays(3, options);
+  const longest = Math.max(9 * 60, ...days.map((d) => d.workedMinutes || 0));
+  return days.map((d, i) => {
+    const minutes = d.workedMinutes || 0;
+    const isLive = d.isToday && Boolean(d.punch) && !d.punch.outTime;
+    const range = d.punch && `${compactTime(d.punch.inTime)}–${isLive ? 'Live' : d.punch.outTime ? compactTime(d.punch.outTime) : '?'}`;
     return {
-      dateKey,
-      dayLabel,
-      minutes,
-      hoursLabel: formatMinutesLabel(minutes),
-      rangeLabel,
-      tone,
-      tooltip,
+      ymd: d.ymd,
+      punch: d.punch,
+      name: DAY_NAMES[2 - i] || new Date(d.ymd).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'UTC' }),
+      hours: formatMinutesLabel(minutes),
+      range: range || '—',
+      tone: isLive ? 'blue' : minutes >= 480 ? 'green' : d.punch ? 'amber' : 'muted',
+      tooltip: d.note,
+      height: minutes > 0 ? Math.max(14, Math.round((minutes / longest) * 100)) : 0,
     };
   });
-
-  const maxHours = Math.max(9, ...raw.map((r) => r.minutes / 60));
-  return raw.map((item) => ({
-    ...item,
-    heightPct: item.minutes > 0 ? Math.max(14, Math.round((item.minutes / 60 / maxHours) * 100)) : 0,
-  }));
 }
 
 /** Reusable daily 1-in/1-out Punch card with live clock and 3-day work-hours bars. */
 export default function PunchInOutCard({
   punchState = {},
   punchLogs = [],
+  regularizations = [],
+  currentEmployeeId = '',
   isPunching = false,
   onTogglePunch,
   onNavigate,
@@ -120,7 +67,16 @@ export default function PunchInOutCard({
   const canPunchIn = punchState?.canPunchIn ?? !hasPunchedInToday;
   const canPunchOut = punchState?.canPunchOut ?? (hasPunchedInToday && !hasPunchedOutToday);
   const dailyLimitReached = punchState?.dailyLimitReached ?? (hasPunchedInToday && hasPunchedOutToday);
-  const workBars = buildThreeDayWorkBars(punchState, punchLogs, now);
+  const workBars = buildWorkBars({
+    todayYmd: getTodayYmd(now),
+    nowMinutes: now.getHours() * 60 + now.getMinutes(),
+    punchState,
+    punchLogs,
+    regularizations,
+    currentEmployeeId,
+  });
+
+  const { punch: todayPunch } = workBars.at(-1);
 
   return (
     <div className="hrms-card punch-card">
@@ -146,11 +102,11 @@ export default function PunchInOutCard({
         </div>
         <div className="punch-row">
           <span>Check In Time</span>
-          <strong>{punchState.checkInTime || '—'}</strong>
+          <strong>{todayPunch?.inTime || '—'}</strong>
         </div>
         <div className="punch-row">
           <span>Check Out Time</span>
-          <strong>{punchState.checkOutTime || '—'}</strong>
+          <strong>{todayPunch?.outTime || '—'}</strong>
         </div>
         <div className="punch-row">
           <span>Location</span>
@@ -196,16 +152,16 @@ export default function PunchInOutCard({
         </div>
         <div className="punch-3day-bars">
           {workBars.map((bar) => (
-            <div key={bar.dateKey} className="punch-3day-col" title={bar.tooltip}>
-              <strong className="punch-3day-hrs">{bar.hoursLabel}</strong>
+            <div key={bar.ymd} className="punch-3day-col" title={bar.tooltip}>
+              <strong className="punch-3day-hrs">{bar.hours}</strong>
               <div className="punch-3day-track">
                 <div
                   className={`punch-3day-fill ${bar.tone}`}
-                  style={{ height: `${bar.heightPct}%` }}
+                  style={{ height: `${bar.height}%` }}
                 />
               </div>
-              <span className="punch-3day-day">{bar.dayLabel}</span>
-              <span className="punch-3day-range">{bar.rangeLabel}</span>
+              <span className="punch-3day-day">{bar.name}</span>
+              <span className="punch-3day-range">{bar.range}</span>
             </div>
           ))}
         </div>

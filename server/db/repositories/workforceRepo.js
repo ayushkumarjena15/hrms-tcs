@@ -1,6 +1,7 @@
 import {
   computeNextPrefixedId,
   getTodayDateKey,
+  mapAttendanceDays,
   mapEmployeeRow,
   mapOnboardingRow,
   mapPunchLogRow,
@@ -13,7 +14,9 @@ import { createTemporaryPassword, hashPassword } from '../../utils/auth.js';
 import { placeName, UNKNOWN_PLACE } from '../../utils/placeName.js';
 import { httpError } from '../../utils/httpError.js';
 import { cleanEmail, insertUser } from './authRepo.js';
-import { DEFAULT_ATTENDANCE_CONFIG } from './seedRepo.js';
+import { DEFAULT_ATTENDANCE_CONFIG } from './portalRepo.js';
+import { addTodayStatus } from './todayStatus.js';
+import { alreadyDecided, saveDecision } from './requestsRepo.js';
 
 function parseTimeMinutes(str) {
   const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
@@ -51,14 +54,52 @@ function formatTo12Hour(raw, fallbackTime) {
 function computeElapsedHours(checkInTime, checkOutTime) {
   const start = parseTimeMinutes(checkInTime);
   const end = parseTimeMinutes(checkOutTime);
-  if (start === null || end === null) return '08h 42m';
+  if (start === null || end === null) return '00h 00m';
   const diff = Math.max(0, end - start);
   const hrs = Math.floor(diff / 60);
   const mins = diff % 60;
   return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
 }
 
+/** What a regularization corrects, and the times it needs. */
+const SESSIONS = {
+  'Wrong Punch Correction': { needsIn: false, needsOut: false },
+  'Missed Check-In Correction': { needsIn: true, needsOut: false },
+  'Missed Check-Out Correction': { needsIn: false, needsOut: true },
+  'Full Day (10:00 AM - 06:00 PM)': { needsIn: true, needsOut: true },
+  'Client Site / On Duty': { needsIn: true, needsOut: true },
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The days of a request, sorted. An interval holds its first and last day. */
+function regularizationDays(mode, dates, max = 31) {
+  const list = Array.isArray(dates) ? [...new Set(dates)].sort() : [];
+  if (!list.length || list.length > max || !list.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)))) {
+    throw httpError(400, `Please choose the date to correct (at most ${max} days).`);
+  }
+  if (mode !== 'interval') return list;
+  const days = [];
+  for (let time = Date.parse(list[0]); time <= Date.parse(list.at(-1)); time += DAY_MS) {
+    if (days.length === max) throw httpError(400, `At most ${max} days can be corrected at once.`);
+    days.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+/** Monday to Friday days after the first date, up to and including the second. */
+function workdaysBetween(from, to) {
+  let count = 0;
+  for (let time = Date.parse(from) + DAY_MS; time <= Date.parse(to); time += DAY_MS) {
+    if (![0, 6].includes(new Date(time).getUTCDay())) count += 1;
+  }
+  return count;
+}
+
 export function createWorkforceRepository(driver) {
+  const withTodayStatus = async (row) =>
+    (await addTodayStatus(driver, row.company_id || 'cmp-trusent', [mapEmployeeRow(row)]))[0];
+
   async function addEmployee(actor, {
     companyId = 'cmp-trusent',
     name,
@@ -110,8 +151,8 @@ export function createWorkforceRepository(driver) {
           employmentType || 'Full-Time Employee',
           reportingManagerId || null,
           workEmail,
-          'Present',
-          '09:30 AM',
+          'Not In Yet',
+          '',
           Number(salaryMonthly || 0),
           nextJoiningDate,
         ]
@@ -130,7 +171,7 @@ export function createWorkforceRepository(driver) {
     });
 
     const row = await driver.get('SELECT * FROM employees WHERE id = $1', [id]);
-    return { employee: mapEmployeeRow(row), temporaryPassword };
+    return { employee: await withTodayStatus(row), temporaryPassword };
   }
 
   async function updateEmployee(actor, employeeId, patch = {}, activeCompanyId) {
@@ -177,7 +218,6 @@ export function createWorkforceRepository(driver) {
     const nextDesignation = String(patch.designation ?? cur.designation).trim() || cur.designation;
     const nextDepartment = String(patch.department ?? cur.department).trim() || cur.department;
     const nextEmpType = String(patch.employmentType ?? cur.employmentType).trim() || cur.employmentType;
-    const nextStatus = String(patch.status ?? cur.status).trim() || cur.status;
     const nextSalary =
       patch.salaryMonthly !== undefined ? Number(patch.salaryMonthly || 0) : cur.salaryMonthly;
     const nextJoiningDate =
@@ -189,9 +229,9 @@ export function createWorkforceRepository(driver) {
       await runner.run(
         `UPDATE employees SET
            name = $1, designation = $2, department = $3, location = $4, city = $5,
-           employment_type = $6, reporting_manager_id = $7, email = $8, status = $9, salary_monthly = $10,
-           joining_date = $11
-         WHERE id = $12`,
+           employment_type = $6, reporting_manager_id = $7, email = $8, salary_monthly = $9,
+           joining_date = $10
+         WHERE id = $11`,
         [
           nextName,
           nextDesignation,
@@ -201,7 +241,6 @@ export function createWorkforceRepository(driver) {
           nextEmpType,
           nextMgr,
           nextEmail,
-          nextStatus,
           nextSalary,
           nextJoiningDate,
           employeeId,
@@ -217,7 +256,7 @@ export function createWorkforceRepository(driver) {
     const updated = await driver.get('SELECT * FROM employees WHERE id = $1', [employeeId]);
     const userRow = await driver.get('SELECT * FROM users WHERE employee_id = $1', [employeeId]);
     return {
-      employee: mapEmployeeRow(updated),
+      employee: await withTodayStatus(updated),
       user: mapUserRow(userRow),
     };
   }
@@ -467,7 +506,7 @@ export function createWorkforceRepository(driver) {
       note: String(reason || '').trim() || `Proxy attendance logged by ${actor.name}`,
     };
 
-    return driver.tx(async (runner) => {
+    const result = await driver.tx(async (runner) => {
       if (reqMode === 'Full-Day') {
         const formattedIn = formatTo12Hour(inTime, '09:30 AM');
         const formattedOut = formatTo12Hour(outTime, '06:30 PM');
@@ -535,42 +574,87 @@ export function createWorkforceRepository(driver) {
       );
 
       return {
-        employee: mapEmployeeRow(empRow),
+        employee: empRow,
         punchState: mapPunchStateRow(empPunchRow, today),
         punchLogs: createdLogs.map((row) => ({ ...mapPunchLogRow(row), employeeName: row.employee_name })),
         teamPunches: teamPunchRows.map((row) => ({ ...mapPunchLogRow(row), employeeName: row.employee_name })),
       };
     });
+    return { ...result, employee: await withTodayStatus(result.employee) };
   }
 
-  async function submitRegularization({ companyId = 'cmp-trusent', employeeId, mode, modeLabel, dates, summary, session, reason }) {
-    const scopedKey = `${companyId}:attendanceConfig`;
-    let cfgRow = await driver.get('SELECT value FROM app_settings WHERE key = $1', [scopedKey]);
-    if (!cfgRow && companyId === 'cmp-trusent') {
-      cfgRow = await driver.get('SELECT value FROM app_settings WHERE key = $1', ['attendanceConfig']);
-    }
-    const cfg = cfgRow ? parseJsonSafe(cfgRow.value, DEFAULT_ATTENDANCE_CONFIG) : DEFAULT_ATTENDANCE_CONFIG;
+  /**
+   * Request to correct the punches of one or more days. Nothing changes in the attendance until the
+   * reporting manager or HR Admin approves it. The real punches always stay saved.
+   */
+  async function submitRegularization({ companyId, employeeId, mode, modeLabel, dates, summary, session, reason, inTime, outTime }) {
+    const cfgRow = await driver.get('SELECT value FROM app_settings WHERE key = $1', [`${companyId}:attendanceConfig`]);
+    const cfg = { ...DEFAULT_ATTENDANCE_CONFIG, ...parseJsonSafe(cfgRow?.value, {}) };
     if (cfg.regularizationEnabled === false) {
-      const err = new Error('Attendance regularization is currently disabled by company policy.');
-      err.status = 400;
-      throw err;
+      throw httpError(400, 'Attendance regularization is currently disabled by company policy.');
     }
+
+    const days = regularizationDays(mode, dates);
+    const today = getTodayDateKey();
+    if (days.at(-1) > today) throw httpError(400, 'A future date cannot be corrected.');
+    const limit = Math.max(1, Math.ceil(Number(cfg.maxWindowHours || 48) / 24));
+    if (workdaysBetween(days[0], today) > limit) {
+      throw httpError(400, `The time limit has passed: a punch can be corrected within ${limit} working days. Please ask HR Admin.`);
+    }
+
+    const { needsIn, needsOut } = SESSIONS[session] || {};
+    if (needsIn === undefined) throw httpError(400, 'Please choose what has to be corrected.');
+    const correctIn = formatTo12Hour(inTime, '');
+    const correctOut = formatTo12Hour(outTime, '');
+    if (correctIn === null || correctOut === null) throw httpError(400, 'Please enter a valid time.');
+    if (needsIn && !correctIn) throw httpError(400, 'Please enter the correct punch-in time.');
+    if (needsOut && !correctOut) throw httpError(400, 'Please enter the correct punch-out time.');
+    if (!correctIn && !correctOut) throw httpError(400, 'Please enter the correct time.');
+
+    const punches = new Map(
+      mapAttendanceDays(
+        await driver.all(
+          'SELECT * FROM punch_logs WHERE employee_id = $1 AND punch_date >= $2 AND punch_date <= $3 ORDER BY punch_date ASC, id ASC',
+          [employeeId, days[0], days.at(-1)]
+        )
+      ).map((day) => [day.date, day])
+    );
+    for (const day of days) {
+      const start = parseTimeMinutes(correctIn || punches.get(day)?.inTime);
+      const end = parseTimeMinutes(correctOut || punches.get(day)?.outTime);
+      if (start === null) throw httpError(400, `There is no punch-in on ${day}. Please enter the punch-in time too.`);
+      if (end !== null && end <= start) throw httpError(400, `On ${day} the punch-out time must be after the punch-in time.`);
+    }
+
+    const waiting = await driver.all("SELECT * FROM attendance_regularizations WHERE employee_id = $1 AND status = 'Pending'", [employeeId]);
+    const clash = waiting.map(mapRegularizationRow).find((r) => regularizationDays(r.mode, r.dates, 400).some((d) => days.includes(d)));
+    if (clash) throw httpError(409, `Request ${clash.id} for this date is still waiting. Delete it first to send a new one.`);
 
     const existing = await driver.all('SELECT id FROM attendance_regularizations');
     const id = computeNextPrefixedId(existing, 'REG-', 201);
+    const punched = days.length === 1 ? punches.get(days[0]) : null;
+    const automatic = cfg.requireManagerApproval === false;
     await driver.run(
-      `INSERT INTO attendance_regularizations (id, company_id, employee_id, mode, mode_label, dates, summary, session, reason, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [id, companyId, employeeId, mode, modeLabel, JSON.stringify(dates || []), summary, session, reason, 'Pending']
+      `INSERT INTO attendance_regularizations (
+         id, company_id, employee_id, mode, mode_label, dates, summary, session, reason, status,
+         in_time, out_time, punched_in, punched_out, decided_by, decided_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+      [
+        id, companyId, employeeId, mode, modeLabel, JSON.stringify(dates), summary, session, reason,
+        automatic ? 'Approved' : 'Pending',
+        correctIn, correctOut, punched?.inTime || '', punched?.outTime || '',
+        automatic ? 'company rule' : null, automatic ? new Date().toISOString() : null,
+      ]
     );
     const row = await driver.get('SELECT * FROM attendance_regularizations WHERE id = $1', [id]);
     return mapRegularizationRow(row);
   }
 
-  async function updateRegularizationStatus(id, status) {
-    await driver.run('UPDATE attendance_regularizations SET status = $1 WHERE id = $2', [status, id]);
+  async function updateRegularizationStatus(id, status, person) {
+    const saved = await saveDecision(driver, 'attendance_regularizations', id, status, person);
     const row = await driver.get('SELECT * FROM attendance_regularizations WHERE id = $1', [id]);
-    return row ? mapRegularizationRow(row) : null;
+    if (!saved) throw alreadyDecided(row);
+    return mapRegularizationRow(row);
   }
 
   async function deleteRegularization(id) {

@@ -14,7 +14,7 @@ import {
   LogOut,
   Building2,
 } from 'lucide-react';
-import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
+import { isAdminRole, ROLE_META } from '../../data/roles';
 import { EmployeeAvatar } from './BrandAssets';
 
 export default function Topbar({

@@ -1,28 +1,30 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Award,
-  Cake,
   CheckCircle2,
   Droplets,
   Lock,
   PhoneCall,
   QrCode,
   Smartphone,
-  UserCheck,
 } from 'lucide-react';
 import { EmployeeAvatar, HrmsBadgeIcon, QrCodeSvg } from '../../components/layout/BrandAssets';
-import { COMPANY, EMPLOYEE_PROFILE } from '../../data/mockHrmsData';
+import { COMPANY } from '../../data/company';
+import { workAnniversaries } from '../../utils/celebrations';
 import { holidayType, holidayWeekday } from '../../utils/holidays';
 
 export function DigitalIdView({
   persona,
   activeCompany,
+  employees = [],
   mobileVerified = false,
   onVerifyMobileDevice,
   onShowToast,
 }) {
   const company = activeCompany || COMPANY;
-  const empId = persona.employeeId || persona.id || EMPLOYEE_PROFILE.empId;
+  const empId = persona.employeeId || persona.id;
+  const me = employees.find((e) => e.id === empId);
+  const manager = employees.find((e) => e.id === me?.reportingManagerId);
 
   return (
     <div className="module-page">
@@ -89,10 +91,10 @@ export function DigitalIdView({
 
             <div className="id-vitals-bar">
               <span className="id-vital-pill emergency">
-                <PhoneCall size={12} /> Emergency: {persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}
+                <PhoneCall size={12} /> Emergency: {persona.emergencyNumber}
               </span>
               <span className="id-vital-pill blood">
-                <Droplets size={12} /> Blood Group: {persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}
+                <Droplets size={12} /> Blood Group: {persona.bloodGroup}
               </span>
             </div>
 
@@ -106,7 +108,7 @@ export function DigitalIdView({
               </div>
             </div>
           </div>
-          <div className="id-bottom-valid">Valid Till : {persona.validTill || 'Dec 2028'}</div>
+          <div className="id-bottom-valid">{company.location || company.name}</div>
         </div>
 
         <div className="hrms-card">
@@ -116,7 +118,7 @@ export function DigitalIdView({
           <div className="kv-grid">
             <div>
               <span>Work Location</span>
-              <strong>{persona.workLocation || EMPLOYEE_PROFILE.location}</strong>
+              <strong>{me?.location || persona.workLocation}</strong>
             </div>
             <div>
               <span>Office Address</span>
@@ -124,15 +126,15 @@ export function DigitalIdView({
             </div>
             <div>
               <span>Emergency Number (Dedicated)</span>
-              <strong>{persona.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber}</strong>
+              <strong>{persona.emergencyNumber}</strong>
             </div>
             <div>
               <span>Blood Group (Separate)</span>
-              <strong className="txt-red">{persona.bloodGroup || EMPLOYEE_PROFILE.bloodGroup}</strong>
+              <strong className="txt-red">{persona.bloodGroup}</strong>
             </div>
             <div>
               <span>Reporting Manager</span>
-              <strong>{EMPLOYEE_PROFILE.reportingManager}</strong>
+              <strong>{manager?.name || 'Not set'}</strong>
             </div>
             <div>
               <span>Join Date</span>
@@ -156,54 +158,34 @@ export function DigitalIdView({
   );
 }
 
-export function CelebrationsView({ celebrations = [], onWish }) {
-  const [filter, setFilter] = useState('All');
-
-  const filtered = celebrations.filter((c) => {
-    if (filter === 'Manager') return c.isManager;
-    if (filter === 'Reportees') return !c.isManager;
-    return true;
-  });
+export function CelebrationsView({ employees = [] }) {
+  const people = workAnniversaries(employees, { withinDays: 90 });
 
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Team Celebrations — Manager &amp; Reportees</h2>
-          <p>Birthdays and work milestones for your Reporting Manager and reporting peers.</p>
-        </div>
-        <div className="tab-pills">
-          {['All', 'Manager', 'Reportees'].map((t) => (
-            <button key={t} type="button" className={filter === t ? 'active' : ''} onClick={() => setFilter(t)}>
-              {t}
-            </button>
-          ))}
+          <h2>Work Anniversaries</h2>
+          <p>People who complete another year in the company in the next 90 days, from their joining dates.</p>
         </div>
       </div>
 
-      <div className="three-col-grid">
-        {filtered.map((cel) => (
-          <div key={cel.id} className={`hrms-card ${cel.isManager ? 'celebration-item manager-highlight' : ''}`}>
-            <div className="cel-top">
-              <span className="cel-badge">
-                {cel.isManager ? <UserCheck size={14} /> : cel.category.includes('Birthday') ? <Cake size={14} /> : <Award size={14} />}
-                {cel.category}
-              </span>
-              <span className="pill-blue-soft">{cel.date}</span>
+      {people.length === 0 ? (
+        <div className="admin-empty-box">No work anniversaries in the next 90 days.</div>
+      ) : (
+        <div className="three-col-grid">
+          {people.map((person) => (
+            <div key={person.id} className="hrms-card">
+              <div className="cel-top">
+                <span className="cel-badge"><Award size={14} /> {person.title}</span>
+                <span className="pill-blue-soft">{person.when}</span>
+              </div>
+              <h3 style={{ margin: '10px 0 4px' }}>{person.name}</h3>
+              <p className="muted">{person.role}</p>
             </div>
-            <h3 style={{ margin: '10px 0 4px' }}>{cel.name}</h3>
-            <p className="muted" style={{ marginBottom: 14 }}>{cel.role}</p>
-            <button
-              type="button"
-              className={cel.wished ? 'btn-outline' : 'btn-primary'}
-              onClick={() => onWish(cel.id)}
-              disabled={cel.wished}
-            >
-              {cel.wished ? 'Wishes Sent ✓' : 'Send Birthday / Milestone Wishes'}
-            </button>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, CalendarPlus, Send, ShieldCheck } from 'lucide-react';
+import { getTodayYmd } from '../../utils/attendanceCalendar';
 
 const FALLBACK_LEAVE_TYPES = [
   'Casual Leave',
@@ -11,14 +12,14 @@ const FALLBACK_LEAVE_TYPES = [
 export function ApplyLeaveModal({
   open = true,
   leaveBalances = [],
-  personaName = 'Ayush Kumar Jena',
+  personaName = '',
   onSubmit,
   onClose,
 }) {
   const [type, setType] = useState(leaveBalances[0]?.type || 'Casual Leave');
   const [otherSpecify, setOtherSpecify] = useState('');
-  const [from, setFrom] = useState('2026-12-21');
-  const [to, setTo] = useState('2026-12-22');
+  const [from, setFrom] = useState(getTodayYmd);
+  const [to, setTo] = useState(getTodayYmd);
   const [reason, setReason] = useState('');
 
   if (!open) return null;
@@ -103,7 +104,10 @@ export function ApplyLeaveModal({
           <div className="form-grid-2">
             <label>
               From Date
-              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
+              <input type="date" value={from} onChange={(e) => {
+                  setFrom(e.target.value);
+                  if (e.target.value > to) setTo(e.target.value);
+                }} required />
             </label>
             <label>
               To Date

@@ -188,6 +188,12 @@ function parseTimeMinutes(str) {
   return hh * 60 + mm;
 }
 
+/** From 10:15 AM a punch-in counts as late. */
+export function isLateCheckIn(time) {
+  const minutes = parseTimeMinutes(time);
+  return minutes !== null && minutes >= 10 * 60 + 15;
+}
+
 function formatDurationMinutes(totalMins) {
   if (totalMins == null || totalMins < 0) return '—';
   const hrs = Math.floor(totalMins / 60);
@@ -266,21 +272,55 @@ function indexLeavesByDate(leaveRequests = [], { currentEmployeeId = '', persona
   return byDate;
 }
 
+/**
+ * Correction requests by date: the newest request of each day, the newest approved one,
+ * and the approved times. Requests arrive newest first, so the first time found for a day is the right one.
+ */
 function indexRegularizationsByDate(regularizations = [], currentEmployeeId = '') {
-  const byDate = new Map();
+  const latest = new Map();
+  const approved = new Map();
+  const corrections = new Map();
   for (const reg of regularizations) {
     if (currentEmployeeId && reg.employeeId && reg.employeeId !== currentEmployeeId) continue;
     const dates = reg.mode === 'interval' ? expandDateRange(reg.dates?.[0], reg.dates?.[1]) : reg.dates || [];
     for (const rawDate of dates) {
       const ymd = parseDateToYmd(rawDate);
       if (!ymd) continue;
-      const prev = byDate.get(ymd);
-      if (!prev || reg.status === 'Approved') {
-        byDate.set(ymd, reg);
+      if (!latest.has(ymd)) latest.set(ymd, reg);
+      if (reg.status !== 'Approved') continue;
+      if (!approved.has(ymd)) approved.set(ymd, reg);
+      if (reg.inTime || reg.outTime) {
+        const newer = corrections.get(ymd) || {};
+        corrections.set(ymd, {
+          inTime: newer.inTime || reg.inTime,
+          outTime: newer.outTime || reg.outTime,
+          by: newer.by || reg.decidedBy,
+        });
       }
     }
   }
-  return byDate;
+  return { latest, approved, corrections };
+}
+
+/** What a correction request changes: "In: 11:20 AM → 09:40 AM · Out: no punch → 06:10 PM" */
+export function correctionTimes(reg) {
+  const oneDay = reg.mode === 'single' || reg.dates?.length === 1;
+  const change = (label, before, after) => after && `${label}: ${oneDay ? `${before || 'no punch'} → ` : ''}${after}`;
+  return [change('In', reg.punchedIn, reg.inTime), change('Out', reg.punchedOut, reg.outTime)].filter(Boolean).join(' · ') || reg.session;
+}
+
+/** The oldest day that may still be corrected: the company allows this many working days, a day being 24 hours. */
+export function earliestCorrectionYmd(todayYmd, maxWindowHours = 48) {
+  const [year, month, day] = todayYmd.split('-').map(Number);
+  let left = Math.max(1, Math.ceil(Number(maxWindowHours) / 24));
+  let time = Date.UTC(year, month - 1, day);
+  while (true) {
+    if (![0, 6].includes(new Date(time).getUTCDay())) {
+      if (left === 0) return new Date(time).toISOString().slice(0, 10);
+      left -= 1;
+    }
+    time -= 24 * 60 * 60 * 1000;
+  }
 }
 
 function indexPunchesByDate(punchLogs = [], attendanceDays = [], currentEmployeeId = '') {
@@ -362,10 +402,19 @@ export function buildAttendanceMonth({
       : 'Scheduled Working Day';
 
     const punch = punchIndex.get(ymd) || null;
-    const activePunch =
+    const realPunch =
       isToday && punchState?.checkInTime
         ? { ...punch, inTime: punchState.checkInTime, outTime: punchState.checkOutTime || null }
         : punch;
+    // An approved correction replaces the punched time of that day. The real punch stays saved.
+    const correction = regIndex.corrections.get(ymd);
+    const activePunch = correction
+      ? {
+          ...realPunch,
+          inTime: correction.inTime || realPunch?.inTime,
+          outTime: correction.outTime || realPunch?.outTime,
+        }
+      : realPunch;
 
     if (activePunch?.inTime) {
       inTime = activePunch.inTime;
@@ -376,17 +425,19 @@ export function buildAttendanceMonth({
         workedMinutes = Math.max(0, outMins - inMins);
         hours = formatDurationMinutes(workedMinutes);
       }
-      status = inMins !== null && inMins >= 10 * 60 + 15 ? 'late' : 'present';
+      status = isLateCheckIn(inTime) ? 'late' : 'present';
+      const correctedLabel = correction ? `Corrected${correction.by ? `, approved by ${correction.by}` : ''} · ` : '';
       const proxyLabel = activePunch.isProxy
         ? `Proxy${activePunch.proxyByName ? ` (${activePunch.proxyByName})` : ''} · `
         : '';
       note = activePunch.outTime
-        ? `${proxyLabel}${cityScope || 'Office'} · ${inTime} → ${activePunch.outTime}`
-        : `${proxyLabel}Checked in at ${inTime}${isToday ? '' : ' · No punch out'}`;
+        ? `${correctedLabel}${proxyLabel}${cityScope || 'Office'} · ${inTime} → ${activePunch.outTime}`
+        : `${correctedLabel}${proxyLabel}Checked in at ${inTime}${isToday ? '' : ' · No punch out'}`;
     }
 
-    const reg = regIndex.get(ymd) || null;
-    const isRegularized = reg?.status === 'Approved' && !(activePunch?.inTime && activePunch.outTime);
+    // Older approved requests have no times, so they count as the day named in the request.
+    const reg = regIndex.approved.get(ymd);
+    const isRegularized = Boolean(reg) && !correction && !(activePunch?.inTime && activePunch.outTime);
     if (isRegularized) {
       status = 'present';
       if (/full day/i.test(reg.session || 'Full Day')) {
@@ -450,6 +501,7 @@ export function buildAttendanceMonth({
       workedMinutes,
       punch: activePunch?.inTime ? activePunch : null,
       isRegularized,
+      isCorrected: Boolean(correction),
       note,
       holiday,
       professionalList,
@@ -458,7 +510,7 @@ export function buildAttendanceMonth({
       primaryLeave,
       leaveMeta,
       isPendingLeave: Boolean(primaryLeave && !primaryLeave.isApproved),
-      regularization: reg,
+      regularization: regIndex.latest.get(ymd) || null,
     });
   }
 
@@ -492,15 +544,27 @@ export function buildAttendanceMonth({
   return { meta, days, stats };
 }
 
+function daysBetween(fromYmd, toYmd, options) {
+  const wanted = expandDateRange(fromYmd, toYmd);
+  return [...new Set(wanted.map((ymd) => ymd.slice(0, 7)))]
+    .flatMap((monthKey) => buildAttendanceMonth({ ...options, monthKey }).days)
+    .filter((d) => wanted.includes(d.ymd));
+}
+
+function addDays(ymd, count) {
+  const [year, month, day] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10);
+}
+
 /** The seven days, Monday first, of the week that holds today. */
 export function buildAttendanceWeek(options = {}) {
   const todayYmd = options.todayYmd || getTodayYmd();
-  const [year, month, day] = todayYmd.split('-').map(Number);
-  const sinceMonday = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
-  const ymdAt = (offset) => new Date(Date.UTC(year, month - 1, day - sinceMonday + offset)).toISOString().slice(0, 10);
+  const monday = addDays(todayYmd, -((new Date(todayYmd).getUTCDay() + 6) % 7));
+  return daysBetween(monday, addDays(monday, 6), { ...options, todayYmd });
+}
 
-  const week = expandDateRange(ymdAt(0), ymdAt(6));
-  return [...new Set(week.map((ymd) => ymd.slice(0, 7)))]
-    .flatMap((monthKey) => buildAttendanceMonth({ ...options, todayYmd, monthKey }).days)
-    .filter((d) => week.includes(d.ymd));
+/** Today and the days before it, the oldest first. */
+export function buildRecentDays(count, options = {}) {
+  const todayYmd = options.todayYmd || getTodayYmd();
+  return daysBetween(addDays(todayYmd, 1 - count), todayYmd, { ...options, todayYmd });
 }

@@ -4,8 +4,7 @@ import { AUTH_SECRET } from '../config.js';
 
 const scrypt = promisify(crypto.scrypt);
 // 'database' is the extra key that opens the database console after the password is entered again.
-// 'demo' is a session opened with a demo button, without a password.
-const TOKEN_TTL_MS = { session: 12 * 60 * 60 * 1000, demo: 12 * 60 * 60 * 1000, database: 30 * 60 * 1000 };
+const TOKEN_TTL_MS = { session: 12 * 60 * 60 * 1000, database: 30 * 60 * 1000 };
 
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');

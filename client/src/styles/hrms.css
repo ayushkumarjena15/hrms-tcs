@@ -2284,6 +2284,8 @@ textarea {
 }
 
 .cel-avatar {
+  background: #ede9fe;
+  color: #6d28d9;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -4418,6 +4420,10 @@ textarea {
 
 .org-status-dot.leave {
   background: #ef4444;
+}
+
+.org-status-dot.away {
+  background: #94a3b8;
 }
 
 .org-node-foot {
@@ -9736,38 +9742,6 @@ textarea {
   cursor: not-allowed;
 }
 
-.lgn-demo {
-  margin: 18px 0 16px;
-  padding-top: 14px;
-  border-top: 1px solid #dde3ec;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #56627a;
-}
-
-.lgn-demo div {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.lgn-demo button {
-  height: 32px;
-  border: 1px solid #cfd8e6;
-  border-radius: 5px;
-  background: #ffffff;
-  color: #27488f;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.lgn-demo button:hover:not(:disabled) {
-  border-color: #11808b;
-  color: #0d6a74;
-}
-
 .lgn-help {
   margin-top: 8px;
   text-align: center;
@@ -11213,4 +11187,83 @@ textarea {
 
 .unsaved-discard {
   color: #b91c1c;
+}
+
+/* Who approved or rejected a request */
+.decision-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #15803d;
+}
+
+.decision-note.rejected {
+  color: #b91c1c;
+}
+
+.reg-current {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  font-size: 12.5px;
+}
+
+/* New and old tax regime side by side */
+.pay-compare em {
+  font-style: normal;
+}
+
+.pay-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f0fdf4;
+}
+
+.pay-verdict h3,
+.pay-verdict p {
+  margin: 0;
+}
+
+.pay-slabs {
+  margin-top: 16px;
+}
+
+.card-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Second heading row of the payslip transactions: its first cell is not the first column */
+.pay-table thead tr + tr th:first-child {
+  text-align: right;
+}
+
+.ps-net-banner + .table-scroll-wrap {
+  margin-top: 14px;
+}
+
+.reg-pending-pill + button {
+  margin-left: 6px;
+}
+
+/* On a phone the company name leaves no room for the menu button */
+@media (max-width: 520px) {
+  .single-company-pill {
+    display: none;
+  }
+}
+
+.hrms-table tbody:empty::before {
+  content: 'Nothing here yet.';
+  display: table-cell;
+  padding: 16px 10px;
+  white-space: nowrap;
+  color: var(--text-muted);
 }

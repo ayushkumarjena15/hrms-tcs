@@ -16,8 +16,8 @@ import {
   Crown,
   Database,
 } from 'lucide-react';
-import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
-import { COMPANY } from '../../data/mockHrmsData';
+import { isAdminRole, ROLE_META } from '../../data/roles';
+import { COMPANY } from '../../data/company';
 import { HrmsBadgeIcon } from './BrandAssets';
 
 export default function Sidebar({

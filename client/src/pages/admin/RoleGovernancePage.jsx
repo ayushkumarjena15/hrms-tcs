@@ -6,7 +6,6 @@ import {
   Laptop,
   Megaphone,
   Plus,
-  RefreshCw,
   Save,
   ShieldCheck,
   UserCheck,
@@ -15,8 +14,10 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
-import { ROLE_META } from '../../data/demoAccounts';
-import { COMPANY } from '../../data/mockHrmsData';
+import DecisionNote from '../../components/common/DecisionNote';
+import { correctionTimes } from '../../utils/attendanceCalendar';
+import { ROLE_META } from '../../data/roles';
+import { COMPANY } from '../../data/company';
 
 export default function RoleGovernancePage({
   personaKey = 'super_admin',
@@ -47,10 +48,9 @@ export default function RoleGovernancePage({
   onResolveHrRequest,
   onApproveOffboarding,
   onNavigate,
-  onResetPortalData,
   allowedRoles = [],
   currentUserId,
-  dbStatus,
+  currentEmployeeId,
 }) {
   const company = activeCompany || COMPANY;
   const [selectedRoleTab, setSelectedRoleTab] = useState(ROLE_META[personaKey] ? personaKey : 'super_admin');
@@ -102,9 +102,11 @@ export default function RoleGovernancePage({
 
   const meta = ROLE_META[selectedRoleTab] || ROLE_META.super_admin;
 
-  const pendingLeaves = leaveRequests.filter((l) => l.status === 'Pending');
-  const pendingReimbs = reimbursements.filter((r) => r.status === 'Pending');
-  const pendingRegs = regularizations.filter((r) => r.status === 'Pending');
+  // Nobody decides their own request.
+  const waiting = (r) => r.status === 'Pending' && r.employeeId !== currentEmployeeId;
+  const pendingLeaves = leaveRequests.filter(waiting);
+  const pendingReimbs = reimbursements.filter(waiting);
+  const pendingRegs = regularizations.filter(waiting);
   const openAssets = hrRequests.filter((h) => h.category.includes('Laptop') || h.category.includes('ID Card'));
   const grievances = hrRequests.filter((h) => h.category.includes('Grievance') || h.category.includes('Address'));
 
@@ -146,8 +148,8 @@ export default function RoleGovernancePage({
               <strong>{users.length}</strong>
             </div>
             <div className="hrms-card admin-kpi">
-              <span>Storage Provider</span>
-              <strong style={{ fontSize: '0.95rem' }}>{dbStatus?.provider || 'SQLite'}</strong>
+              <span>Active Logins</span>
+              <strong>{users.filter((u) => u.isActive).length}</strong>
             </div>
           </div>
 
@@ -233,11 +235,6 @@ export default function RoleGovernancePage({
               <h3>
                 <Crown size={16} className="txt-amber" /> User &amp; Role Assignment Control — {company.shortName || company.name}
               </h3>
-              {onResetPortalData && (
-                <button type="button" className="btn-outline btn-xs" onClick={onResetPortalData}>
-                  <RefreshCw size={13} /> Reset &amp; Reseed Demo DB
-                </button>
-              )}
             </div>
             <div className="table-scroll-wrap">
               <table className="hrms-table">
@@ -248,7 +245,7 @@ export default function RoleGovernancePage({
                   <th>Department</th>
                   <th>Company Scope</th>
                   <th>Assigned Role</th>
-                  <th>Change Role (DB Persisted)</th>
+                  <th>Change Role</th>
                 </tr>
               </thead>
               <tbody>
@@ -512,6 +509,7 @@ export default function RoleGovernancePage({
               <h3><Users size={16} className="txt-green" /> HR Admin — Onboarding Pipeline ({onboardingRecords.length})</h3>
               <button type="button" className="card-link" onClick={() => onNavigate('onboarding')}>Open Full Onboarding Console</button>
             </div>
+            {onboardingRecords.length === 0 && <div className="admin-empty-box">Nobody is joining at the moment.</div>}
             {onboardingRecords.map((rec) => (
               <div key={rec.id} className="mgr-queue-row">
                 <div>
@@ -538,7 +536,7 @@ export default function RoleGovernancePage({
                       <td><strong>{r.id}</strong></td>
                       <td><span className="pill-amber">{r.category}</span></td>
                       <td>
-                        <strong>{r.subject}</strong>
+                        <strong>{r.employeeName}: {r.subject}</strong>
                         {r.details && <div className="muted-xs">{r.details}</div>}
                       </td>
                       <td>{r.priority}</td>
@@ -547,11 +545,11 @@ export default function RoleGovernancePage({
                         {r.status !== 'Resolved' && !onResolveHrRequest ? (
                           <span className="muted-xs">With HR Admin</span>
                         ) : r.status !== 'Resolved' ? (
-                          <button type="button" className="btn-xs btn-approve" onClick={() => onResolveHrRequest?.(r.id, 'Resolved')}>
+                          <button type="button" className="btn-xs btn-approve" onClick={() => onResolveHrRequest?.(r.id)}>
                             Resolve
                           </button>
                         ) : (
-                          <span className="pill-green">Resolved</span>
+                          <DecisionNote item={r} verb="Resolved" />
                         )}
                       </td>
                     </tr>
@@ -566,6 +564,7 @@ export default function RoleGovernancePage({
               <h3>L2 Exit Clearance Approvals (HR, Assets &amp; F&amp;F)</h3>
               <button type="button" className="card-link" onClick={() => onNavigate('offboarding')}>Full Exit Workflow</button>
             </div>
+            {offboardingRequests.length === 0 && <div className="admin-empty-box">Nobody is leaving at the moment.</div>}
             {offboardingRequests.map((off) => (
               <div key={off.id} className="mgr-queue-row">
                 <div>
@@ -616,12 +615,12 @@ export default function RoleGovernancePage({
 
           <div className="hrms-card">
             <div className="card-head">
-              <h3>Pending Travel Claims ({pendingReimbs.length}) &amp; Attendance Regularizations ({pendingRegs.length})</h3>
+              <h3>Pending Travel Claims ({pendingReimbs.length}) &amp; Attendance Corrections ({pendingRegs.length})</h3>
             </div>
             {pendingReimbs.map((rm) => (
               <div key={rm.id} className="mgr-queue-row">
                 <div>
-                  <strong>{rm.title} ({rm.category})</strong>
+                  <strong>{rm.employeeName} · {rm.title} ({rm.category})</strong>
                   <span>Purpose: {rm.purpose || 'Business Claim'} · ₹{Number(rm.amount).toLocaleString('en-IN')}</span>
                 </div>
                 {onUpdateReimbursementStatus && <div className="action-btn-group">
@@ -633,8 +632,8 @@ export default function RoleGovernancePage({
             {pendingRegs.map((rg) => (
               <div key={rg.id} className="mgr-queue-row">
                 <div>
-                  <strong>Regularization {rg.id} · {rg.summary}</strong>
-                  <span>{rg.session} · {rg.reason}</span>
+                  <strong>{rg.employeeName} · Attendance correction · {rg.summary}</strong>
+                  <span>{correctionTimes(rg)} · {rg.reason}</span>
                 </div>
                 {onUpdateRegularizationStatus && <div className="action-btn-group">
                   <button type="button" className="btn-xs btn-approve" onClick={() => onUpdateRegularizationStatus?.(rg.id, 'Approved')}>Accept</button>
@@ -653,7 +652,7 @@ export default function RoleGovernancePage({
             <h3><ShieldCheck size={16} className="txt-blue" /> Employee Self-Service (ESS)</h3>
           </div>
           <p className="muted-sm">
-            Employees have self-service access to their Digital Mobile ID, 3-month Attendance Overview, Leave Tracker, Unified Payroll (View-Only), Reimbursements, Grievances/IT tickets, Help Desk AI Chatbot, and 3-Level Resignation Offboarding.
+            Employees have self-service access to their Digital Mobile ID, 3-month Attendance Overview, Leave Tracker, Unified Payroll (View-Only), Reimbursements, Grievances/IT tickets, Help Desk AI Chatbot, and 2-level resignation approval.
           </p>
           <div className="role-action-links" style={{ marginTop: 12 }}>
             <button type="button" className="btn-primary btn-xs-pad" onClick={() => onNavigate('home')}>Go to Employee Home</button>

@@ -154,8 +154,8 @@ router.post(
   '/attendance/regularizations',
   asyncHandler(async (req, res) => {
     const { activeCompanyId } = await resolveCompanyScope(req);
-    const { mode, modeLabel, dates, summary, session, reason } = req.body;
-    if (!mode || !reason) {
+    const { mode, modeLabel, dates, summary, session, reason, inTime, outTime } = req.body;
+    if (!['single', 'multiple', 'interval'].includes(mode) || !String(reason || '').trim()) {
       return res.status(400).json({ error: 'Regularization mode and reason are required.' });
     }
     const regularization = await getStore().submitRegularization({
@@ -163,10 +163,12 @@ router.post(
       employeeId: req.user.employeeId,
       mode,
       modeLabel: modeLabel || mode,
-      dates: Array.isArray(dates) ? dates : [],
+      dates,
       summary: summary || '',
-      session: session || 'Full Day (10:00 AM - 06:00 PM)',
-      reason,
+      session,
+      reason: String(reason).trim(),
+      inTime,
+      outTime,
     });
     res.status(201).json({ regularization });
   })
@@ -179,7 +181,7 @@ router.patch(
     const { activeCompanyId } = await resolveCompanyScope(req);
     const status = readDecision(req);
     await getStore().assertCanDecideOn(req.user, 'regularization', req.params.id, activeCompanyId);
-    const regularization = await getStore().updateRegularizationStatus(req.params.id, status);
+    const regularization = await getStore().updateRegularizationStatus(req.params.id, status, req.user);
     res.json({ regularization });
   })
 );

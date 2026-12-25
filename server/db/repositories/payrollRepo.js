@@ -91,6 +91,7 @@ export function createPayrollRepository(driver) {
         designation: person.designation,
         department: person.department,
         salaryMonthly: Number(person.salary_monthly || 0),
+        joiningDate: person.joining_date || '',
       },
       taxYear,
       salary: parseJsonSafe(row?.salary, null),

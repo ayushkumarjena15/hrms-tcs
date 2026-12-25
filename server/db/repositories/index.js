@@ -1,4 +1,4 @@
-import { createSeedRepository } from './seedRepo.js';
+import { createPortalRepository } from './portalRepo.js';
 import { createCompanyRepository } from './companyRepo.js';
 import { createAccessRepository } from './accessRepo.js';
 import { createAuthRepository } from './authRepo.js';
@@ -12,7 +12,7 @@ import { createGovernanceRepository } from './governanceRepo.js';
 
 export function createHrmsStore(driver) {
   return {
-    ...createSeedRepository(driver),
+    ...createPortalRepository(driver),
     ...createCompanyRepository(driver),
     ...createAccessRepository(driver),
     ...createAuthRepository(driver),

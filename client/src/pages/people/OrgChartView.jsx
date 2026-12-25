@@ -13,88 +13,9 @@ import {
   UserCheck,
   ChevronsUpDown,
 } from 'lucide-react';
-import { COMPANY } from '../../data/mockHrmsData';
-import { isAdminRole } from '../../data/demoAccounts';
+import { COMPANY } from '../../data/company';
+import { isAdminRole } from '../../data/roles';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
-
-const EXECUTIVE_BASE = [
-  {
-    id: 'EMP0001',
-    name: 'Vikramaditya Mehta',
-    designation: 'Chief Executive Officer',
-    department: 'Executive',
-    location: 'Gurugram HQ',
-    email: 'vikram.mehta@trusent.com',
-    status: 'Present',
-    level: 'Executive',
-    managerId: null,
-    avatarBg: '#e0e7ff',
-    avatarColor: '#1e3a8a',
-  },
-  {
-    id: 'EMP0012',
-    name: 'Ananya Deshmukh',
-    designation: 'VP of Engineering & Delivery',
-    department: 'Engineering',
-    location: 'Gurugram Office',
-    email: 'ananya.d@trusent.com',
-    status: 'Present',
-    level: 'Department Head',
-    managerId: 'EMP0001',
-    avatarBg: '#dbeafe',
-    avatarColor: '#1d4ed8',
-  },
-  {
-    id: 'EMP0018',
-    name: 'Karan Malhotra',
-    designation: 'Director of Product & Design',
-    department: 'Design',
-    location: 'Gurugram Office',
-    email: 'karan.m@trusent.com',
-    status: 'Present',
-    level: 'Department Head',
-    managerId: 'EMP0001',
-    avatarBg: '#ede9fe',
-    avatarColor: '#6d28d9',
-  },
-  {
-    id: 'EMP0015',
-    name: 'Priya Nair',
-    designation: 'Head of People & HR Ops',
-    department: 'HR & Ops',
-    location: 'Gurugram Office',
-    email: 'priya.nair@trusent.com',
-    status: 'Present',
-    level: 'Department Head',
-    managerId: 'EMP0001',
-    avatarBg: '#dcfce7',
-    avatarColor: '#15803d',
-  },
-  {
-    id: 'EMP1009',
-    name: 'Meera Subramanian',
-    designation: 'QA Engineering Lead',
-    department: 'Quality Assurance',
-    location: 'Remote',
-    email: 'meera.s@trusent.com',
-    status: 'Present',
-    level: 'Manager',
-    managerId: 'EMP0012',
-    avatarBg: '#e0f2fe',
-    avatarColor: '#0369a1',
-  },
-];
-
-const DEPT_MANAGER_MAP = {
-  Engineering: 'EMP1006',
-  'Quality Assurance': 'EMP1009',
-  Design: 'EMP0018',
-  'Design & Product': 'EMP0018',
-  'HR & Ops': 'EMP0015',
-  'HR & Operations': 'EMP0015',
-  Finance: 'EMP0015',
-  'Finance & Admin': 'EMP0015',
-};
 
 const AVATAR_TONES = [
   { bg: '#dbeafe', color: '#1d4ed8' },
@@ -103,6 +24,8 @@ const AVATAR_TONES = [
   { bg: '#ede9fe', color: '#6d28d9' },
   { bg: '#e0f2fe', color: '#0369a1' },
 ];
+
+const STATUS_BADGE = { Present: 'present', Late: 'late', 'On Leave': 'holiday' };
 
 function getInitials(name = '') {
   return name
@@ -113,100 +36,54 @@ function getInitials(name = '') {
     .join('');
 }
 
-function buildOrgGraph(employees, persona, punchState, activeCompany) {
-  const company = activeCompany || COMPANY;
-  const empById = new Map();
-  const isTrusent = !company.id || company.id === 'cmp-trusent';
+/** The chart as saved: the company on top, everyone under their reporting manager. */
+function buildOrgGraph(employees, persona, company) {
+  const root = {
+    id: company.id || 'company',
+    name: company.name,
+    designation: company.tagline || 'Company',
+    department: 'Company',
+    location: company.location || '',
+    email: '',
+    level: 'Company',
+    managerId: null,
+    avatarBg: '#e0e7ff',
+    avatarColor: '#1e3a8a',
+    children: [],
+  };
+  const nodeMap = new Map([[root.id, root]]);
+  const bossOf = new Map(employees.map((e) => [e.id, e.reportingManagerId]));
 
-  if (isTrusent) {
-    EXECUTIVE_BASE.forEach((exec) => {
-      empById.set(exec.id, { ...exec, children: [] });
-    });
+  // Without a manager in the list, or if two people report to each other, the person stands under the company.
+  const managerOf = (id) => {
+    const seen = new Set([id]);
+    for (let boss = bossOf.get(id); boss; boss = bossOf.get(boss)) {
+      if (seen.has(boss)) return root.id;
+      seen.add(boss);
+    }
+    return bossOf.has(bossOf.get(id)) ? bossOf.get(id) : root.id;
+  };
 
-    const explicitOverrides = {
-      EMP1006: { managerId: 'EMP0012', level: 'Manager', avatarBg: '#dbeafe', avatarColor: '#1e40af' },
-      EMP1001: { managerId: 'EMP1006', level: 'Member', isSelf: true },
-      EMP1002: { managerId: 'EMP1006', level: 'Member', avatarBg: '#e0f2fe', avatarColor: '#0369a1' },
-      EMP1003: { managerId: 'EMP1009', level: 'Member', avatarBg: '#fef3c7', avatarColor: '#b45309' },
-      EMP1004: { managerId: 'EMP0018', level: 'Member', avatarBg: '#ede9fe', avatarColor: '#6d28d9' },
-      EMP1005: { managerId: 'EMP0015', level: 'Member', avatarBg: '#dcfce7', avatarColor: '#166534' },
-    };
-
-    employees.forEach((emp, idx) => {
-      const ov = explicitOverrides[emp.id] || {};
-      const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
-      const isSelf = emp.id === persona?.id || ov.isSelf;
-      const managerId = ov.managerId || emp.reportingManagerId || DEPT_MANAGER_MAP[emp.department] || 'EMP0012';
-      const isLeadTitle = /manager|lead|head|director|vp/i.test(emp.designation || '');
-
-      empById.set(emp.id, {
-        id: emp.id,
-        name: isSelf ? persona.name : emp.name,
-        designation: emp.designation,
-        department: emp.department,
-        location: isSelf ? persona.workLocation : emp.location || 'Gurugram Office',
-        email: isSelf ? persona.email : emp.email,
-        status: isSelf ? (punchState?.isCheckedIn ? 'Present' : 'Checked Out') : emp.status,
-        level: ov.level || (isLeadTitle ? 'Manager' : 'Member'),
-        managerId,
-        isSelf,
-        avatarBg: ov.avatarBg || tone.bg,
-        avatarColor: ov.avatarColor || tone.color,
-        children: [],
-      });
-    });
-  } else {
-    const rootId = company.id || 'company-root';
-    empById.set(rootId, {
-      id: rootId,
-      name: company.name,
-      designation: company.tagline || 'Company Leadership',
-      department: 'Executive',
-      location: company.location || 'Corporate HQ',
-      email: company.website || '',
-      status: 'Present',
-      level: 'Executive',
-      managerId: null,
-      avatarBg: '#e0e7ff',
-      avatarColor: '#1e3a8a',
+  employees.forEach((emp, idx) => {
+    const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
+    nodeMap.set(emp.id, {
+      ...emp,
+      level: 'Member',
+      managerId: managerOf(emp.id),
+      isSelf: emp.id === persona?.id,
+      avatarBg: tone.bg,
+      avatarColor: tone.color,
       children: [],
     });
-
-    const empIds = new Set(employees.map((e) => e.id));
-    employees.forEach((emp, idx) => {
-      const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
-      const isSelf = emp.id === persona?.id;
-      const isLeadTitle = /manager|lead|head|director|vp|hr/i.test(emp.designation || '');
-      const managerId = emp.reportingManagerId && empIds.has(emp.reportingManagerId) ? emp.reportingManagerId : rootId;
-
-      empById.set(emp.id, {
-        id: emp.id,
-        name: isSelf ? persona.name : emp.name,
-        designation: emp.designation,
-        department: emp.department,
-        location: emp.location || company.location || 'Corporate Office',
-        email: emp.email,
-        status: isSelf ? (punchState?.isCheckedIn ? 'Present' : 'Checked Out') : emp.status,
-        level: isLeadTitle ? 'Manager' : 'Member',
-        managerId,
-        isSelf,
-        avatarBg: tone.bg,
-        avatarColor: tone.color,
-        children: [],
-      });
-    });
-  }
-
-  let root = null;
-  empById.forEach((node) => {
-    if (!node.managerId || !empById.has(node.managerId)) {
-      if (!root) root = node;
-    } else {
-      empById.get(node.managerId).children.push(node);
-    }
+  });
+  nodeMap.forEach((node) => {
+    if (node === root) return;
+    const boss = nodeMap.get(node.managerId);
+    boss.children.push(node);
+    if (boss !== root) boss.level = 'Manager';
   });
 
-  return { root, nodeMap: empById };
+  return { root, nodeMap };
 }
 
 function getAncestors(nodeId, nodeMap) {
@@ -238,7 +115,7 @@ function OrgTreeNode({
   const isHighlighted = highlightedIds.has(node.id);
 
   const q = query.trim().toLowerCase();
-  const matchesDept = deptFilter === 'All' || node.department === deptFilter || node.level === 'Executive';
+  const matchesDept = deptFilter === 'All' || node.department === deptFilter || node.level === 'Company';
   const matchesQuery =
     !q ||
     node.name.toLowerCase().includes(q) ||
@@ -247,21 +124,8 @@ function OrgTreeNode({
     node.id.toLowerCase().includes(q);
   const isDimmed = (deptFilter !== 'All' && !matchesDept && !isHighlighted) || (q && !matchesQuery);
 
-  const levelClass =
-    node.level === 'Executive'
-      ? 'lvl-exec'
-      : node.level === 'Department Head'
-        ? 'lvl-head'
-        : node.level === 'Manager'
-          ? 'lvl-mgr'
-          : 'lvl-ic';
-
-  const statusDotClass =
-    node.status === 'Present'
-      ? 'present'
-      : node.status === 'Late' || node.status === 'Checked Out'
-        ? 'late'
-        : 'leave';
+  const levelClass = { Company: 'lvl-exec', Manager: 'lvl-mgr' }[node.level] || 'lvl-ic';
+  const statusDotClass = { Present: 'present', Late: 'late', 'On Leave': 'leave' }[node.status] || 'away';
 
   return (
     <li className="org-branch-item">
@@ -297,15 +161,12 @@ function OrgTreeNode({
             </div>
             <div className="org-node-role">{node.designation}</div>
           </div>
-          <span
-            className={`org-status-dot ${statusDotClass}`}
-            title={`Status: ${node.status}`}
-          />
+          {node.status && <span className={`org-status-dot ${statusDotClass}`} title={`Today: ${node.status}`} />}
         </div>
 
         <div className="org-node-foot">
           <span className="org-dept-tag">{node.department}</span>
-          <span className="org-id-txt">{node.id}</span>
+          {node.level !== 'Company' && <span className="org-id-txt">{node.id}</span>}
         </div>
 
         {hasChildren && (
@@ -351,25 +212,24 @@ export default function OrgChartView({
   persona,
   personaKey,
   activeCompany,
-  employees,
-  punchState,
+  employees = [],
   onNavigate,
   onShowToast,
 }) {
   const company = activeCompany || COMPANY;
-  const [selectedId, setSelectedId] = useState(persona?.id || employees[0]?.id || 'EMP1001');
+  const [selectedId, setSelectedId] = useState(persona?.id);
   const [collapsedIds, setCollapsedIds] = useState(() => new Set());
   const [deptFilter, setDeptFilter] = useState('All');
   const [query, setQuery] = useState('');
   const [highlightMyChain, setHighlightMyChain] = useState(true);
 
   const { root, nodeMap } = useMemo(
-    () => buildOrgGraph(employees, persona, punchState, company),
-    [employees, persona, punchState, company]
+    () => buildOrgGraph(employees, persona, company),
+    [employees, persona, company]
   );
 
   const myChainIds = useMemo(() => {
-    const chain = getAncestors(persona?.id || 'EMP1001', nodeMap);
+    const chain = getAncestors(persona?.id, nodeMap);
     return new Set(chain.map((n) => n.id));
   }, [persona?.id, nodeMap]);
 
@@ -386,7 +246,7 @@ export default function OrgChartView({
   const departments = useMemo(() => {
     const set = new Set(['All']);
     nodeMap.forEach((n) => {
-      if (n.department && n.department !== 'Executive') {
+      if (n.department && n.level !== 'Company') {
         set.add(n.department);
       }
     });
@@ -429,7 +289,7 @@ export default function OrgChartView({
         <div>
           <div className="org-title-row">
             <h2>Organization Hierarchy</h2>
-            <span className="pill-blue-soft">{nodeMap.size} Members · 4 Levels</span>
+            <span className="pill-blue-soft">{employees.length} {employees.length === 1 ? 'person' : 'people'}</span>
           </div>
           <p>{company.name} · Interactive reporting structure &amp; department teams</p>
         </div>
@@ -447,7 +307,7 @@ export default function OrgChartView({
             <ChevronsUpDown size={14} />
             <span>{collapsedIds.size > 0 ? 'Expand All' : 'Compact Teams'}</span>
           </button>
-          <button type="button" className="btn-primary" onClick={() => onNavigate('dashboard')}>
+          <button type="button" className="btn-primary" onClick={() => onNavigate('home')}>
             <ArrowLeft size={14} />
             <span>Back to Dashboard</span>
           </button>
@@ -488,14 +348,13 @@ export default function OrgChartView({
       <div className="org-workspace-grid">
         <div className="hrms-card org-canvas-card">
           <div className="org-level-legend">
-            <span><i className="org-lvl-dot exec" /> Executive</span>
-            <span><i className="org-lvl-dot head" /> Dept Head</span>
-            <span><i className="org-lvl-dot mgr" /> Manager / Lead</span>
+            <span><i className="org-lvl-dot exec" /> Company</span>
+            <span><i className="org-lvl-dot mgr" /> Manager (has a team)</span>
             <span><i className="org-lvl-dot ic" /> Team Member</span>
           </div>
 
           <div className="org-canvas-scroll">
-            {root ? (
+            {employees.length > 0 ? (
               <ul className="org-root-list">
                 <OrgTreeNode
                   node={root}
@@ -511,7 +370,7 @@ export default function OrgChartView({
               </ul>
             ) : (
               <div className="admin-empty-box" style={{ margin: '24px 0' }}>
-                No employees in the directory yet. Add employees from Admin Directory or create employee accounts to build the hierarchy chart.
+                No employees yet. The chart appears when HR Admin adds employees and picks their reporting manager.
               </div>
             )}
           </div>
@@ -537,27 +396,31 @@ export default function OrgChartView({
                   {selectedNode.isSelf && <span className="org-you-pill">YOU</span>}
                 </div>
                 <p>{selectedNode.designation}</p>
-                <span className={`status-badge ${selectedNode.status === 'Present' ? 'present' : 'late'}`}>
-                  {selectedNode.status}
-                </span>
+                {selectedNode.status && (
+                  <span className={`status-badge ${STATUS_BADGE[selectedNode.status] || 'noRecord'}`}>{selectedNode.status}</span>
+                )}
               </div>
             </div>
 
             <div className="org-ins-meta">
-              <div className="org-ins-row">
-                <Building2 size={14} />
-                <div>
-                  <span>Department</span>
-                  <strong>{selectedNode.department}</strong>
-                </div>
-              </div>
-              <div className="org-ins-row">
-                <Network size={14} />
-                <div>
-                  <span>Employee ID · Tier</span>
-                  <strong>{selectedNode.id} · {selectedNode.level}</strong>
-                </div>
-              </div>
+              {selectedNode.level !== 'Company' && (
+                <>
+                  <div className="org-ins-row">
+                    <Building2 size={14} />
+                    <div>
+                      <span>Department</span>
+                      <strong>{selectedNode.department}</strong>
+                    </div>
+                  </div>
+                  <div className="org-ins-row">
+                    <Network size={14} />
+                    <div>
+                      <span>Employee ID</span>
+                      <strong>{selectedNode.id}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
               <div className="org-ins-row">
                 <MapPin size={14} />
                 <div>
@@ -565,13 +428,15 @@ export default function OrgChartView({
                   <strong>{selectedNode.location}</strong>
                 </div>
               </div>
-              <div className="org-ins-row">
-                <Mail size={14} />
-                <div>
-                  <span>Work Email</span>
-                  <strong>{selectedNode.email}</strong>
+              {selectedNode.email && (
+                <div className="org-ins-row">
+                  <Mail size={14} />
+                  <div>
+                    <span>Work Email</span>
+                    <strong>{selectedNode.email}</strong>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {managerNode && (
@@ -648,7 +513,7 @@ export default function OrgChartView({
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={() => onNavigate('personal-profile')}
+                  onClick={() => onNavigate('profile')}
                 >
                   <UserCheck size={14} /> Open My Profile
                 </button>
@@ -661,18 +526,20 @@ export default function OrgChartView({
                   <Users size={14} /> Open Employee Directory
                 </button>
               ) : null}
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  if (navigator?.clipboard?.writeText) {
-                    navigator.clipboard.writeText(selectedNode.email).catch(() => {});
-                  }
-                  onShowToast?.(`Copied email: ${selectedNode.email}`);
-                }}
-              >
-                <Mail size={14} /> Copy Email
-              </button>
+              {selectedNode.email && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => {
+                    if (navigator?.clipboard?.writeText) {
+                      navigator.clipboard.writeText(selectedNode.email).catch(() => {});
+                    }
+                    onShowToast?.(`Copied email: ${selectedNode.email}`);
+                  }}
+                >
+                  <Mail size={14} /> Copy Email
+                </button>
+              )}
             </div>
           </aside>
         )}

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { X, Search, Megaphone, Upload, Trash2 } from 'lucide-react';
-import { COMPANY_POLICIES, EMPLOYEE_DOCUMENTS } from '../../data/mockHrmsData';
 
 export function GlobalSearchModal({
   open,
@@ -9,7 +8,9 @@ export function GlobalSearchModal({
   onNavigate,
   onOpenPolicy,
   onOpenDoc,
-  policies = COMPANY_POLICIES,
+  policies = [],
+  documents = [],
+  employees = [],
 }) {
   const [query, setQuery] = useState('');
 
@@ -19,32 +20,34 @@ export function GlobalSearchModal({
 
   if (!open) return null;
 
+  const page = (label, menu, sub) => ({ label, category: 'Page', action: () => onNavigate(menu, sub) });
   const items = [
-    { label: 'Dashboard Overview', category: 'Page', action: () => onNavigate('dashboard') },
-    { label: 'Organization Hierarchy (Org Chart)', category: 'Page', action: () => onNavigate('org-chart') },
-    { label: 'Punch In / Punch Out', category: 'Page', action: () => onNavigate('punch') },
-    { label: 'Attendance Calendar & Logs', category: 'Page', action: () => onNavigate('attendance-calendar') },
-    ...(personaKey !== 'super_admin'
-      ? [{ label: 'Leave Tracker & Balances', category: 'Page', action: () => onNavigate('leave') }]
-      : []),
-    { label: 'Digital ID Card', category: 'Page', action: () => onNavigate('digital-id') },
-    { label: 'Personal Information (Profile, Bank, Family & Documents)', category: 'Page', action: () => onNavigate('personal-profile') },
+    page('Dashboard', 'home'),
+    page('Organization Chart', 'org-chart'),
+    page('Attendance, Punch In / Punch Out & Corrections', 'attendance'),
+    page('Attendance Calendar & Logs', 'attendance', 'view-all'),
+    page('Digital ID Card', 'digital-id'),
+    page('My Profile (Details, Bank, Family)', 'profile'),
+    page('My Documents', 'documents'),
+    page('Holiday Calendar', 'holidays'),
+    page('Support Tickets', 'tickets'),
+    page('Settings & Password', 'settings'),
     ...(personaKey !== 'super_admin'
       ? [
-          { label: 'Payslips & Salary Breakdown', category: 'Page', action: () => onNavigate('payslips') },
-          { label: 'Tax & Investments (80C / Regime)', category: 'Page', action: () => onNavigate('tax') },
-          { label: 'Reimbursements & Claims', category: 'Page', action: () => onNavigate('reimbursements') },
-          { label: 'Company Policies & Acknowledgements', category: 'Page', action: () => onNavigate('policy') },
+          page('Leave Tracker & Balances', 'leaves'),
+          page('Payslips & Salary Breakdown', 'payroll', 'payslip'),
+          page('Tax Slip', 'payroll', 'tax-slip'),
+          page('Tax Calculator (Old & New Regime)', 'payroll', 'calculator'),
+          page('Reimbursements & Claims', 'reimbursements'),
+          page('Company Policies', 'policies'),
         ]
       : []),
-    { label: 'Ayush Kumar Jena (EMP1001 · Software Engineer)', category: 'Employee', action: () => onNavigate('personal-profile') },
-    { label: 'Siddharth Roy (Backend Engineer)', category: 'Employee', action: () => onNavigate('celebrations') },
-    { label: 'Sneha Kulkarni (3 Years Anniversary)', category: 'Employee', action: () => onNavigate('celebrations') },
-    ...EMPLOYEE_DOCUMENTS.map((d) => ({
-      label: d.title,
-      category: 'Document',
-      action: () => onOpenDoc(d),
+    ...employees.map((e) => ({
+      label: `${e.name} (${e.id} · ${e.designation})`,
+      category: 'Employee',
+      action: () => onNavigate('org-chart'),
     })),
+    ...documents.map((d) => ({ label: d.title, category: 'Document', action: () => onOpenDoc(d) })),
     ...(personaKey !== 'super_admin'
       ? policies.map((p) => ({
           label: `${p.title} (${p.category})`,
@@ -86,8 +89,8 @@ export function GlobalSearchModal({
                 type="button"
                 className="search-result-row"
                 onClick={() => {
-                  item.action();
                   onClose();
+                  item.action();
                 }}
               >
                 <span>{item.label}</span>

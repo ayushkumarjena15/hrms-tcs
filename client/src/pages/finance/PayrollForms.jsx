@@ -5,7 +5,7 @@ import { rupees } from './PayrollSheets';
 const toInput = (value) => (value === 0 || value == null ? '' : value);
 const fromInput = (text) => (text === '' ? 0 : Number(text));
 
-function Money({ label, hint, value, onChange }) {
+export function Money({ label, hint, value, onChange }) {
   return (
     <label>
       {label}
@@ -24,6 +24,31 @@ function Choice({ name, checked, onSelect, title, children }) {
         {children}
       </span>
     </label>
+  );
+}
+
+/** Yearly claims that lower the tax in the old regime. */
+export function ClaimFields({ value, set, pfInYear }) {
+  return (
+    <div className="pay-fields">
+      <Money label="Rent paid per month" value={value.monthlyRent} onChange={set('monthlyRent')} />
+      <label>
+        City of rented home
+        <select value={value.rentCity} onChange={(e) => set('rentCity')(e.target.value)}>
+          {RENT_CITIES.map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <Money label="80C investments (without PF)" hint={`PF of ${rupees(pfInYear)} is added for you. Limit ₹1,50,000`} value={value.sec80C} onChange={set('sec80C')} />
+      <Money label="80CCD(1B) own NPS" hint="Limit ₹50,000" value={value.nps} onChange={set('nps')} />
+      <Money label="80D health insurance: self and family" hint={`Limit ${value.ageGroup === 'below60' ? '₹25,000' : '₹50,000'}`} value={value.healthSelf} onChange={set('healthSelf')} />
+      <Money label="80D health insurance: parents" hint={`Limit ${value.parentsSenior ? '₹50,000' : '₹25,000'}`} value={value.healthParents} onChange={set('healthParents')} />
+      <Money label="Home loan interest (own home)" hint="Limit ₹2,00,000" value={value.homeLoanInterest} onChange={set('homeLoanInterest')} />
+      <Money label="80E education loan interest" value={value.educationLoan} onChange={set('educationLoan')} />
+      <label className="pay-check">
+        <input type="checkbox" checked={value.parentsSenior} onChange={(e) => set('parentsSenior')(e.target.checked)} />
+        My parents are 60 or older
+      </label>
+    </div>
   );
 }
 
@@ -106,25 +131,7 @@ export function DeclarationForm({ value, onChange, result, taxYear, actions, onS
         <p className="pay-foot">
           {isOld ? 'Yearly amounts, except rent.' : 'Not used in the new regime. Fill these in to compare the two regimes.'}
         </p>
-        <div className="pay-fields">
-          <Money label="Rent paid per month" value={value.monthlyRent} onChange={set('monthlyRent')} />
-          <label>
-            City of rented home
-            <select value={value.rentCity} onChange={(e) => set('rentCity')(e.target.value)}>
-              {RENT_CITIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <Money label="80C investments (without PF)" hint={`PF of ${rupees(pfInYear)} is added for you. Limit ₹1,50,000`} value={value.sec80C} onChange={set('sec80C')} />
-          <Money label="80CCD(1B) own NPS" hint="Limit ₹50,000" value={value.nps} onChange={set('nps')} />
-          <Money label="80D health insurance: self and family" hint={`Limit ${value.ageGroup === 'below60' ? '₹25,000' : '₹50,000'}`} value={value.healthSelf} onChange={set('healthSelf')} />
-          <Money label="80D health insurance: parents" hint={`Limit ${value.parentsSenior ? '₹50,000' : '₹25,000'}`} value={value.healthParents} onChange={set('healthParents')} />
-          <Money label="Home loan interest (own home)" hint="Limit ₹2,00,000" value={value.homeLoanInterest} onChange={set('homeLoanInterest')} />
-          <Money label="80E education loan interest" value={value.educationLoan} onChange={set('educationLoan')} />
-          <label className="pay-check">
-            <input type="checkbox" checked={value.parentsSenior} onChange={(e) => set('parentsSenior')(e.target.checked)} />
-            My parents are 60 or older
-          </label>
-        </div>
+        <ClaimFields value={value} set={set} pfInYear={pfInYear} />
       </fieldset>
       <div className="pay-actions">
         <span>TDS for the rest of the year: <strong>{rupees(result.taxPerMonth)} per month</strong></span>
@@ -157,7 +164,7 @@ export function SalaryForm({ value, onChange, result, actions, onSubmit }) {
           <label>
             Date of joining
             <input type="date" value={value.joiningDate} onChange={(e) => set('joiningDate')(e.target.value)} />
-            <small>Months before joining are left out. Leave empty for the full year.</small>
+            <small>Months before joining are left out.</small>
           </label>
           <label>
             Employee PF (12% of Basic)

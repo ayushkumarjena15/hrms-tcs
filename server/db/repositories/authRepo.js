@@ -8,7 +8,6 @@ import {
 import { httpError } from '../../utils/httpError.js';
 import { PASSWORD_RULES } from '../../utils/passwordRules.js';
 import { computeNextPrefixedId, mapUserRow } from '../mappers.js';
-import { SEED_USERS } from '../seedData.js';
 
 const VALID_ROLES = new Set(['super_admin', 'hr_admin', 'manager', 'employee']);
 const ADMIN_ROLES = new Set(['super_admin', 'hr_admin']);
@@ -76,45 +75,6 @@ export function createAuthRepository(driver) {
     await driver.run('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = $1', [row.id]);
     const user = mapUserRow(row);
     return { user, token: signAuthToken(user, Number(row.session_version)) };
-  }
-
-  /** Demo mode only. Changes nothing in the account, so its real password keeps working. */
-  async function openDemoAccount(role) {
-    const account = SEED_USERS.find((user) => user.role === role);
-    if (!account) throw httpError(400, 'Role is not valid.');
-    const row = await driver.get('SELECT * FROM users WHERE id = $1', [account.id]);
-    if (!row?.is_active) throw httpError(404, `The demo account ${account.name} was deleted or blocked.`);
-    const user = { ...mapUserRow(row), mustChangePassword: false };
-    return { user, token: signAuthToken(user, Number(row.session_version), 'demo') };
-  }
-
-  /** Demo mode only. Always creates an employee, with a new employee ID. */
-  async function registerUser({ name, email, designation, department, password }) {
-    assertStrongPassword(password);
-    const employeeId = computeNextPrefixedId(await driver.all('SELECT id FROM employees'), 'EMP', 1007);
-    const person = {
-      employeeId,
-      email: cleanEmail(email),
-      name: String(name).trim(),
-      designation: designation || 'Software Engineer',
-      department: department || 'Engineering',
-    };
-    const passwordHash = await hashPassword(password);
-    const id = await driver.tx(async (runner) => {
-      const userId = await insertUser(runner, { ...person, role: 'employee', passwordHash });
-      const joiningDate = new Date().toISOString().slice(0, 10);
-      await runner.run('INSERT INTO employees (id, name, designation, department, email, joining_date) VALUES ($1, $2, $3, $4, $5, $6)', [
-        employeeId,
-        person.name,
-        person.designation,
-        person.department,
-        person.email,
-        joiningDate,
-      ]);
-      return userId;
-    });
-    const user = await getUserById(id);
-    return { user, token: signAuthToken(user, 1) };
   }
 
   async function setPassword(userId, password, temporary) {
@@ -235,8 +195,6 @@ export function createAuthRepository(driver) {
     getSessionUser,
     listUsers,
     authenticateUser,
-    registerUser,
-    openDemoAccount,
     changePassword,
     finishTutorial,
     unlockDatabase,

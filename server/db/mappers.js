@@ -89,8 +89,6 @@ export function mapEmployeeRow(row) {
     employmentType: row.employment_type || 'Full-Time Employee',
     reportingManagerId: row.reporting_manager_id || null,
     email: row.email,
-    status: row.status,
-    checkIn: row.check_in,
     salaryMonthly: Number(row.salary_monthly || 0),
     joiningDate: row.joining_date || null,
     createdAt: row.created_at || null,
@@ -198,6 +196,13 @@ export function mapPunchStateRow(row, today = getTodayDateKey()) {
   };
 }
 
+/** Who decided on a request, and when. Empty while it is pending. */
+const decisionOf = (row) => ({
+  decidedBy: row.decided_by || '',
+  decidedRole: row.decided_role || '',
+  decidedAt: row.decided_at || '',
+});
+
 export function mapRegularizationRow(row) {
   return {
     id: row.id,
@@ -210,6 +215,11 @@ export function mapRegularizationRow(row) {
     session: row.session,
     reason: row.reason,
     status: row.status,
+    inTime: row.in_time || '',
+    outTime: row.out_time || '',
+    punchedIn: row.punched_in || '',
+    punchedOut: row.punched_out || '',
+    ...decisionOf(row),
   };
 }
 
@@ -277,6 +287,7 @@ export function mapLeaveRequestRow(row) {
     approverChain: row.approver_chain || 'Reporting Manager → HR Admin',
     isProxy: Boolean(row.is_proxy),
     status: row.status,
+    ...decisionOf(row),
     appliedOn: row.applied_on,
   };
 }
@@ -291,6 +302,7 @@ export function mapHrRequestRow(row) {
     details: row.details || '',
     priority: row.priority,
     status: row.status,
+    ...decisionOf(row),
     createdAt: row.created_at_label,
   };
 }
@@ -308,6 +320,7 @@ export function mapReimbursementRow(row) {
     amount: Number(row.amount),
     date: row.expense_date,
     status: row.status,
+    ...decisionOf(row),
   };
 }
 

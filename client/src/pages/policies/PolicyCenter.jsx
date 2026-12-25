@@ -20,7 +20,7 @@ import {
   ArrowRight,
   Upload,
 } from 'lucide-react';
-import { isAdminRole } from '../../data/demoAccounts';
+import { isAdminRole } from '../../data/roles';
 
 const ICON_MAP = {
   safety: Ban,
@@ -60,7 +60,7 @@ const DEFAULT_NOTICE_TICKERS = [
   { id: 'tk-data', emoji: '🔐', text: 'Keep office data and passwords private', imageUrl: '/notices/data-privacy.jpg', tone: 'it', matchTitle: 'IT and Data Security' },
 ];
 
-const SEED_POLICY_TITLES = new Set([
+const STANDARD_POLICY_TITLES = new Set([
   'no smoking',
   'work from home',
   'it and data security',
@@ -91,7 +91,7 @@ export function NoticeBoardCard({
   const isAdmin = isAdminRole(personaKey);
 
   const extraPolicyTickers = (policies || [])
-    .filter((p) => p?.title && !SEED_POLICY_TITLES.has(p.title.toLowerCase()))
+    .filter((p) => p?.title && !STANDARD_POLICY_TITLES.has(p.title.toLowerCase()))
     .map((p) => ({
       id: `tk-pol-${p.id}`,
       emoji: ICON_EMOJI_MAP[p.iconKey] || '📌',
@@ -198,7 +198,7 @@ export function NoticeBoardCard({
 export function CompanyPoliciesCard({
   policies = [],
   personaKey = 'employee',
-  currentEmployeeId = 'EMP1001',
+  currentEmployeeId = '',
   totalEmployeesCount = 6,
   onOpenPolicy,
   onOpenAddPolicy,

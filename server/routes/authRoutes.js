@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { DEMO_MODE } from '../config.js';
 import { getStore } from '../db/pool.js';
 import { startLoginAttempt } from '../middleware/loginLimiter.js';
 import { requireAdmin, requireAuth, requireSession } from '../middleware/requireAuth.js';
@@ -28,30 +27,6 @@ router.post(
     res.json(result);
   })
 );
-
-if (DEMO_MODE) {
-  /** Opens a demo account without its password, so it still works after that password was changed. This computer only. */
-  router.post(
-    '/auth/demo',
-    asyncHandler(async (req, res) => {
-      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
-        return res.status(403).json({ error: 'Demo login works only on the computer that runs the server.' });
-      }
-      res.json(await getStore().openDemoAccount(req.body.role));
-    })
-  );
-
-  router.post(
-    '/auth/register',
-    asyncHandler(async (req, res) => {
-      const { name, email, designation, department, password } = req.body;
-      if (!name || !email || !password) {
-        return res.status(400).json({ error: 'Full name, corporate email, and password are required.' });
-      }
-      res.status(201).json(await getStore().registerUser({ name, email, designation, department, password }));
-    })
-  );
-}
 
 router.post(
   '/auth/password',

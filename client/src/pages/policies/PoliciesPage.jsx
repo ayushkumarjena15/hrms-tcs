@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Plus, Search, Megaphone } from 'lucide-react';
 import { CompanyPoliciesCard } from './PolicyCenter';
-import { isAdminRole } from '../../data/demoAccounts';
-import { COMPANY } from '../../data/mockHrmsData';
+import { isAdminRole } from '../../data/roles';
+import { COMPANY } from '../../data/company';
 
 export function PoliciesView({
   personaKey,
   activeCompany,
-  currentEmployeeId = 'EMP1001',
+  currentEmployeeId = '',
   employees = [],
   policies = [],
   onOpenPolicy,

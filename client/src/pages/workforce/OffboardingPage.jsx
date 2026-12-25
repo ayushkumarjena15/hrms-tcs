@@ -6,24 +6,21 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { OFFBOARDING_PROCESS_STEPS } from '../../data/mockHrmsData';
+import DecisionNote from '../../components/common/DecisionNote';
+import { getTodayYmd } from '../../utils/attendanceCalendar';
+import { OFFBOARDING_PROCESS_STEPS } from '../../data/guides';
 
 export default function OffboardingPage({
   personaKey = 'employee',
-  personaName = 'Ayush Kumar Jena',
-  currentEmployeeId = 'EMP1001',
+  personaName = '',
+  currentEmployeeId = '',
   offboardingRequests = [],
   onCreateOffboarding,
   onApproveOffboarding,
   onToggleChecklist,
 }) {
   const [showResignForm, setShowResignForm] = useState(false);
-  const [resignForm, setResignForm] = useState({
-    lastWorkingDay: '15 Feb 2027',
-    noticeDays: 60,
-    reason: 'Career transition / higher studies',
-    handoverNotes: 'Codebase documentation and sprint KT scheduled with peer team.',
-  });
+  const [resignForm, setResignForm] = useState({ lastWorkingDay: '', noticeDays: 60, reason: '', handoverNotes: '' });
   const [approvalNotes, setApprovalNotes] = useState({});
 
   const canActOnLevel = (levelRoleKey) => Boolean(onApproveOffboarding) && personaKey === levelRoleKey;
@@ -86,7 +83,8 @@ export default function OffboardingPage({
             <label>
               Proposed Last Working Day
               <input
-                type="text"
+                type="date"
+                min={getTodayYmd()}
                 value={resignForm.lastWorkingDay}
                 onChange={(e) => setResignForm({ ...resignForm, lastWorkingDay: e.target.value })}
                 required
@@ -104,6 +102,7 @@ export default function OffboardingPage({
               Primary Reason
               <input
                 type="text"
+                placeholder="e.g., Higher studies"
                 value={resignForm.reason}
                 onChange={(e) => setResignForm({ ...resignForm, reason: e.target.value })}
                 required
@@ -114,6 +113,7 @@ export default function OffboardingPage({
             Knowledge Transfer &amp; Handover Summary
             <textarea
               rows={2}
+              placeholder="Who takes over your work, and what is still to do"
               value={resignForm.handoverNotes}
               onChange={(e) => setResignForm({ ...resignForm, handoverNotes: e.target.value })}
             />
@@ -178,7 +178,11 @@ export default function OffboardingPage({
                       {lvl.status}
                     </span>
                   </div>
-                  <div className="muted-xs">Assigned: {lvl.approver}</div>
+                  {lvl.status === 'Pending' ? (
+                    <div className="muted-xs">Waiting for: {lvl.approver}</div>
+                  ) : (
+                    <DecisionNote item={{ status: lvl.status, decidedBy: lvl.approver, decidedRole: lvl.roleKey, decidedAt: lvl.decidedAt }} />
+                  )}
                   {lvl.note && <div className="approval-note">Note: {lvl.note}</div>}
 
                   {allowed && (

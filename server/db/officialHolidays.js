@@ -1,5 +1,5 @@
 /**
- * Official holidays for 2027. client/src/data/officialHolidays.js is a copy of this file: change both together.
+ * Official holidays for 2027.
  * Central: DoPT O.M. 12/2/2023-JCA, 16 July 2026 (17 gazetted, 32 restricted).
  * Haryana: notification 28/67/2008-1HR-I, 16 December 2026. Karnataka: DPAR 12 HHL 2026, 21 November 2026.
  * Eid, Muharram and Milad dates can move by a day with the moon.

@@ -83,7 +83,7 @@ export function createSqliteDriver() {
       const migrations = [
         ['employees', 'city', "TEXT NOT NULL DEFAULT 'Gurugram'"],
         ['employees', 'employment_type', "TEXT NOT NULL DEFAULT 'Full-Time Employee'"],
-        ['employees', 'reporting_manager_id', "TEXT DEFAULT 'EMP1006'"],
+        ['employees', 'reporting_manager_id', 'TEXT'],
         ['employees', 'joining_date', 'TEXT'],
         ['leave_balances', 'carry_forward', 'REAL NOT NULL DEFAULT 0'],
         ['leave_balances', 'lapsed', 'REAL NOT NULL DEFAULT 0'],
@@ -124,6 +124,22 @@ export function createSqliteDriver() {
         ['policies', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
         ['notifications', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
         ['app_settings', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['attendance_regularizations', 'in_time', 'TEXT'],
+        ['attendance_regularizations', 'out_time', 'TEXT'],
+        ['attendance_regularizations', 'punched_in', 'TEXT'],
+        ['attendance_regularizations', 'punched_out', 'TEXT'],
+        ['attendance_regularizations', 'decided_by', 'TEXT'],
+        ['attendance_regularizations', 'decided_role', 'TEXT'],
+        ['attendance_regularizations', 'decided_at', 'TEXT'],
+        ['leave_requests', 'decided_by', 'TEXT'],
+        ['leave_requests', 'decided_role', 'TEXT'],
+        ['leave_requests', 'decided_at', 'TEXT'],
+        ['hr_requests', 'decided_by', 'TEXT'],
+        ['hr_requests', 'decided_role', 'TEXT'],
+        ['hr_requests', 'decided_at', 'TEXT'],
+        ['reimbursements', 'decided_by', 'TEXT'],
+        ['reimbursements', 'decided_role', 'TEXT'],
+        ['reimbursements', 'decided_at', 'TEXT'],
       ];
       const colCache = new Map();
       for (const [table, col, def] of migrations) {

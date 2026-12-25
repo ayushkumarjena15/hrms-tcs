@@ -10,11 +10,11 @@ export function ensureLocalEnv() {
   const secret = crypto.randomBytes(48).toString('base64url');
   fs.writeFileSync(
     ENV_PATH,
-    `# For testing on this computer only. See .env.example for the live site.\nPORT=5000\nDEMO_MODE=true\nAUTH_SECRET=${secret}\nDATABASE_URL=\n`
+    `# For testing on this computer only. See .env.example for the live site.\nPORT=5000\nAUTH_SECRET=${secret}\nDATABASE_URL=\n`
   );
   return true;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  console.log(ensureLocalEnv() ? 'Created server/.env in demo mode.' : 'server/.env already exists. Nothing changed.');
+  console.log(ensureLocalEnv() ? 'Created server/.env.' : 'server/.env already exists. Nothing changed.');
 }

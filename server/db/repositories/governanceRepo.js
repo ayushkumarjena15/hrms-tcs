@@ -6,7 +6,7 @@ import {
   mapPolicyRow,
   parseJsonSafe,
 } from '../mappers.js';
-import { DEFAULT_ATTENDANCE_CONFIG } from './seedRepo.js';
+import { DEFAULT_ATTENDANCE_CONFIG } from './portalRepo.js';
 
 export function applyAttendanceRuleCommand(currentConfig, commandText) {
   const cmd = String(commandText || '').trim();

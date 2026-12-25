@@ -35,7 +35,7 @@ const STEPS = [
     menu: 'attendance',
     title: 'Attendance',
     points: {
-      employee: ['See your punches, work hours and the monthly calendar.', 'Forgot to punch? Send a regularization request from this page.'],
+      employee: ['See your punches, work hours and the monthly calendar.', 'Punched at the wrong time, or forgot? Press Correct a Punch and give the right time. Your manager or HR accepts it.'],
       manager: ['See your own punches and the monthly calendar.', 'Accept or reject attendance corrections from your team.', 'If a team member cannot punch, use Proxy Attendance.'],
       hr_admin: ['See punches, places and work hours of all employees.', 'Set the rules for attendance correction, and accept or reject requests.', 'If someone cannot punch, use Proxy Attendance.'],
     },
@@ -53,8 +53,8 @@ const STEPS = [
     menu: 'payroll',
     title: 'Payroll',
     points: {
-      employee: ['See your salary, payslip and income tax.', 'Choose the old or new tax regime, and add income from a previous job.'],
-      manager: ['See your own salary, payslip and income tax.', 'Choose the old or new tax regime, and add income from a previous job.'],
+      employee: ['See your salary, payslips and income tax for the year, 1 April to 31 March.', 'Use the Tax Calculator to compare the old and new tax regime.'],
+      manager: ['See your own salary, payslips and income tax for the year, 1 April to 31 March.', 'Use the Tax Calculator to compare the old and new tax regime.'],
       hr_admin: ['Open the payroll of any employee and set the salary.', 'Your own payslip and tax are here too.'],
     },
   },

@@ -1,7 +1,7 @@
 import { httpError } from '../../utils/httpError.js';
 import { mapCompanyRow } from '../mappers.js';
-import { SEED_LEAVE_BALANCES } from '../seedData.js';
-import { seedCompanyDefaults } from './seedRepo.js';
+import { DEFAULT_LEAVE_BALANCES } from '../companyDefaults.js';
+import { addCompanyDefaults } from './portalRepo.js';
 
 function cleanCode(value, fallbackName) {
   const raw = String(value || fallbackName || 'CMP')
@@ -121,9 +121,9 @@ export function createCompanyRepository(driver) {
         [id, code, name, legalName, shortName, tagline, shift, website, officeAddress, location, true]
       );
 
-      await seedCompanyDefaults(runner, id);
+      await addCompanyDefaults(runner, id);
 
-      for (const bal of SEED_LEAVE_BALANCES) {
+      for (const bal of DEFAULT_LEAVE_BALANCES) {
         await runner.run(
           `INSERT INTO leave_balances (id, company_id, type, code, used, total, carry_forward, lapsed, color)
            VALUES ($1, $2, $3, $4, 0, $5, 0, 0, $6)`,

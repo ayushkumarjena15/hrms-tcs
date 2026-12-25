@@ -18,7 +18,9 @@ import {
 } from 'lucide-react';
 import { HolidayIcon } from '../../components/layout/BrandAssets';
 import { holidayType, holidayWeekday, isPastHoliday } from '../../utils/holidays';
-import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
+import DecisionNote from '../../components/common/DecisionNote';
+import { getMonthLabel, getTodayYmd } from '../../utils/attendanceCalendar';
+import { isAdminRole, isApproverRole } from '../../data/roles';
 import { leaveSafely } from '../../utils/unsavedChanges';
 
 export default function LeaveTrackerPage({
@@ -61,7 +63,7 @@ export default function LeaveTrackerPage({
   const [newStageNote, setNewStageNote] = useState('Required for Earned Leave or >3 days');
 
   // Joining Date Pro-Rata Calculator (Jan 1st vs Mid-Year)
-  const [calcDoj, setCalcDoj] = useState('2026-07-15');
+  const [calcDoj, setCalcDoj] = useState(getTodayYmd);
   const [calcCategoryId, setCalcCategoryId] = useState(leaveRules[0]?.id || '');
 
   // Auto-Lapse accumulation test input
@@ -70,8 +72,8 @@ export default function LeaveTrackerPage({
   // Admin Add New Category Rule Form
   const [showAddRule, setShowAddRule] = useState(false);
   const [newRule, setNewRule] = useState({
-    code: 'PL-W',
-    leaveType: 'Privilege Leave (Operations)',
+    code: '',
+    leaveType: '',
     accrualFrequency: 'Monthly',
     annualQuota: 18,
     accrualBasis: 'Joined Jan 1st: full credit | Mid-year: pro-rata from DOJ',
@@ -94,8 +96,7 @@ export default function LeaveTrackerPage({
   const [showAddHol, setShowAddHol] = useState(false);
   const [newHol, setNewHol] = useState({
     name: '',
-    date: '15 Aug 2027',
-    month: 'August',
+    date: '',
     city: 'Gurugram',
     type: 'Fixed',
     govtClause: 'Central Government',
@@ -106,10 +107,10 @@ export default function LeaveTrackerPage({
   const [proxyForm, setProxyForm] = useState({
     employeeId: employees[0]?.id || '',
     type: 'Casual Leave',
-    from: '2026-12-28',
-    to: '2026-12-30',
-    days: 3,
-    reason: 'Year-end unused leave proxy regularization by Admin to avoid auto-lapse',
+    from: getTodayYmd(),
+    to: getTodayYmd(),
+    days: 1,
+    reason: '',
   });
 
   useEffect(() => {
@@ -206,9 +207,10 @@ export default function LeaveTrackerPage({
   const handleHolidayCreate = (e) => {
     e.preventDefault();
     if (!newHol.name.trim()) return;
-    const month = new Date(newHol.date).toLocaleDateString('en-IN', { month: 'long' });
-    onAddHoliday?.({ ...newHol, month });
-    setNewHol({ ...newHol, name: '' });
+    const [year, month, day] = newHol.date.split('-');
+    const { full, short } = getMonthLabel(Number(year), Number(month) - 1);
+    onAddHoliday?.({ ...newHol, date: `${day} ${short}`, month: full.split(' ')[0] });
+    setNewHol({ ...newHol, name: '', date: '' });
     setShowAddHol(false);
   };
 
@@ -444,6 +446,7 @@ export default function LeaveTrackerPage({
                         >
                           {req.status}
                         </span>
+                        <DecisionNote item={req} />
                         {req.status === 'Pending' && req.employeeId === currentEmployeeId && (
                           <div className="action-btn-group leave-withdraw">
                             {withdrawingId === req.id ? (
@@ -473,7 +476,7 @@ export default function LeaveTrackerPage({
                       {(isApprover || isAdmin) && (
                         <td>
                           <div className="action-btn-group">
-                            {isApprover && req.status === 'Pending' && (
+                            {isApprover && req.status === 'Pending' && req.employeeId !== currentEmployeeId && (
                               <>
                                 <button
                                   type="button"
@@ -994,10 +997,7 @@ export default function LeaveTrackerPage({
                 <label>
                   Date
                   <input
-                    type="text"
-                    placeholder="15 Aug 2027"
-                    pattern="[0-3][0-9] (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) 20[0-9]{2}"
-                    title="Write the date like 15 Aug 2027"
+                    type="date"
                     value={newHol.date}
                     onChange={(e) => setNewHol({ ...newHol, date: e.target.value })}
                     required
@@ -1140,7 +1140,7 @@ export default function LeaveTrackerPage({
             </div>
             <label>
               Admin Justification / Audit Note
-              <textarea rows={2} value={proxyForm.reason} onChange={(e) => setProxyForm({ ...proxyForm, reason: e.target.value })} required />
+              <textarea rows={2} placeholder="Why this leave is added for the person" value={proxyForm.reason} onChange={(e) => setProxyForm({ ...proxyForm, reason: e.target.value })} required />
             </label>
             <div>
               <button type="submit" className="btn-primary">

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { AUTH_SECRET, DEMO_MODE } from '../../config.js';
+import { AUTH_SECRET } from '../../config.js';
 import { httpError } from '../../utils/httpError.js';
 import { isEmailConfigured, sendEmail } from '../../utils/mailer.js';
 import { cleanEmail } from './authRepo.js';
@@ -38,8 +38,7 @@ export function createContactRepository(driver) {
   async function sendContactCode(employeeId, body) {
     const mobile = cleanMobile(body.mobile);
     const email = cleanRecipient(body.email);
-    const testMode = !isEmailConfigured();
-    if (testMode && !DEMO_MODE) throw httpError(409, 'Email sending is not set up yet. Please tell HR.');
+    if (!isEmailConfigured()) throw httpError(409, 'Email sending is not set up yet. Please tell HR.');
 
     const code = String(crypto.randomInt(1000000)).padStart(6, '0');
     const hash = hashCode(employeeId, code);
@@ -63,7 +62,6 @@ export function createContactRepository(driver) {
     }
 
     const result = { mobile, email, validMinutes: CODE_TTL / MINUTE, resendSeconds: RESEND_WAIT / 1000 };
-    if (testMode) return { ...result, testCode: code };
     try {
       await sendEmail({
         to: email,

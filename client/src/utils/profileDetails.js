@@ -71,7 +71,7 @@ export function formatUploadDateLabel(date = new Date()) {
   return `${day} ${mon}, ${d.getFullYear()}`;
 }
 
-/** Resolves the employee's join date across profile overrides, directory row, demo metadata, and creation date. */
+/** Resolves the employee's join date across profile overrides, directory row, and creation date. */
 export function resolveJoinDate({ profile, employee, authUser, persona } = {}) {
   return (
     entered(profile?.dateOfJoining) ||

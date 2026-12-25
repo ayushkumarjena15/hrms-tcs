@@ -166,6 +166,7 @@ export default function AttendanceMonthLog({ calendar, statusLabel }) {
                       <div className="multi-checkin-stack">
                         <span>In: <strong>{d.punch.inTime}</strong></span>
                         <span>Out: <strong>{d.punch.outTime || (d.isToday ? 'Working now' : 'No punch out')}</strong></span>
+                        {d.isCorrected && <span className="muted-xs">Corrected</span>}
                         {d.punch.isProxy && (
                           <span className="muted-xs">Proxy{d.punch.proxyByName ? ` by ${d.punch.proxyByName}` : ''}</span>
                         )}

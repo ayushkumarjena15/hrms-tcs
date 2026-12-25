@@ -77,7 +77,7 @@ export default function ContactVerification({
     <div className="pf-verify" data-untracked>
       <Mail size={18} />
       <div className="pf-verify-body">
-        <strong>{waitingForCode ? `Enter the 6-digit code ${sent.testCode ? 'for' : 'sent to'} ${sent.email}` : `${contactLabel} are not verified`}</strong>
+        <strong>{waitingForCode ? `Enter the 6-digit code sent to ${sent.email}` : `${contactLabel} are not verified`}</strong>
         {waitingForCode ? (
           <>
             <div className="pf-verify-row">
@@ -99,13 +99,7 @@ export default function ContactVerification({
                 {wait > 0 ? `Send again in ${wait}s` : 'Send again'}
               </button>
             </div>
-            {sent.testCode ? (
-              <small className="pf-verify-test">
-                Test mode: no email was sent. Your code is <b>{sent.testCode}</b>
-              </small>
-            ) : (
-              <small>The code works for {sent.validMinutes} minutes. Check the spam folder too.</small>
-            )}
+            <small>The code works for {sent.validMinutes} minutes. Check the spam folder too.</small>
           </>
         ) : (
           <div className="pf-verify-row">

@@ -25,8 +25,8 @@ export async function resolveCompanyScope(req) {
 }
 
 /** The decision sent by an approver. */
-export function readDecision(req, allowed = ['Approved', 'Rejected', 'Pending']) {
-  if (!allowed.includes(req.body.status)) throw httpError(400, 'Decision is not valid.');
+export function readDecision(req) {
+  if (!['Approved', 'Rejected'].includes(req.body.status)) throw httpError(400, 'Decision is not valid.');
   return req.body.status;
 }
 

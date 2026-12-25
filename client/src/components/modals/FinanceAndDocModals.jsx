@@ -1,6 +1,6 @@
 import React from 'react';
 import { X, FileText, Lock, Smartphone } from 'lucide-react';
-import { COMPANY } from '../../data/mockHrmsData';
+import { COMPANY } from '../../data/company';
 import SecureDocumentGuard from '../common/SecureDocumentGuard';
 import { HrmsBadgeIcon } from '../layout/BrandAssets';
 
@@ -22,8 +22,8 @@ export function DocumentPreviewModal({ doc, persona, activeCompany, onClose, onD
 
         <SecureDocumentGuard
           title={doc.title || doc.name}
-          employeeName={persona?.name || 'Ayush Kumar Jena'}
-          employeeId={persona?.employeeId || persona?.id || 'EMP1001'}
+          employeeName={persona?.name}
+          employeeId={persona?.employeeId || persona?.id}
           mobileVerified={false}
         >
           <div className="doc-preview-card">
@@ -36,8 +36,8 @@ export function DocumentPreviewModal({ doc, persona, activeCompany, onClose, onD
             </div>
             <p className="doc-preview-meta">
               Document Type: <strong>{doc.type || doc.fileType || 'PDF'}</strong> · Category:{' '}
-              <strong>{doc.category || 'Official Document'}</strong> · Size: <strong>{doc.size || '310 KB'}</strong> · Issued:{' '}
-              <strong>{doc.date || doc.uploadedOn || 'Verified'}</strong>
+              <strong>{doc.category || 'Others'}</strong> · Size: <strong>{doc.size || 'Not known'}</strong> · Uploaded:{' '}
+              <strong>{doc.date || doc.uploadedOn || 'Not known'}</strong>
               {doc.fileName ? (
                 <>
                   {' '}· File: <strong>{doc.fileName}</strong>
@@ -58,9 +58,7 @@ export function DocumentPreviewModal({ doc, persona, activeCompany, onClose, onD
               </div>
             ) : (
               <div className="doc-preview-mock">
-                Verified Digital HR Record — Electronically signed by Human Resources, {company.legalName}.
-                Web downloading, printing, and screenshot capture are blocked; offline PDF downloads are unlocked exclusively
-                via the verified Mobile App.
+                No preview for this file. Pictures and PDF files up to 400 KB can be opened here.
               </div>
             )}
           </div>

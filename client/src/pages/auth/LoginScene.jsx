@@ -1,5 +1,5 @@
 import React from 'react';
-import { COMPANY } from '../../data/mockHrmsData';
+import { COMPANY } from '../../data/company';
 
 const SKIN = '#f3a878';
 const HAIR = '#152a5c';

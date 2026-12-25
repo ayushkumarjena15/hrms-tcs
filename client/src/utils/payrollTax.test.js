@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computePayroll, employeePf, incomeTax } from './payrollTax.js';
+import { computePayroll, employeePf, extraClaimsForOld, incomeTax, slabBreakdown } from './payrollTax.js';
 
 const base = {
   taxYear: 2026,
@@ -99,4 +99,34 @@ test('PF follows the wage ceiling change of September 2026', () => {
   assert.equal(employeePf(40000, 'ceiling', 2026, 10), 3000);
   assert.equal(employeePf(40000, 'full', 2026, 10), 4800);
   assert.equal(employeePf(40000, 'none', 2026, 10), 0);
+});
+
+test('the slab breakdown adds up to the tax by slab', () => {
+  for (const regime of ['new', 'old']) {
+    const slabs = slabBreakdown(1862500, regime);
+    assert.equal(Math.round(slabs.reduce((t, s) => t + s.tax, 0)), incomeTax(1862500, regime).tax);
+    assert.equal(slabs.reduce((t, s) => t + s.amount, 0), 1862500);
+  }
+  // Up to 5 lakh is free above 80, so there is no empty slab.
+  assert.deepEqual(slabBreakdown(700000, 'old', 'superSenior').map((s) => [s.from, s.amount, s.tax]), [[0, 500000, 0], [500000, 200000, 40000], [1000000, 0, 0]]);
+});
+
+test('every payslip has its tax and net pay in both regimes', () => {
+  const r = run({ salary: { structure: { basic: 100000, hra: 40000, other: 60000, food: 0 }, pfBasis: 'none' }, declaration: { regime: 'old', sec80C: 150000 } });
+  const tds = (regime) => r.monthsByRegime[regime].reduce((t, m) => t + m.tds, 0);
+  assert.equal(tds('new'), r.regimes.new.total);
+  assert.equal(tds('old'), r.regimes.old.total);
+  assert.equal(r.months, r.monthsByRegime.old);
+  assert.equal(r.monthsByRegime.new[0].net, 200000 - r.monthsByRegime.new[0].tds);
+});
+
+test('finds the claims that make the old regime as cheap as the new one', () => {
+  const salary = { structure: { basic: 100000, hra: 40000, other: 60000, food: 0 }, pfBasis: 'none' };
+  const r = run({ salary });
+  const extra = extraClaimsForOld(r);
+  const oldTax = (claims) => incomeTax(r.regimes.old.taxableIncome - claims, 'old').total;
+  assert.ok(extra > 0 && oldTax(extra) <= r.regimes.new.total && oldTax(extra - 10) > r.regimes.new.total);
+  const cheap = run({ salary: { ...salary }, declaration: { homeLoanInterest: 200000, sec80C: 150000, nps: 50000, monthlyRent: 90000, rentCity: 'Mumbai', healthSelf: 25000, healthParents: 25000, educationLoan: 300000 } });
+  assert.ok(cheap.regimes.old.total < cheap.regimes.new.total);
+  assert.equal(extraClaimsForOld(cheap), 0);
 });

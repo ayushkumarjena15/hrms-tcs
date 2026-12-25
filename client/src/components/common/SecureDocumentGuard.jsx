@@ -3,8 +3,8 @@ import { Eye, Lock, ShieldAlert, Smartphone } from 'lucide-react';
 
 export default function SecureDocumentGuard({
   title = 'Confidential Document',
-  employeeName = 'Ayush Kumar Jena',
-  employeeId = 'EMP1001',
+  employeeName = '',
+  employeeId = '',
   mobileVerified = false,
   children,
 }) {

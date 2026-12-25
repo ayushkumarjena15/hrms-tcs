@@ -39,7 +39,13 @@ export function HrmsBadgeIcon({ variant = 'light', size = 34 }) {
   );
 }
 
-/** Waving avatar shown for every profile whose gender is Female. */
+/** Waving avatars, chosen by the gender in the profile. */
+const BOY_AVATAR = {
+  avatarCutoutUrl: '/boy-avatar-waving.png',
+  avatarBodyUrl: '/boy-waving-body.png',
+  avatarHandUrl: '/boy-waving-hand.png',
+  avatarCuffUrl: '/boy-waving-cuff.png',
+};
 const GIRL_AVATAR = {
   avatarCutoutUrl: '/girl-avatar-waving.svg',
   avatarBodyUrl: '/girl-waving-body.svg',
@@ -54,7 +60,8 @@ export function EmployeeAvatar({ persona: basePersona, size = 48, animated = fal
   const [imgFailed, setImgFailed] = useState(false);
   const [rigFailed, setRigFailed] = useState(false);
   const isFemale = basePersona?.gender === 'Female';
-  const persona = isFemale ? { ...basePersona, ...GIRL_AVATAR } : basePersona;
+  const wavingAvatar = isFemale ? GIRL_AVATAR : basePersona?.gender === 'Male' ? BOY_AVATAR : null;
+  const persona = { ...basePersona, ...wavingAvatar };
   const radius = shape === 'rounded' ? '10px' : '50%';
   if (basePersona?.photo) {
     return (
@@ -69,7 +76,7 @@ export function EmployeeAvatar({ persona: basePersona, size = 48, animated = fal
 
   const hasWavingRig = Boolean(persona?.avatarBodyUrl && persona?.avatarHandUrl && persona?.avatarCuffUrl);
 
-  if (popOut && !imgFailed && (hasWavingRig || persona?.avatarCutoutUrl || persona?.avatarUrl)) {
+  if (popOut && !imgFailed && hasWavingRig) {
     const stageW = size;
     const stageH = Math.round(size * 1.07);
     const rigW = Math.round(size * 1.08);
@@ -127,7 +134,7 @@ export function EmployeeAvatar({ persona: basePersona, size = 48, animated = fal
                 <span className="avatar-holo-sweep" aria-hidden="true" />
               </div>
               <img
-                src={persona.avatarCutoutUrl || persona.avatarUrl}
+                src={persona.avatarCutoutUrl}
                 alt={persona.name || 'Employee Avatar'}
                 className="id-popout-img"
                 onError={() => setImgFailed(true)}
@@ -140,7 +147,7 @@ export function EmployeeAvatar({ persona: basePersona, size = 48, animated = fal
     );
   }
 
-  const cutoutPortrait = persona?.avatarCutoutUrl || persona?.avatarUrl;
+  const cutoutPortrait = persona?.avatarCutoutUrl;
   if (cutoutPortrait && !imgFailed) {
     const isCutout = Boolean(persona?.avatarCutoutUrl);
     return (
@@ -205,7 +212,7 @@ export function EmployeeAvatar({ persona: basePersona, size = 48, animated = fal
 /**
  * Deterministic crisp SVG QR code for the Digital ID Card.
  */
-export function QrCodeSvg({ size = 56, code = 'EMP1001' }) {
+export function QrCodeSvg({ size = 56, code = '' }) {
   const seed = code.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const cells = [];
   for (let r = 0; r < 11; r++) {
@@ -260,10 +267,6 @@ export function RocketWorkspaceArt() {
 export function BrandLogo({ size = 'md', variant = 'light' }) {
   const px = size === 'sm' ? 28 : size === 'lg' ? 48 : 36;
   return <HrmsBadgeIcon size={px} variant={variant} />;
-}
-
-export function QrCodeGraphic({ size = 56, code = 'EMP1001' }) {
-  return <QrCodeSvg size={size} code={code} />;
 }
 
 export function HolidayIcon({ type = 'national', size = 22 }) {

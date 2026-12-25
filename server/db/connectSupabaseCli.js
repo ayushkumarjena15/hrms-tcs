@@ -31,11 +31,10 @@ async function main() {
   const live = {
     ...old,
     PORT: '5000',
-    DEMO_MODE: 'false',
     AUTH_SECRET: old.AUTH_SECRET || crypto.randomBytes(48).toString('base64url'),
     DATABASE_URL: `postgresql://postgres.${options.ref}:${encodeURIComponent(password)}@${options.host}/postgres`,
   };
-  // Set before the server code is loaded, so the demo settings in server/.env are not used here.
+  // Set before the server code is loaded, so the settings in server/.env are not used here.
   Object.assign(process.env, live);
   const { ensureDatabaseReady, getActiveDriver, closeDatabase } = await import('./pool.js');
   const { createSuperAdmin } = await import('./createAdminCli.js');

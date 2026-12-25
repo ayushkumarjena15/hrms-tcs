@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, ImagePlus, Image as ImageIcon, LifeBuoy, Send, X } from 'lucide-react';
-import { ROLE_META } from '../../data/demoAccounts';
+import { ROLE_META } from '../../data/roles';
 import { PICTURE_TYPES, readScreenshot } from '../../utils/pictures';
 
 const STATUSES = ['Open', 'In Progress', 'Resolved'];

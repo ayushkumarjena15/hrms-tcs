@@ -60,6 +60,19 @@ async function adjustBalanceUsed(runner, leaveType, deltaDays, companyId = 'cmp-
   return updated ? mapLeaveBalanceRow(updated) : null;
 }
 
+/** Saves a decision. Returns nothing when the request is no longer pending, so two people cannot both decide. */
+export const saveDecision = (runner, table, id, status, person) =>
+  runner.get(
+    `UPDATE ${table} SET status = $1, decided_by = $2, decided_role = $3, decided_at = $4 WHERE id = $5 AND status = 'Pending' RETURNING id`,
+    [status, person.name, person.role, new Date().toISOString(), id]
+  );
+
+export function alreadyDecided(row) {
+  if (!row) return httpError(404, 'Request not found.');
+  if (row.status === 'Withdrawn') return httpError(409, 'The employee has withdrawn this request.');
+  return httpError(409, `This request was already ${row.status.toLowerCase()}${row.decided_by ? ` by ${row.decided_by}` : ''}.`);
+}
+
 export function createRequestsRepository(driver) {
   async function applyLeave({ companyId = 'cmp-trusent', employeeId, employee, type, from, to, days, reason }) {
     const existing = await driver.all('SELECT id FROM leave_requests');
@@ -76,18 +89,18 @@ export function createRequestsRepository(driver) {
     return mapLeaveRequestRow(row);
   }
 
-  async function applyProxyLeave({ companyId = 'cmp-trusent', adminName, employeeId, type, from, to, days, reason }) {
+  async function applyProxyLeave({ companyId = 'cmp-trusent', admin, employeeId, type, from, to, days, reason }) {
     const person = await driver.get('SELECT name FROM employees WHERE id = $1 AND company_id = $2', [employeeId, companyId]);
     if (!person) throw httpError(404, 'Employee not found in this company.');
     const existing = await driver.all('SELECT id FROM leave_requests');
     const id = computeNextPrefixedId(existing, 'LR-', 1042);
-    const chain = `Proxy Year-End Leave by ${adminName || 'HR/Admin'}`;
+    const chain = `Proxy Year-End Leave by ${admin.name}`;
 
     const result = await driver.tx(async (runner) => {
       await runner.run(
-        `INSERT INTO leave_requests (id, company_id, employee, type, from_date, to_date, days, reason, approver_chain, is_proxy, status, applied_on, employee_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-        [id, companyId, person.name, type || 'Casual Leave', from, to, days, reason, chain, true, 'Approved (Proxy)', formatTodayDisplay(), employeeId]
+        `INSERT INTO leave_requests (id, company_id, employee, type, from_date, to_date, days, reason, approver_chain, is_proxy, status, applied_on, employee_id, decided_by, decided_role, decided_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+        [id, companyId, person.name, type || 'Casual Leave', from, to, days, reason, chain, true, 'Approved (Proxy)', formatTodayDisplay(), employeeId, admin.name, admin.role, new Date().toISOString()]
       );
       const updatedBalance = await adjustBalanceUsed(runner, type || 'Casual Leave', Number(days || 1), companyId);
       const row = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
@@ -100,7 +113,7 @@ export function createRequestsRepository(driver) {
     return result;
   }
 
-  async function updateLeaveStatus(id, status) {
+  async function updateLeaveStatus(id, status, person) {
     return driver.tx(async (runner) => {
       const prev = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
       if (!prev) {
@@ -109,12 +122,12 @@ export function createRequestsRepository(driver) {
         throw err;
       }
 
-      // The employee may withdraw at the same moment. A withdrawn request can no longer be decided on.
-      await runner.run("UPDATE leave_requests SET status = $1 WHERE id = $2 AND status <> 'Withdrawn'", [status, id]);
+      // The employee may withdraw, or somebody else may decide, at the same moment.
+      const saved = await saveDecision(runner, 'leave_requests', id, status, person);
       const next = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
-      if (next?.status !== status) throw httpError(409, 'The employee has withdrawn this leave request.');
+      if (!saved) throw alreadyDecided(next);
       let updatedBalance = null;
-      if (prev.status === 'Pending' && status === 'Approved') {
+      if (status === 'Approved') {
         updatedBalance = await adjustBalanceUsed(runner, prev.type, Number(prev.days || 1), prev.company_id || 'cmp-trusent');
       }
       return {
@@ -248,8 +261,11 @@ export function createRequestsRepository(driver) {
     return mapHrRequestRow(row);
   }
 
-  async function resolveHrRequest(id, status = 'Resolved') {
-    await driver.run('UPDATE hr_requests SET status = $1 WHERE id = $2', [status, id]);
+  async function resolveHrRequest(id, person) {
+    await driver.run(
+      "UPDATE hr_requests SET status = 'Resolved', decided_by = $1, decided_role = $2, decided_at = $3 WHERE id = $4 AND status <> 'Resolved'",
+      [person.name, person.role, new Date().toISOString(), id]
+    );
     const row = await driver.get('SELECT * FROM hr_requests WHERE id = $1', [id]);
     return row ? mapHrRequestRow(row) : null;
   }
@@ -278,10 +294,11 @@ export function createRequestsRepository(driver) {
     return mapReimbursementRow(row);
   }
 
-  async function updateReimbursementStatus(id, status) {
-    await driver.run('UPDATE reimbursements SET status = $1 WHERE id = $2', [status, id]);
+  async function updateReimbursementStatus(id, status, person) {
+    const saved = await saveDecision(driver, 'reimbursements', id, status, person);
     const row = await driver.get('SELECT * FROM reimbursements WHERE id = $1', [id]);
-    return row ? mapReimbursementRow(row) : null;
+    if (!saved) throw alreadyDecided(row);
+    return mapReimbursementRow(row);
   }
 
   async function createOffboardingRequest({ companyId = 'cmp-trusent', employeeId, employeeName, resignationDate, lastWorkingDay, noticeDays, reason, handoverNotes }) {
@@ -342,12 +359,15 @@ export function createRequestsRepository(driver) {
       throw err;
     }
 
+    if (targetStep.status !== 'Pending') throw httpError(409, `This step was already ${targetStep.status.toLowerCase()} by ${targetStep.approver}.`);
+
     const updatedApprovals = item.approvals.map((step) =>
       step.level === targetLevel
         ? {
             ...step,
             status: decision,
             approver: approverName || step.approver,
+            decidedAt: new Date().toISOString(),
             note: note || step.note,
           }
         : step

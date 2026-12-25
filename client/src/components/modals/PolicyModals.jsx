@@ -10,13 +10,13 @@ import {
   Clock,
 } from 'lucide-react';
 import SecureDocumentGuard from '../common/SecureDocumentGuard';
-import { isAdminRole } from '../../data/demoAccounts';
+import { isAdminRole } from '../../data/roles';
 import { PolicyIcon, getPolicyCategoryClass } from '../../pages/policies/PolicyCenter';
 
 export function PolicyModal({
   policy,
   personaKey = 'employee',
-  currentEmployeeId = 'EMP1001',
+  currentEmployeeId = '',
   employees = [],
   onToggleAcknowledge,
   onDownloadToast,
@@ -345,7 +345,7 @@ export function PolicyEditorModal({ open, policy, onClose, onSave }) {
   );
 }
 
-export function PolicyAckModal({ policy, employees = [], onClose, onRemind }) {
+export function PolicyAckModal({ policy, employees = [], onClose }) {
   if (!policy) return null;
   const ackSet = new Set(policy.acknowledgedBy || []);
   const ackList = employees.filter((e) => ackSet.has(e.id));
@@ -410,13 +410,6 @@ export function PolicyAckModal({ policy, employees = [], onClose, onRemind }) {
                       <strong>{e.name}</strong>
                       <span>{e.id} · {e.department}</span>
                     </div>
-                    <button
-                      type="button"
-                      className="btn-outline btn-xs"
-                      onClick={() => onRemind?.(e, policy)}
-                    >
-                      Remind
-                    </button>
                   </li>
                 ))}
               </ul>

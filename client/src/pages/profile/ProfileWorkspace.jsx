@@ -11,15 +11,12 @@ import {
   Pencil,
   Trash2,
   FileText,
-  Search,
-  BookOpenCheck,
   Upload,
   X,
 } from 'lucide-react';
 import BirthDatePicker from '../../components/common/BirthDatePicker';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
 import { PICTURE_TYPES, readProfilePhoto } from '../../utils/pictures';
-import { EMPLOYEE_DOCUMENTS } from '../../data/mockHrmsData';
 import {
   formatDocumentSize,
   formatUploadDateLabel,
@@ -31,15 +28,6 @@ import {
 import { noteSaving } from '../../utils/unsavedChanges';
 import ContactVerification from './ContactVerification';
 import ProfileProgress from './ProfileProgress';
-
-const OFFICIAL_TYPE_OPTIONS = [
-  'All Types',
-  'Onboarding',
-  'Career',
-  'Payroll',
-  'Tax',
-  'Transfer Letter',
-];
 
 const INDIAN_STATES = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
@@ -68,26 +56,17 @@ export function DocumentsSectionPanel({
   documents,
   onOpenDoc,
   onShowToast,
-  onSaveDocs,
   onSaveDocuments,
 }) {
   const fileInputRef = useRef(null);
-  const [docTab, setDocTab] = useState('personal');
   const [personalDocs, setPersonalDocs] = useState(documents || []);
   const [pendingUpload, setPendingUpload] = useState(null);
-  const [officialTypeDraft, setOfficialTypeDraft] = useState('All Types');
-  const [appliedOfficialType, setAppliedOfficialType] = useState('All Types');
 
   useEffect(() => {
     if (Array.isArray(documents)) {
       setPersonalDocs(documents);
     }
   }, [documents]);
-
-  const filteredOfficial =
-    appliedOfficialType === 'All Types'
-      ? EMPLOYEE_DOCUMENTS
-      : EMPLOYEE_DOCUMENTS.filter((d) => d.category === appliedOfficialType);
 
   const openSystemFilePicker = () => {
     fileInputRef.current?.click();
@@ -163,225 +142,134 @@ export function DocumentsSectionPanel({
         <div>
           <h3>Employee Documents</h3>
         </div>
-        <button
-          type="button"
-          className="btn-primary btn-sm-pad"
-          onClick={() => (onSaveDocs ? onSaveDocs() : onShowToast('Document preferences saved'))}
-        >
-          <Save size={14} /> Save
-        </button>
       </div>
 
-      <div className="pf-subtabs-bar">
-        <div className="pf-subtabs">
+      <div className="pf-doc-body">
+        <div className="pf-doc-upload-bar">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.zip,.doc,.docx,.xls,.xlsx"
+            hidden
+            onChange={handleFilePicked}
+          />
           <button
             type="button"
-            className={`pf-subtab-btn ${docTab === 'personal' ? 'active' : ''}`}
-            onClick={() => setDocTab('personal')}
+            className="btn-primary btn-sm"
+            onClick={openSystemFilePicker}
           >
-            <FileText size={14} />
-            <span>Personal Documents</span>
-          </button>
-          <button
-            type="button"
-            className={`pf-subtab-btn ${docTab === 'official' ? 'active' : ''}`}
-            onClick={() => setDocTab('official')}
-          >
-            <BookOpenCheck size={14} />
-            <span>Official Documents</span>
+            <Upload size={13} /> Upload Document
           </button>
         </div>
-        <button
-          type="button"
-          className="pf-statutory-link"
-          onClick={() => onShowToast('Downloading statutory PF / Form-11 / Nomination bundle (PDF)...')}
-        >
-          Click here <span>to download the statutory forms</span>
-        </button>
-      </div>
 
-      {docTab === 'personal' && (
-        <div className="pf-doc-body">
-          <div className="pf-doc-upload-bar">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.zip,.doc,.docx,.xls,.xlsx"
-              hidden
-              onChange={handleFilePicked}
-            />
-            <button
-              type="button"
-              className="btn-primary btn-sm"
-              onClick={openSystemFilePicker}
-            >
-              <Upload size={13} /> Upload Document
-            </button>
-          </div>
-
-          {personalDocs.length === 0 ? (
-            <div className="pf-empty-state">No personal documents uploaded yet. Click &quot;Upload Document&quot; to choose a file and give it a title.</div>
-          ) : (
-            <div className="pf-personal-doc-list">
-              {personalDocs.map((doc) => (
-              <div key={doc.id} className="pf-personal-doc-item">
-                <div className="pf-doc-date-lbl">{doc.date}</div>
-                <div className="pf-doc-row">
-                  <div className={`pf-file-badge ${(doc.fileType || 'pdf').toLowerCase()}`}>
-                    {doc.fileType || 'PDF'}
-                  </div>
-                  <div className="pf-doc-info">
-                    <div className="pf-doc-title">{doc.title}</div>
-                    {doc.fileName && <span className="pf-doc-filename">{doc.fileName} · {doc.size || 'File'}</span>}
-                    <span className={`pf-doc-cat-pill ${(doc.category || 'others').toLowerCase()}`}>
-                      {doc.category}
-                    </span>
-                  </div>
-                  <div className="pf-doc-actions">
-                    <span className="pill-slate" title="Downloads enabled only in Mobile App">Mobile App Download</span>
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      onClick={() => onOpenDoc?.(doc)}
-                    >
-                      View Only
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-outline btn-xs btn-danger-ghost"
-                      title="Remove document"
-                      aria-label={`Remove ${doc.title}`}
-                      onClick={() => handleDeletePersonalDoc(doc.id)}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
+        {personalDocs.length === 0 ? (
+          <div className="pf-empty-state">No personal documents uploaded yet. Click &quot;Upload Document&quot; to choose a file and give it a title.</div>
+        ) : (
+          <div className="pf-personal-doc-list">
+            {personalDocs.map((doc) => (
+            <div key={doc.id} className="pf-personal-doc-item">
+              <div className="pf-doc-date-lbl">{doc.date}</div>
+              <div className="pf-doc-row">
+                <div className={`pf-file-badge ${(doc.fileType || 'pdf').toLowerCase()}`}>
+                  {doc.fileType || 'PDF'}
                 </div>
-              </div>
-              ))}
-            </div>
-          )}
-
-          {pendingUpload && (
-            <div className="modal-backdrop" onClick={() => setPendingUpload(null)}>
-              <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-                <div className="modal-head">
-                  <div className="modal-title-wrap">
-                    <FileText size={18} className="txt-blue" />
-                    <h3>Give Document a Title</h3>
-                  </div>
-                  <button type="button" className="icon-btn-sm" onClick={() => setPendingUpload(null)}>
-                    <X size={16} />
+                <div className="pf-doc-info">
+                  <div className="pf-doc-title">{doc.title}</div>
+                  {doc.fileName && <span className="pf-doc-filename">{doc.fileName} · {doc.size || 'File'}</span>}
+                  <span className={`pf-doc-cat-pill ${(doc.category || 'others').toLowerCase()}`}>
+                    {doc.category}
+                  </span>
+                </div>
+                <div className="pf-doc-actions">
+                  <span className="pill-slate" title="Downloads enabled only in Mobile App">Mobile App Download</span>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    onClick={() => onOpenDoc?.(doc)}
+                  >
+                    View Only
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline btn-xs btn-danger-ghost"
+                    title="Remove document"
+                    aria-label={`Remove ${doc.title}`}
+                    onClick={() => handleDeletePersonalDoc(doc.id)}
+                  >
+                    <Trash2 size={12} />
                   </button>
                 </div>
-                <form onSubmit={handleUploadSubmit} className="modal-form" data-changed>
-                  <div className="pf-upload-file-chip">
-                    <span className={`pf-file-badge ${pendingUpload.fileType.toLowerCase()}`}>
-                      {pendingUpload.fileType}
-                    </span>
-                    <div className="pf-upload-file-meta">
-                      <strong>{pendingUpload.fileName}</strong>
-                      <span>{pendingUpload.size} · Selected from your device</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-outline btn-xs"
-                      onClick={openSystemFilePicker}
-                    >
-                      Change File
-                    </button>
-                  </div>
-                  <label>
-                    Document Title
-                    <input
-                      autoFocus
-                      type="text"
-                      placeholder="e.g., Aadhaar Card, Degree Certificate, Passport"
-                      value={pendingUpload.title}
-                      onChange={(e) => setPendingUpload({ ...pendingUpload, title: e.target.value })}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Category
-                    <select
-                      value={pendingUpload.category}
-                      onChange={(e) => setPendingUpload({ ...pendingUpload, category: e.target.value })}
-                    >
-                      <option value="KYC">KYC</option>
-                      <option value="Identity">Identity</option>
-                      <option value="Education">Education</option>
-                      <option value="Others">Others</option>
-                    </select>
-                  </label>
-                  <div className="modal-actions">
-                    <button type="button" className="btn-outline" onClick={() => setPendingUpload(null)}>
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn-primary">
-                      <Upload size={14} /> Save Document
-                    </button>
-                  </div>
-                </form>
               </div>
             </div>
-          )}
-        </div>
-      )}
-
-      {docTab === 'official' && (
-        <div className="pf-doc-body">
-          <div className="pf-official-filter">
-            <label className="pf-official-select-wrap">
-              <span>Type</span>
-              <select
-                value={officialTypeDraft}
-                onChange={(e) => setOfficialTypeDraft(e.target.value)}
-              >
-                {OFFICIAL_TYPE_OPTIONS.map((t) => (
-                  <option key={t} value={t}>{t === 'All Types' ? 'Type (All)' : t}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="btn-primary btn-sm-pad"
-              onClick={() => setAppliedOfficialType(officialTypeDraft)}
-            >
-              <Search size={14} /> Search Now
-            </button>
+            ))}
           </div>
+        )}
 
-          {filteredOfficial.length === 0 ? (
-            <div className="pf-empty-state">No letter transactions found!</div>
-          ) : (
-            <div className="pf-personal-doc-list">
-              {filteredOfficial.map((doc) => (
-                <div key={doc.id} className="pf-personal-doc-item">
-                  <div className="pf-doc-date-lbl">{doc.date.toUpperCase()}</div>
-                  <div className="pf-doc-row">
-                    <div className="pf-file-badge pdf">{doc.type}</div>
-                    <div className="pf-doc-info">
-                      <div className="pf-doc-title">{doc.title}</div>
-                      <span className="pill-blue-soft">{doc.category}</span>
-                    </div>
-                    <div className="pf-doc-actions">
-                      <span className="pill-slate" title="Downloads enabled only in Mobile App">Mobile App Download</span>
-                      <button
-                        type="button"
-                        className="btn-outline btn-sm"
-                        onClick={() => onOpenDoc?.(doc)}
-                      >
-                        View Only
-                      </button>
-                    </div>
-                  </div>
+        {pendingUpload && (
+          <div className="modal-backdrop" onClick={() => setPendingUpload(null)}>
+            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-head">
+                <div className="modal-title-wrap">
+                  <FileText size={18} className="txt-blue" />
+                  <h3>Give Document a Title</h3>
                 </div>
-              ))}
+                <button type="button" className="icon-btn-sm" onClick={() => setPendingUpload(null)}>
+                  <X size={16} />
+                </button>
+              </div>
+              <form onSubmit={handleUploadSubmit} className="modal-form" data-changed>
+                <div className="pf-upload-file-chip">
+                  <span className={`pf-file-badge ${pendingUpload.fileType.toLowerCase()}`}>
+                    {pendingUpload.fileType}
+                  </span>
+                  <div className="pf-upload-file-meta">
+                    <strong>{pendingUpload.fileName}</strong>
+                    <span>{pendingUpload.size} · Selected from your device</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-outline btn-xs"
+                    onClick={openSystemFilePicker}
+                  >
+                    Change File
+                  </button>
+                </div>
+                <label>
+                  Document Title
+                  <input
+                    autoFocus
+                    type="text"
+                    placeholder="e.g., Aadhaar Card, Degree Certificate, Passport"
+                    value={pendingUpload.title}
+                    onChange={(e) => setPendingUpload({ ...pendingUpload, title: e.target.value })}
+                    required
+                  />
+                </label>
+                <label>
+                  Category
+                  <select
+                    value={pendingUpload.category}
+                    onChange={(e) => setPendingUpload({ ...pendingUpload, category: e.target.value })}
+                  >
+                    <option value="KYC">KYC</option>
+                    <option value="Identity">Identity</option>
+                    <option value="Education">Education</option>
+                    <option value="Others">Others</option>
+                  </select>
+                </label>
+                <div className="modal-actions">
+                  <button type="button" className="btn-outline" onClick={() => setPendingUpload(null)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-primary">
+                    <Upload size={14} /> Save Document
+                  </button>
+                </div>
+              </form>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1618,7 +1506,6 @@ export default function ProfileWorkspace({
           onOpenDoc={onOpenDoc}
           onShowToast={onShowToast}
           onSaveDocuments={(nextDocs) => onSaveProfile({ personalDocuments: nextDocs })}
-          onSaveDocs={() => onShowToast('Document settings saved')}
         />
       )}
     </div>

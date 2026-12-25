@@ -34,6 +34,8 @@ const REGIMES = {
   old: { standardDeduction: 50000, rebateLimit: 500000, maxRebate: 12500 },
 };
 
+export const REGIME_NAMES = { new: 'New regime', old: 'Old regime' };
+
 const LIMITS = { sec80C: 150000, nps: 50000, homeLoan: 200000, professionalTax: 2500 };
 
 export const num = (value) => {
@@ -43,6 +45,7 @@ export const num = (value) => {
 const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
 
 export const taxYearLabel = (startYear) => `${startYear}-${String(startYear + 1).slice(2)}`;
+export const taxYearDates = (startYear) => `1 April ${startYear} to 31 March ${startYear + 1}`;
 export const calendarYear = (startYear, month) => (month >= 4 ? startYear : startYear + 1);
 export const monthLabel = (startYear, month) => `${MONTH_NAMES[month - 1]} ${calendarYear(startYear, month)}`;
 
@@ -91,6 +94,19 @@ function slabsFor(regime, ageGroup) {
   return [[exempt, 0], [500000, 0.05], [1000000, 0.2], [Infinity, 0.3]];
 }
 
+/** The slabs of a regime, with the part of the income in each and its tax. */
+export function slabBreakdown(income, regime, ageGroup = 'below60') {
+  let from = 0;
+  return slabsFor(regime, ageGroup)
+    .map(([upTo, rate]) => {
+      const amount = Math.max(0, Math.min(income, upTo) - from);
+      const slab = { from, upTo, rate, amount, tax: amount * rate };
+      from = upTo;
+      return slab;
+    })
+    .filter((slab) => slab.upTo > slab.from);
+}
+
 function surchargeOn(income, tax, regime, slabs) {
   const bands = [[5000000, 0.1], [10000000, 0.15], [20000000, 0.25]];
   if (regime === 'old') bands.push([50000000, 0.37]);
@@ -115,6 +131,19 @@ export function incomeTax(income, regime, ageGroup = 'below60') {
   const surcharge = surchargeOn(income, tax, regime, slabs);
   const cess = Math.round((tax - rebate + surcharge) * 0.04);
   return { tax, rebate, surcharge, cess, total: tax - rebate + surcharge + cess };
+}
+
+/** How much more must be claimed before the old regime costs no more than the new one. 0 when it already does. */
+export function extraClaimsForOld({ regimes }, ageGroup) {
+  const { taxableIncome } = regimes.old;
+  let enough = taxableIncome / 10;
+  let tooLittle = -1;
+  while (enough - tooLittle > 1) {
+    const middle = Math.floor((enough + tooLittle) / 2);
+    if (incomeTax(taxableIncome - middle * 10, 'old', ageGroup).total <= regimes.new.total) enough = middle;
+    else tooLittle = middle;
+  }
+  return enough * 10;
 }
 
 function buildMonths(taxYear, salary, structure, period) {
@@ -182,8 +211,9 @@ function computeRegime(regime, { months, hraRows, viaRows, declaration, previous
   };
 }
 
-/** Fills TDS month by month: HR's entry when there is one, otherwise an even share of the tax still due. */
-function applyTds(months, annualTax, previousTds) {
+/** The months with TDS: HR's entry when there is one, otherwise an even share of the tax still due. */
+function withTds(monthsBefore, annualTax, previousTds) {
+  const months = monthsBefore.map((m) => ({ ...m }));
   let due = annualTax - previousTds;
   const employed = months.filter((m) => m.employed);
   employed.forEach((m, index) => {
@@ -194,39 +224,44 @@ function applyTds(months, annualTax, previousTds) {
     m.tds = m.tds || 0;
     m.net = m.gross - m.pf - m.professionalTax - m.tds;
   });
+  return months;
 }
 
 /** Complete result for the payroll page. `period` is the calendar month of the slip. */
 export function computePayroll({ taxYear, period, salaryMonthly, salary = {}, declaration = {} }) {
   const structure = salary.structure || defaultStructure(salaryMonthly);
-  const months = buildMonths(taxYear, salary, structure, period);
+  const plainMonths = buildMonths(taxYear, salary, structure, period);
   const previous = declaration.hasPreviousEmployer ? declaration.previousEmployer || {} : {};
   const heads = EARNING_HEADS.map((head) => {
-    const ytd = sum(months.filter((m) => !m.projected), (m) => m[head.key]);
-    const projected = sum(months.filter((m) => m.projected), (m) => m[head.key]);
-    return { ...head, monthly: months.find((m) => m.month === period)[head.key], ytd, projected, total: ytd + projected };
+    const ytd = sum(plainMonths.filter((m) => !m.projected), (m) => m[head.key]);
+    const projected = sum(plainMonths.filter((m) => m.projected), (m) => m[head.key]);
+    return { ...head, monthly: plainMonths.find((m) => m.month === period)[head.key], ytd, projected, total: ytd + projected };
   });
   const ownGross = sum(heads, (h) => h.total);
   const previousGross = num(previous.gross);
   const perquisites = num(salary.perquisites);
   const annualGross = ownGross + previousGross + perquisites;
 
-  const hraRows = hraExemption(months, declaration, taxYear);
-  const viaRows = chapterViaDeductions(months, declaration, previous);
-  const input = { months, hraRows, viaRows, declaration, previous, annualGross };
+  const hraRows = hraExemption(plainMonths, declaration, taxYear);
+  const viaRows = chapterViaDeductions(plainMonths, declaration, previous);
+  const input = { months: plainMonths, hraRows, viaRows, declaration, previous, annualGross };
   const regimes = { new: computeRegime('new', input), old: computeRegime('old', input) };
   const regime = declaration.regime === 'old' ? 'old' : 'new';
   const selected = regimes[regime];
 
   const previousTds = num(previous.tds);
-  applyTds(months, selected.total, previousTds);
+  const monthsByRegime = {
+    new: withTds(plainMonths, regimes.new.total, previousTds),
+    old: withTds(plainMonths, regimes.old.total, previousTds),
+  };
+  const months = monthsByRegime[regime];
   const paid = months.filter((m) => m.employed && !m.projected);
   const remainingMonths = months.filter((m) => m.employed && m.projected).length;
   const tdsTillDate = sum(paid, (m) => m.tds);
   const netTax = selected.total - tdsTillDate - previousTds;
 
   return {
-    structure, months, heads, ownGross, previousGross, perquisites, annualGross, hraRows, viaRows, regimes, regime, selected,
+    structure, months, monthsByRegime, heads, ownGross, previousGross, perquisites, annualGross, hraRows, viaRows, regimes, regime, selected,
     current: months.find((m) => m.month === period),
     previousTds, tdsTillDate, netTax, remainingMonths,
     calculatedTdsMonths: paid.filter((m) => m.enteredTds == null).length,

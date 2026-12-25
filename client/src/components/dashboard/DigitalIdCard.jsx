@@ -8,15 +8,15 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import { COMPANY, EMPLOYEE_PROFILE } from '../../data/mockHrmsData';
+import { COMPANY } from '../../data/company';
 import { EmployeeAvatar, HrmsBadgeIcon, QrCodeSvg } from '../layout/BrandAssets';
 
 function resolveCardSummary(persona) {
   return {
-    empIdDisplay: persona?.employeeId || persona?.id || EMPLOYEE_PROFILE.empId,
+    empIdDisplay: persona?.employeeId || persona?.id,
     joinDate: persona?.dateOfJoining || persona?.dojDisplay || persona?.joiningDate || 'Not entered',
-    emergencyNumber: persona?.emergencyNumber || EMPLOYEE_PROFILE.emergencyNumber,
-    bloodGroup: persona?.bloodGroup || EMPLOYEE_PROFILE.bloodGroup,
+    emergencyNumber: persona?.emergencyNumber || 'Not entered',
+    bloodGroup: persona?.bloodGroup || 'Not entered',
   };
 }
 
@@ -104,7 +104,7 @@ export function DigitalIdCard({
           </button>
         </div>
 
-        <div className="id-bottom-valid">Valid Till : {persona?.validTill || 'Dec 2028'}</div>
+        <div className="id-bottom-valid">{company.location || company.name}</div>
       </div>
 
       <div className="card-foot-center">

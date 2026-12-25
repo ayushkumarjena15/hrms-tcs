@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
   buildAttendanceMonth,
   buildAttendanceWeek,
+  correctionTimes,
+  earliestCorrectionYmd,
   classifyLeaveType,
   expandDateRange,
   getMonthGridMeta,
@@ -117,8 +119,8 @@ test('applies live punches and approved regularizations over baseline days', () 
     punchLogs: [
       { employeeId: 'EMP1001', action: 'Check-In', time: '10:30 AM', punchDate: '2026-10-22' },
       { employeeId: 'EMP1001', action: 'Check-Out', time: '06:30 PM', punchDate: '2026-10-22' },
-      { employeeId: 'EMP1001', action: 'Check-In', time: '09:30 AM', punchDate: '2026-10-23', isProxy: true, proxyByName: 'Arvind Mohanty' },
-      { employeeId: 'EMP1001', action: 'Check-Out', time: '06:30 PM', punchDate: '2026-10-23', isProxy: true, proxyByName: 'Arvind Mohanty' },
+      { employeeId: 'EMP1001', action: 'Check-In', time: '09:30 AM', punchDate: '2026-10-23', isProxy: true, proxyByName: 'Test Manager' },
+      { employeeId: 'EMP1001', action: 'Check-Out', time: '06:30 PM', punchDate: '2026-10-23', isProxy: true, proxyByName: 'Test Manager' },
     ],
   });
 
@@ -127,7 +129,7 @@ test('applies live punches and approved regularizations over baseline days', () 
   assert.equal(cal.days[21].hours, '8h 00m');
   assert.equal(cal.days[22].status, 'present'); // 23 Oct proxy punch
   assert.equal(cal.days[22].hours, '9h 00m');
-  assert.ok(cal.days[22].note.includes('Proxy (Arvind Mohanty)'));
+  assert.ok(cal.days[22].note.includes('Proxy (Test Manager)'));
 });
 
 test('shows only saved attendance and the time worked on each day', () => {
@@ -181,4 +183,44 @@ test('builds the running week across two months, with hours and places', () => {
   assert.deepEqual(week.map((d) => d.status), ['present', 'absent', 'present', 'upcoming', 'upcoming', 'weeklyOff', 'weeklyOff']);
   assert.equal(week[0].punch.outPlace, 'Near Sector 24, Gurugram, Haryana');
   assert.equal(week[1].punch, null);
+});
+
+test('an accepted correction replaces the punched time, a waiting or rejected one changes nothing', () => {
+  const build = (regularizations) =>
+    buildAttendanceMonth({
+      monthKey: '2026-12',
+      todayYmd: '2026-12-10',
+      currentEmployeeId: 'EMP1',
+      attendanceDays: [
+        { date: '2026-12-08', inTime: '11:20 AM', outTime: '01:00 PM' },
+        { date: '2026-12-09', inTime: '09:30 AM' },
+      ],
+      regularizations: regularizations.map((r) => ({ mode: 'single', employeeId: 'EMP1', status: 'Approved', ...r })),
+    }).days;
+
+  for (const status of ['Pending', 'Rejected']) {
+    const day = build([{ dates: ['2026-12-08'], inTime: '09:30 AM', status }])[7];
+    assert.deepEqual([day.inTime, day.hours, day.status, day.isCorrected], ['11:20 AM', '1h 40m', 'late', false]);
+  }
+  // Two requests for the same day, the newest first. Another person's request never counts.
+  const [eighth, ninth] = build([
+    { dates: ['2026-12-08'], outTime: '06:30 PM', decidedBy: 'Asha' },
+    { dates: ['2026-12-08'], inTime: '09:30 AM', outTime: '05:00 PM', decidedBy: 'Ravi' },
+    { dates: ['2026-12-09'], outTime: '06:00 PM', decidedBy: 'Asha' },
+    { dates: ['2026-12-09'], outTime: '11:00 PM', employeeId: 'EMP2' },
+  ]).slice(7, 9);
+  assert.deepEqual([eighth.inTime, eighth.outTime, eighth.hours, eighth.status], ['09:30 AM', '06:30 PM', '9h 00m', 'present']);
+  assert.match(eighth.note, /^Corrected, approved by Asha/);
+  assert.deepEqual([ninth.inTime, ninth.outTime, ninth.hours], ['09:30 AM', '06:00 PM', '8h 30m']);
+});
+
+test('a correction is possible for the allowed number of working days', () => {
+  assert.equal(earliestCorrectionYmd('2026-12-23', 48), '2026-12-21'); // Wednesday
+  assert.equal(earliestCorrectionYmd('2026-12-21', 48), '2026-12-17'); // Monday, over the weekend
+  assert.equal(earliestCorrectionYmd('2026-12-20', 24), '2026-12-17'); // Sunday
+});
+
+test('says what a correction changes', () => {
+  assert.equal(correctionTimes({ mode: 'single', punchedIn: '11:20 AM', inTime: '09:30 AM', outTime: '06:00 PM' }), 'In: 11:20 AM → 09:30 AM · Out: no punch → 06:00 PM');
+  assert.equal(correctionTimes({ mode: 'interval', dates: ['a', 'b'], inTime: '09:30 AM' }), 'In: 09:30 AM');
 });

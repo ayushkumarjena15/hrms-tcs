@@ -19,7 +19,7 @@ import {
   RaiseRequestModal,
   TemporaryPasswordModal,
 } from './components/modals';
-import { DEMO_USERS, getAllowedRoles, getPersona, isAdminRole } from './data/demoAccounts';
+import { getAllowedRoles, getPersona, isAdminRole } from './data/roles';
 import { formatJoinDate, resolveJoinDate } from './utils/profileDetails';
 import { useHrmsPortal } from './hooks/useHrmsPortal';
 import { useTickets } from './hooks/useTickets';
@@ -44,7 +44,7 @@ import DatabasePage from './pages/database/DatabasePage';
 import OnboardingPage from './pages/workforce/OnboardingPage';
 import OffboardingPage from './pages/workforce/OffboardingPage';
 import UnsavedChangesDialog from './components/common/UnsavedChangesDialog';
-import { ReportsAndSettingsView } from './pages/workspace/ReportsAndSettingsPage';
+import { SettingsView } from './pages/workspace/SettingsPage';
 import TicketsPage from './pages/workspace/TicketsPage';
 import { HelpDeskView, RequestsView } from './pages/workspace/RequestsAndHelpdeskPage';
 
@@ -94,8 +94,6 @@ export default function App() {
       <>
         <LoginView
           onLogin={portal.login}
-          onDemoLogin={portal.demoLogin}
-          onRegister={portal.register}
         />
         {portal.toast && (
           <div className="hrms-toast">
@@ -142,8 +140,6 @@ export default function App() {
     joiningDate: joinDateDisplay,
   };
 
-  const isPreseededDemoUser =
-    portal.demoMode && Object.values(DEMO_USERS).some((u) => u.employeeId === portal.authUser.employeeId);
   const hasSavedEmergency = Boolean(
     (portal.profile.emergencyNumber && portal.profile.emergencyNumber !== 'Not entered') ||
     portal.profile.emergencyPhone
@@ -157,8 +153,7 @@ export default function App() {
     portal.profile.personalEmail.includes('@')
   );
   const needsNewUserVerification =
-    !isPreseededDemoUser &&
-    (!hasSavedEmergency || !hasSavedBloodGroup || !hasSavedEmail);
+    !hasSavedEmergency || !hasSavedBloodGroup || !hasSavedEmail;
 
   // Opens by itself once, after the first details are saved. Later only from the menu under the person's name.
   const hasTutorial = portal.persona !== 'super_admin' && portal.authUser.role !== 'super_admin';
@@ -180,7 +175,6 @@ export default function App() {
   const personalDocuments = getPersonalDocuments(currentProfile);
 
   const allowedRoles = getAllowedRoles(portal.authUser.role);
-  const resetData = portal.demoMode && portal.authUser.role === 'super_admin' ? portal.resetPortalData : undefined;
 
   const sidebarBadges = {
     pendingLeaves: portal.leaveRequests.filter((l) => l.status === 'Pending').length,
@@ -207,8 +201,7 @@ export default function App() {
       leaveRequests={portal.leaveRequests}
       regularizations={portal.regularizations}
       holidays={portal.holidays}
-      celebrations={portal.celebrations}
-      onWish={portal.wishCelebration}
+      personalDocuments={personalDocuments}
       announcements={portal.announcements}
       policies={portal.policies}
       mobileVerified={portal.mobileVerified}
@@ -244,6 +237,7 @@ export default function App() {
       leaveRequests={portal.leaveRequests}
       hrRequests={portal.hrRequests}
       reimbursements={portal.reimbursements}
+      regularizations={portal.regularizations}
       onboardingRecords={portal.onboardingRecords}
       offboardingRequests={portal.offboardingRequests}
       announcements={portal.announcements}
@@ -251,6 +245,7 @@ export default function App() {
       onUpdateLeaveStatus={portal.updateLeaveStatus}
       onResolveHrRequest={portal.resolveHrRequest}
       onUpdateReimbursementStatus={portal.updateReimbursementStatus}
+      onUpdateRegularizationStatus={portal.updateRegularizationStatus}
       onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
       onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
       onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
@@ -301,10 +296,9 @@ export default function App() {
             onResolveHrRequest={portal.resolveHrRequest}
             onApproveOffboarding={portal.approveOffboarding}
             onNavigate={portal.selectMenu}
-            onResetPortalData={resetData}
             allowedRoles={allowedRoles}
             currentUserId={portal.authUser.id}
-            dbStatus={portal.dbStatus}
+            currentEmployeeId={portal.currentEmployeeId}
           />
         );
 
@@ -315,7 +309,6 @@ export default function App() {
             personaKey={portal.persona}
             activeCompany={portal.activeCompany}
             employees={portal.employees}
-            punchState={portal.punchState}
             onNavigate={portal.selectMenu}
             onShowToast={portal.showToast}
           />
@@ -399,6 +392,7 @@ export default function App() {
         return (
           <ReimbursementsView
             personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
             reimbursements={portal.reimbursements}
             onAddReimbursement={portal.addReimbursement}
             onUpdateStatus={portal.updateReimbursementStatus}
@@ -409,6 +403,7 @@ export default function App() {
         return (
           <RequestsView
             personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
             hrRequests={portal.hrRequests}
             onOpenRaiseRequest={() => portal.openModal('raiseRequest')}
             onResolveRequest={portal.resolveHrRequest}
@@ -508,6 +503,7 @@ export default function App() {
           <DigitalIdView
             persona={activePersonaObj}
             activeCompany={portal.activeCompany}
+            employees={portal.employees}
             mobileVerified={portal.mobileVerified}
             onVerifyMobileDevice={portal.verifyMobileDevice}
             onShowToast={portal.showToast}
@@ -515,13 +511,7 @@ export default function App() {
         );
 
       case 'celebrations':
-        return (
-          <CelebrationsView
-            celebrations={portal.celebrations}
-            holidays={portal.holidays}
-            onWish={portal.wishCelebration}
-          />
-        );
+        return <CelebrationsView employees={portal.employees} />;
 
       case 'holidays':
         return <HolidayCalendarView holidays={portal.holidays} />;
@@ -558,22 +548,15 @@ export default function App() {
 
       case 'settings':
         return (
-          <ReportsAndSettingsView
-            mode="settings"
+          <SettingsView
             notificationPrefs={currentProfile.notificationPrefs}
             onSaveNotificationPrefs={(notificationPrefs) => portal.saveProfile({ ...currentProfile, notificationPrefs })}
-            dbStatus={portal.dbStatus}
-            onResetDb={resetData}
             authUser={portal.authUser}
             onLogout={portal.logout}
             onShowToast={portal.showToast}
             onChangePassword={(currentPassword, newPassword) =>
               portal.changePassword({ currentPassword, newPassword })
             }
-            employees={portal.employees}
-            leaveRequests={portal.leaveRequests}
-            hrRequests={portal.hrRequests}
-            reimbursements={portal.reimbursements}
           />
         );
 
@@ -635,8 +618,10 @@ export default function App() {
           portal.closeModal();
         }}
         policies={portal.policies}
-        announcements={portal.announcements}
+        documents={personalDocuments}
         employees={portal.employees}
+        onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
+        onOpenDoc={(doc) => portal.openModal('docPreview', doc)}
       />
 
       <AnnouncementsModal
@@ -730,9 +715,6 @@ export default function App() {
           policy={portal.modals.data}
           employees={portal.employees}
           onClose={portal.closeModal}
-          onRemind={(emp, pol) =>
-            portal.showToast(`Reminder sent to ${emp?.name || emp} for ${pol?.title || 'policy'}`, 'info')
-          }
         />
       )}
 

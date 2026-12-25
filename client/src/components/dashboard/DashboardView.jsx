@@ -4,7 +4,6 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
-  Cake,
   Award,
   Sparkles,
   FileCheck2,
@@ -13,17 +12,14 @@ import {
   Eye,
   UserCog,
   QrCode,
-  UserCheck,
 } from 'lucide-react';
 import { DigitalIdCard, MobileQrModal } from './DigitalIdCard';
 import Greeting from './Greeting';
 import LeaveBalanceRows from './LeaveBalanceRows';
 import PunchInOutCard from './PunchInOutCard';
 import { CompanyPoliciesCard, NoticeBoardCard } from '../../pages/policies/PolicyCenter';
-import {
-  COMPANY,
-  EMPLOYEE_DOCUMENTS,
-} from '../../data/mockHrmsData';
+import { COMPANY } from '../../data/company';
+import { workAnniversaries } from '../../utils/celebrations';
 import { useNow } from '../../hooks/useNow';
 import {
   buildAttendanceMonth,
@@ -87,7 +83,7 @@ export default function DashboardView({
   persona,
   personaKey = 'employee',
   activeCompany,
-  currentEmployeeId = 'EMP1001',
+  currentEmployeeId = '',
   employees = [],
   punchState,
   punchLogs = [],
@@ -99,8 +95,7 @@ export default function DashboardView({
   leaveRequests = [],
   regularizations = [],
   holidays = [],
-  celebrations = [],
-  onWish,
+  personalDocuments = [],
   announcements = [],
   policies = [],
   mobileVerified = false,
@@ -180,7 +175,8 @@ export default function DashboardView({
     }
   };
 
-  const firstName = persona.firstName || (persona.name || 'Ayush').split(' ')[0];
+  const anniversaries = workAnniversaries(employees, { now });
+  const firstName = persona.firstName || (persona.name || '').split(' ')[0];
 
   return (
     <div className="dashboard-container">
@@ -275,6 +271,8 @@ export default function DashboardView({
 
         <PunchInOutCard
           punchState={punchState}
+          regularizations={regularizations}
+          currentEmployeeId={currentEmployeeId}
           punchLogs={punchLogs}
           isPunching={isPunching}
           onTogglePunch={onTogglePunch}
@@ -396,7 +394,7 @@ export default function DashboardView({
           </div>
         </div>
 
-        {/* 4. Celebrations: Manager Birthday + Reportees reporting to Manager */}
+        {/* 4. Work anniversaries of the next 30 days */}
         <div className="hrms-card">
           <div className="card-head">
             <h3>Celebrations</h3>
@@ -406,36 +404,26 @@ export default function DashboardView({
           </div>
 
           <div className="celebration-list">
-            {celebrations.slice(0, 3).map((cel) => (
-              <div
-                key={cel.id}
-                className={`celebration-item ${cel.isManager ? 'birthday manager-highlight' : 'anniversary'}`}
-              >
+            {anniversaries.length === 0 && (
+              <div className="admin-empty-box">No work anniversaries in the next 30 days.</div>
+            )}
+            {anniversaries.slice(0, 3).map((person) => (
+              <div key={person.id} className="celebration-item anniversary">
                 <div className="cel-top">
                   <span className="cel-badge">
-                    {cel.isManager ? <UserCheck size={13} /> : cel.category.includes('Birthday') ? <Cake size={13} /> : <Award size={13} />}
-                    {cel.category}
+                    <Award size={13} />
+                    Work Anniversary
                   </span>
                   <Sparkles size={13} className="cel-sparkle" />
                 </div>
                 <div className="cel-person-row">
-                  <div className="cel-avatar" style={{ background: `${cel.color}20`, color: cel.color }}>
-                    {cel.initials}
-                  </div>
+                  <div className="cel-avatar">{person.name.slice(0, 1)}</div>
                   <div className="cel-meta">
-                    <div className="cel-name">{cel.name}</div>
+                    <div className="cel-name">{person.name}</div>
                     <div className="cel-sub">
-                      {cel.role} · {cel.date}
+                      {person.title} · {person.when}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className={`wish-btn ${cel.wished ? 'wished' : ''}`}
-                    onClick={() => onWish(cel.id)}
-                    disabled={cel.wished}
-                  >
-                    {cel.wished ? 'Wished ✓' : 'Wish'}
-                  </button>
                 </div>
               </div>
             ))}
@@ -459,23 +447,25 @@ export default function DashboardView({
           onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
         />
 
-        {/* Employee Documents (View-Only, Web Downloads Disabled) */}
         <div className="hrms-card">
           <div className="card-head">
-            <h3>Employee Documents (View-Only)</h3>
+            <h3>My Documents</h3>
             <button type="button" className="card-link" onClick={() => onNavigate('documents')}>
               View All
             </button>
           </div>
           <div className="doc-list">
-            {EMPLOYEE_DOCUMENTS.map((doc) => (
+            {personalDocuments.length === 0 && (
+              <div className="admin-empty-box">No documents yet. Press View All to upload one.</div>
+            )}
+            {personalDocuments.slice(0, 5).map((doc) => (
               <button
                 key={doc.id}
                 type="button"
                 className="doc-row"
                 onClick={() => onOpenModal('docPreview', doc)}
               >
-                <span className="doc-ico" style={{ background: `${doc.color}16`, color: doc.color }}>
+                <span className="doc-ico" style={{ background: `${doc.color || '#2563eb'}16`, color: doc.color || '#2563eb' }}>
                   <FileCheck2 size={15} />
                 </span>
                 <span className="doc-title">{doc.title}</span>

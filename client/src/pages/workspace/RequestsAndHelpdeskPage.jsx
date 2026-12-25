@@ -11,11 +11,13 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
-import { isApproverRole } from '../../data/demoAccounts';
-import { HELPDESK_FAQS } from '../../data/mockHrmsData';
+import DecisionNote from '../../components/common/DecisionNote';
+import { isApproverRole } from '../../data/roles';
+import { HELPDESK_FAQS } from '../../data/guides';
 
 export function RequestsView({
   personaKey = 'employee',
+  currentEmployeeId = '',
   hrRequests = [],
   onOpenRaiseRequest,
   onResolveRequest,
@@ -85,6 +87,7 @@ export function RequestsView({
           <thead>
             <tr>
               <th>Ticket ID</th>
+              <th>Employee</th>
               <th>Category</th>
               <th>Subject &amp; Details</th>
               <th>Priority</th>
@@ -97,6 +100,7 @@ export function RequestsView({
             {filtered.map((req) => (
               <tr key={req.id}>
                 <td><strong>{req.id}</strong></td>
+                <td>{req.employeeName}</td>
                 <td><span className="pill-blue-soft">{req.category}</span></td>
                 <td>
                   <strong>{req.subject}</strong>
@@ -112,14 +116,17 @@ export function RequestsView({
                   <span className={req.status === 'Resolved' ? 'pill-green' : 'pill-amber'}>
                     {req.status}
                   </span>
+                  <DecisionNote item={req} verb="Resolved" />
                 </td>
                 {isApprover && (
                   <td>
-                    {req.status !== 'Resolved' ? (
+                    {req.status !== 'Resolved' && req.employeeId === currentEmployeeId ? (
+                      <span className="muted-sm">Your own request</span>
+                    ) : req.status !== 'Resolved' ? (
                       <button
                         type="button"
                         className="btn-xs btn-approve"
-                        onClick={() => onResolveRequest(req.id, 'Resolved')}
+                        onClick={() => onResolveRequest(req.id)}
                       >
                         <CheckCircle2 size={13} /> Resolve
                       </button>
@@ -153,7 +160,7 @@ export function HelpDeskView({
     {
       id: 'm-1',
       sender: 'bot',
-      text: `Hello ${persona?.name || 'there'}! I am Trusent's Agentic HR Assistant. Ask me about your leave balance, view-only payslip security, New/Old tax regime, or tell me to create an HR/Laptop ticket or open Leave Apply directly.`,
+      text: `Hello ${persona?.name || 'there'}! I am the HR assistant. Ask me about your leave balance, a wrong punch, payslips or tax. I can also open the leave form or send a laptop or grievance request to HR.`,
       actionLabel: 'Check My Leave Balances',
       actionType: 'check-balance',
     },
@@ -170,12 +177,22 @@ export function HelpDeskView({
       const summary = leaveBalances
         .map((b) => `${b.code}: ${(Number(b.total) + Number(b.carryForward || 0) - Number(b.used)).toFixed(1)}d left`)
         .join(' · ');
-      reply = `Your live DB leave balances are — ${summary}. Need to apply or inspect carry-forward rules?`;
+      reply = `Your leave balance: ${summary}.`;
       actionLabel = 'Open Leave Tracker';
       actionType = 'nav-leaves';
+    } else if (/punch|attendance|regulari|check.?in|check.?out/.test(lower)) {
+      reply = attendanceConfig?.regularizationEnabled
+        ? 'Wrong or missed punch? Open Attendance, choose the day under Correct a Punch and give the right time. Your reporting manager or HR Admin accepts or rejects it.'
+        : 'Attendance correction is turned off in your company. Please talk to HR Admin.';
+      actionLabel = 'Open Attendance';
+      actionType = 'nav-attendance';
+    } else if (lower.includes('tax') || lower.includes('regime')) {
+      reply = 'The Tax Calculator compares the new and the old regime for the year 1 April to 31 March.';
+      actionLabel = 'Open Tax Calculator';
+      actionType = 'nav-tax';
     } else if (lower.includes('apply') && lower.includes('leave')) {
-      reply = 'I can launch the Leave Application form showing your L1 Manager -> L2 HR Admin approver chain.';
-      actionLabel = 'Launch Apply Leave Form';
+      reply = 'I can open the leave form for you. Your reporting manager or HR Admin accepts it.';
+      actionLabel = 'Open Leave Form';
       actionType = 'open-leave-modal';
     } else if (lower.includes('laptop') || lower.includes('grievance') || lower.includes('id card') || lower.includes('ticket')) {
       const category = lower.includes('grievance')
@@ -185,29 +202,25 @@ export function HelpDeskView({
         : 'Laptop / IT Asset';
       onRaiseTicketFromBot?.({
         category,
-        subject: `Chatbot Auto-Ticket: ${q.slice(0, 60)}`,
-        details: `Created automatically via Agentic Helpdesk Chatbot by ${persona?.name || 'Employee'}`,
+        subject: `Help Desk: ${q.slice(0, 60)}`,
+        details: `Sent from the Help Desk chat by ${persona?.name || 'Employee'}`,
         priority: lower.includes('urgent') || lower.includes('grievance') ? 'High' : 'Normal',
       });
-      reply = `Done! I executed an agentic workflow and logged a live "${category}" ticket directly into the HR/Ops database queue.`;
+      reply = `Done! I sent a "${category}" request to HR.`;
       actionLabel = 'View My HR Tickets';
       actionType = 'nav-requests';
     } else if (lower.includes('download') || lower.includes('payslip') || lower.includes('screenshot')) {
       reply =
-        'Security Rule: Web portal documents, payslips, and policies are strictly View-Only with screenshot/print deterrence. Authorized offline PDF downloads are unlocked only inside the Trusent Mobile App after scanning your Digital ID QR.';
-      actionLabel = 'Open Digital ID QR Verification';
+        'Payslips, documents and policies can only be viewed on the website. PDF downloads are only in the Trusent Mobile App.';
+      actionLabel = 'Open Digital ID';
       actionType = 'nav-digital-id';
     } else if (lower.includes('offboard') || lower.includes('resign')) {
       reply =
-        'Offboarding requires 2 approval levels: L1 Reporting Manager -> L2 HR Admin (Assets, Exit, Encashment & Final Settlement).';
-      actionLabel = 'Open Offboarding Workflow';
+        'A resignation is approved first by your reporting manager, then by HR Admin.';
+      actionLabel = 'Open Offboarding';
       actionType = 'nav-offboarding';
     } else {
-      reply = `Attendance Regularization is currently ${
-        attendanceConfig?.regularizationEnabled ? 'ENABLED' : 'DISABLED'
-      }. I can also check leave balances, open New/Old Tax Calculator, or auto-create a Laptop / Grievance ticket for you.`;
-      actionLabel = 'Open Unified Payroll Suite';
-      actionType = 'nav-payroll';
+      reply = 'I can help with leave balance, applying for leave, a wrong punch, tax, payslips, resignation, and laptop or grievance requests. More answers are in the FAQ tab.';
     }
 
     setMessages((prev) => [
@@ -224,7 +237,8 @@ export function HelpDeskView({
     else if (actionType === 'nav-requests') onNavigate?.('requests');
     else if (actionType === 'nav-digital-id') onNavigate?.('digital-id');
     else if (actionType === 'nav-offboarding') onNavigate?.('offboarding');
-    else if (actionType === 'nav-payroll') onNavigate?.('payroll');
+    else if (actionType === 'nav-attendance') onNavigate?.('attendance');
+    else if (actionType === 'nav-tax') onNavigate?.('payroll', 'calculator');
   };
 
   const handleSend = (e) => {
@@ -245,12 +259,12 @@ export function HelpDeskView({
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Help Desk — Agentic AI Chatbot &amp; Knowledge Base FAQs</h2>
-          <p>Autonomous HR assistant capable of live lookups &amp; creating tickets, plus searchable policy FAQs.</p>
+          <h2>Help Desk</h2>
+          <p>Ask the assistant, or read the common questions and answers.</p>
         </div>
         <div className="subtab-bar">
           <button type="button" className={tab === 'chatbot' ? 'subtab-btn active' : 'subtab-btn'} onClick={() => setTab('chatbot')}>
-            <Bot size={14} /> Agentic Chatbot
+            <Bot size={14} /> Assistant
           </button>
           <button type="button" className={tab === 'faqs' ? 'subtab-btn active' : 'subtab-btn'} onClick={() => setTab('faqs')}>
             <HelpCircle size={14} /> FAQs ({HELPDESK_FAQS.length})
@@ -261,19 +275,19 @@ export function HelpDeskView({
       {tab === 'chatbot' ? (
         <div className="hrms-card chatbot-shell">
           <div className="card-head">
-            <h3><Sparkles size={16} className="txt-blue" /> Trusent Agentic HR Copilot</h3>
+            <h3><Sparkles size={16} className="txt-blue" /> HR Assistant</h3>
             <div className="chatbot-quick-chips">
               <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Check my leave balance')}>
-                Leave Balances
+                Leave Balance
               </button>
-              <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Raise laptop USB-C dock ticket')}>
-                Auto-Create Laptop Ticket
+              <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('I punched at the wrong time')}>
+                Wrong Punch
               </button>
               <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Why is payslip download disabled?')}>
-                Security &amp; Mobile Downloads
+                Payslip Downloads
               </button>
-              <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Offboarding approval levels?')}>
-                Exit 2-Level Flow
+              <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Compare the tax regimes')}>
+                Old or New Tax
               </button>
             </div>
           </div>
@@ -283,7 +297,7 @@ export function HelpDeskView({
               <div key={m.id} className={`chat-bubble ${m.sender}`}>
                 <div className="chat-bubble-sender">
                   {m.sender === 'bot' ? <Bot size={14} /> : <MessageSquareHeart size={14} />}
-                  <strong>{m.sender === 'bot' ? 'Trusent AI Agent' : persona?.name || 'You'}</strong>
+                  <strong>{m.sender === 'bot' ? 'HR Assistant' : persona?.name || 'You'}</strong>
                 </div>
                 <p>{m.text}</p>
                 {m.actionLabel && (
@@ -302,7 +316,7 @@ export function HelpDeskView({
           <form className="chatbot-input-bar" data-untracked onSubmit={handleSend}>
             <input
               type="text"
-              placeholder='Ask a question or give a command (e.g. "Check leave balance" or "Create laptop issue ticket")...'
+              placeholder='Ask a question, e.g. "Check my leave balance"'
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />

@@ -10,11 +10,11 @@ import {
   Trash2,
   UploadCloud,
 } from 'lucide-react';
-import { isAdminRole } from '../../data/demoAccounts';
+import { isAdminRole } from '../../data/roles';
 
 export default function OnboardingPage({
   personaKey = 'employee',
-  personaName = 'Ayush Kumar Jena',
+  personaName = '',
   onboardingRecords = [],
   onCreateOnboarding,
   onUpdateOnboarding,
@@ -27,10 +27,10 @@ export default function OnboardingPage({
   const [newCandidate, setNewCandidate] = useState({
     employeeName: '',
     email: '',
-    designation: 'Software Engineer',
+    designation: '',
     department: 'Engineering',
     city: 'Gurugram',
-    joiningDate: '05 Jan 2027',
+    joiningDate: '',
     mailDraftSent: true,
   });
 
@@ -59,10 +59,10 @@ export default function OnboardingPage({
     setNewCandidate({
       employeeName: '',
       email: '',
-      designation: 'Software Engineer',
+      designation: '',
       department: 'Engineering',
       city: 'Gurugram',
-      joiningDate: '05 Jan 2027',
+      joiningDate: '',
       mailDraftSent: true,
     });
     setShowNewForm(false);
@@ -118,6 +118,8 @@ export default function OnboardingPage({
               Designation
               <input
                 type="text"
+                required
+                placeholder="e.g., Software Engineer"
                 value={newCandidate.designation}
                 onChange={(e) => setNewCandidate({ ...newCandidate, designation: e.target.value })}
               />
@@ -149,7 +151,8 @@ export default function OnboardingPage({
             <label>
               Joining Date
               <input
-                type="text"
+                type="date"
+                required
                 value={newCandidate.joiningDate}
                 onChange={(e) => setNewCandidate({ ...newCandidate, joiningDate: e.target.value })}
               />
@@ -173,6 +176,7 @@ export default function OnboardingPage({
             <h3>Active Onboarding Queue ({onboardingRecords.length})</h3>
           </div>
           <div className="onboarding-list">
+            {onboardingRecords.length === 0 && <div className="admin-empty-box">Nobody is joining at the moment.</div>}
             {onboardingRecords.map((rec) => (
               <div
                 key={rec.id}

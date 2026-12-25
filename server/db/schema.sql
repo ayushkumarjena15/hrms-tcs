@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS employees (
   location TEXT NOT NULL DEFAULT 'Gurugram Office',
   city TEXT NOT NULL DEFAULT 'Gurugram',
   employment_type TEXT NOT NULL DEFAULT 'Full-Time Employee',
-  reporting_manager_id TEXT DEFAULT 'EMP1006',
+  reporting_manager_id TEXT,
   email TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'Present',
   check_in TEXT NOT NULL DEFAULT '09:30 AM',
@@ -114,6 +114,13 @@ CREATE TABLE IF NOT EXISTS attendance_regularizations (
   session TEXT NOT NULL,
   reason TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'Pending',
+  in_time TEXT,
+  out_time TEXT,
+  punched_in TEXT,
+  punched_out TEXT,
+  decided_by TEXT,
+  decided_role TEXT,
+  decided_at TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -177,6 +184,9 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   status TEXT NOT NULL DEFAULT 'Pending',
   applied_on TEXT NOT NULL,
   employee_id TEXT,
+  decided_by TEXT,
+  decided_role TEXT,
+  decided_at TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -190,6 +200,9 @@ CREATE TABLE IF NOT EXISTS hr_requests (
   status TEXT NOT NULL DEFAULT 'Awaiting Approval',
   employee_id TEXT,
   created_at_label TEXT NOT NULL,
+  decided_by TEXT,
+  decided_role TEXT,
+  decided_at TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -205,6 +218,9 @@ CREATE TABLE IF NOT EXISTS reimbursements (
   expense_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'Pending',
   employee_id TEXT,
+  decided_by TEXT,
+  decided_role TEXT,
+  decided_at TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

@@ -8,27 +8,11 @@ import {
 } from '../api/hrmsApi';
 import { lockDatabase } from '../api/databaseApi';
 import { sortHolidays } from '../utils/holidays';
+import { isLateCheckIn } from '../utils/attendanceCalendar';
 import { getDeviceLocation } from '../utils/location';
 import { leaveSafely } from '../utils/unsavedChanges';
-import { DEMO_MODE } from '../config';
-import { isAdminRole, isApproverRole, sanitizeRole } from '../data/demoAccounts';
-import {
-  ANNOUNCEMENTS,
-  CELEBRATIONS,
-  COMPANY,
-  INITIAL_HR_REQUESTS,
-  INITIAL_LEAVE_REQUESTS,
-  INITIAL_LEAVE_RULES,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_OFFBOARDING_REQUESTS,
-  INITIAL_ONBOARDING_RECORDS,
-  INITIAL_POLICIES,
-  INITIAL_REGULARIZATIONS,
-  INITIAL_REIMBURSEMENTS,
-  LEAVE_BALANCES,
-  SEED_HOLIDAYS,
-  TEAM_DIRECTORY,
-} from '../data/mockHrmsData';
+import { isAdminRole, isApproverRole, sanitizeRole } from '../data/roles';
+import { COMPANY } from '../data/company';
 
 const SUPER_ADMIN_HIDDEN_MENUS = new Set([
   'leaves',
@@ -41,90 +25,60 @@ const SUPER_ADMIN_HIDDEN_MENUS = new Set([
   'helpdesk',
 ]);
 
-const DEFAULT_ATTENDANCE_CONFIG = {
-  regularizationEnabled: true,
-  allowSingle: true,
-  allowMultiple: true,
-  allowInterval: true,
-  maxWindowHours: 48,
-  requireManagerApproval: true,
-  policyNote: 'Employees may regularize missed punches within 48 hours via Single, Multiple Dates, or Date Interval.',
-  commandHistory: ['DEFAULT: Attendance regularization enabled (Single, Multiple, Interval, 48h window)'],
+const NO_PUNCH_YET = {
+  isCheckedIn: false,
+  checkInTime: null,
+  checkOutTime: null,
+  totalHours: '00h 00m',
+  lastPunchOut: null,
+  hasPunchedInToday: false,
+  hasPunchedOutToday: false,
+  canPunchIn: true,
+  canPunchOut: false,
+  dailyLimitReached: false,
 };
 
 export function useHrmsPortal() {
   const [authUser, setAuthUser] = useState(() => (getAuthToken() ? getStoredUser() : null));
   const [isHydrating, setIsHydrating] = useState(Boolean(getAuthToken()));
-  const [dbMode, setDbMode] = useState('server');
-  const [dbStatus, setDbStatus] = useState(null);
 
   const [persona, setPersona] = useState(() => sanitizeRole(getStoredUser()?.role || 'employee'));
-  const [activeMenu, setActiveMenu] = useState(() => {
-    const role = getStoredUser()?.role || 'employee';
-    return role === 'employee' ? 'home' : 'home';
-  });
+  const [activeMenu, setActiveMenu] = useState('home');
   const [activeSub, setActiveSub] = useState('');
 
   const [users, setUsers] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [activeCompanyId, setActiveCompanyId] = useState('cmp-trusent');
   const [isSwitchingCompany, setIsSwitchingCompany] = useState(false);
-  const [employees, setEmployees] = useState(TEAM_DIRECTORY);
+  const [employees, setEmployees] = useState([]);
   const [profile, setProfile] = useState({});
   const [verifiedContact, setVerifiedContact] = useState(null);
-  const [demoMode, setDemoMode] = useState(false);
   const [mobileVerified, setMobileVerified] = useState(false);
 
-  const [punchState, setPunchState] = useState({
-    isCheckedIn: true,
-    checkInTime: '09:15 AM',
-    checkOutTime: null,
-    totalHours: '06h 14m',
-    lastPunchOut: '06:31 PM (Yesterday)',
-    hasPunchedInToday: true,
-    hasPunchedOutToday: false,
-    canPunchIn: false,
-    canPunchOut: true,
-    dailyLimitReached: false,
-  });
+  const [punchState, setPunchState] = useState(NO_PUNCH_YET);
   const [attendanceDays, setAttendanceDays] = useState([]);
-  const [punchLogs, setPunchLogs] = useState(() => {
-    const fmt = (offset) => {
-      const d = new Date();
-      d.setDate(d.getDate() + offset);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
-    return [
-      { id: 5, employeeId: 'EMP1001', action: 'Check-In', time: '09:15 AM', location: 'Gurugram Office', punchDate: fmt(0) },
-      { id: 4, employeeId: 'EMP1001', action: 'Check-Out', time: '06:31 PM', location: 'Gurugram Office', punchDate: fmt(-1) },
-      { id: 3, employeeId: 'EMP1001', action: 'Check-In', time: '09:12 AM', location: 'Gurugram Office', punchDate: fmt(-1) },
-      { id: 2, employeeId: 'EMP1001', action: 'Check-Out', time: '06:18 PM', location: 'Gurugram Office', punchDate: fmt(-2) },
-      { id: 1, employeeId: 'EMP1001', action: 'Check-In', time: '09:20 AM', location: 'Gurugram Office', punchDate: fmt(-2) },
-    ];
-  });
+  const [punchLogs, setPunchLogs] = useState([]);
   const [teamPunches, setTeamPunches] = useState([]);
-  const [attendanceConfig, setAttendanceConfig] = useState(DEFAULT_ATTENDANCE_CONFIG);
-  const [regularizations, setRegularizations] = useState(INITIAL_REGULARIZATIONS);
+  const [attendanceConfig, setAttendanceConfig] = useState({});
+  const [regularizations, setRegularizations] = useState([]);
 
-  const [leaveBalances, setLeaveBalances] = useState(LEAVE_BALANCES);
-  const [leaveRules, setLeaveRules] = useState(INITIAL_LEAVE_RULES);
+  const [leaveBalances, setLeaveBalances] = useState([]);
+  const [leaveRules, setLeaveRules] = useState([]);
   const [leaveApprovalStages, setLeaveApprovalStages] = useState([
     { id: 'stg-1', level: 1, role: 'Reporting Manager', rule: 'Mandatory first-level approval for all leaves' },
     { id: 'stg-2', level: 2, role: 'HR Admin', rule: 'Mandatory second-level approval for Earned / 3+ Day leaves' },
   ]);
-  const [holidays, setHolidays] = useState(SEED_HOLIDAYS);
+  const [holidays, setHolidays] = useState([]);
   const sortedHolidays = useMemo(() => sortHolidays(holidays), [holidays]);
-  const [leaveRequests, setLeaveRequests] = useState(INITIAL_LEAVE_REQUESTS);
-  const [hrRequests, setHrRequests] = useState(INITIAL_HR_REQUESTS);
-  const [reimbursements, setReimbursements] = useState(INITIAL_REIMBURSEMENTS);
-  const [onboardingRecords, setOnboardingRecords] = useState(INITIAL_ONBOARDING_RECORDS);
-  const [offboardingRequests, setOffboardingRequests] = useState(INITIAL_OFFBOARDING_REQUESTS);
+  const [leaveRequests, setLeaveRequests] = useState([]);
+  const [hrRequests, setHrRequests] = useState([]);
+  const [reimbursements, setReimbursements] = useState([]);
+  const [onboardingRecords, setOnboardingRecords] = useState([]);
+  const [offboardingRequests, setOffboardingRequests] = useState([]);
 
-  const [announcements, setAnnouncements] = useState(ANNOUNCEMENTS);
-  const [policies, setPolicies] = useState(INITIAL_POLICIES);
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
-  const [celebrations, setCelebrations] = useState(DEMO_MODE ? CELEBRATIONS : []);
-  const [salaryMode, setSalaryMode] = useState(false);
+  const [announcements, setAnnouncements] = useState([]);
+  const [policies, setPolicies] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
   const [toast, setToast] = useState(null);
   const [isPunching, setIsPunching] = useState(false);
@@ -142,15 +96,12 @@ export function useHrmsPortal() {
 
   const applyBootstrap = useCallback((data) => {
     if (!data) return;
-    if (data.mode) setDbMode(data.mode);
-    if (data.dbStatus) setDbStatus(data.dbStatus);
     if (Array.isArray(data.companies)) setCompanies(data.companies);
     if (data.activeCompanyId) setActiveCompanyId(data.activeCompanyId);
     if (Array.isArray(data.users)) setUsers(data.users);
     if (Array.isArray(data.employees)) setEmployees(data.employees);
     setProfile(data.profile || {});
     setVerifiedContact(data.verifiedContact || null);
-    setDemoMode(Boolean(data.demoMode));
     if (data.punchState) setPunchState(data.punchState);
     if (Array.isArray(data.punchLogs)) setPunchLogs(data.punchLogs);
     setAttendanceDays(data.attendanceDays || []);
@@ -247,17 +198,6 @@ export function useHrmsPortal() {
   };
 
   const login = async (credentials) => openAccount(await hrmsApi.login(credentials));
-  const demoLogin = async (role) => openAccount(await hrmsApi.demoLogin(role));
-
-  const register = async (form) => {
-    const res = await hrmsApi.register(form);
-    setAuthUser(res.user);
-    setPersona(sanitizeRole(res.user.role || 'employee'));
-    setActiveMenu('home');
-    await hydratePortal();
-    showToast(`Account created. Your employee code for login is ${res.user.employeeId}.`);
-    return res;
-  };
 
   const switchCompany = async (nextCompanyId) => {
     if (authUser?.role !== 'super_admin') {
@@ -347,7 +287,11 @@ export function useHrmsPortal() {
     try {
       const place = await getDeviceLocation();
       const res = await hrmsApi.punchAttendance({ employeeId: currentEmployeeId, action, ...place });
-      if (res.punchState) setPunchState(res.punchState);
+      if (res.punchState) {
+        setPunchState(res.punchState);
+        const status = isLateCheckIn(res.punchState.checkInTime) ? 'Late' : 'Present';
+        setEmployees((prev) => prev.map((e) => (e.id === currentEmployeeId ? { ...e, status } : e)));
+      }
       if (res.punchLogs) setPunchLogs(res.punchLogs);
       showToast(
         res.punchState?.isCheckedIn
@@ -404,15 +348,20 @@ export function useHrmsPortal() {
     const res = await hrmsApi.submitRegularization({ ...payload, employeeId: currentEmployeeId });
     if (res.regularization) {
       setRegularizations((prev) => [res.regularization, ...prev]);
-      showToast('Attendance regularization request submitted.');
+      showToast(
+        res.regularization.status === 'Approved'
+          ? 'Attendance corrected.'
+          : 'Request sent. Your attendance changes after your reporting manager or HR Admin accepts it.'
+      );
     }
+    return res;
   };
 
   const updateRegularizationStatus = async (id, status) => {
     const res = await hrmsApi.updateRegularizationStatus(id, status);
     if (res.regularization) {
       setRegularizations((prev) => prev.map((r) => (r.id === id ? res.regularization : r)));
-      showToast(`Regularization ${id} marked ${status}.`);
+      showToast(`Attendance request of ${nameOf(res.regularization.employeeId)} ${status.toLowerCase()}.`);
     }
   };
 
@@ -520,11 +469,11 @@ export function useHrmsPortal() {
     }
   };
 
-  const resolveHrRequest = async (id, status = 'Resolved') => {
-    const res = await hrmsApi.resolveHrRequest(id, status);
+  const resolveHrRequest = async (id) => {
+    const res = await hrmsApi.resolveHrRequest(id);
     if (res.hrRequest) {
       setHrRequests((prev) => prev.map((r) => (r.id === id ? res.hrRequest : r)));
-      showToast(`HR Ticket ${id} marked ${status}.`);
+      showToast(`HR Ticket ${id} resolved.`);
     }
   };
 
@@ -655,7 +604,7 @@ export function useHrmsPortal() {
   };
 
   const saveProfile = async (profileData) => {
-    const res = await hrmsApi.saveProfile(currentEmployeeId, profileData);
+    const res = await hrmsApi.saveProfile(profileData);
     setProfile(res.profile || profileData);
     showToast('Profile details saved securely.');
   };
@@ -699,7 +648,7 @@ export function useHrmsPortal() {
   };
 
   const acknowledgePolicy = async (id, confirmed = true) => {
-    const res = await hrmsApi.acknowledgePolicy(id, currentEmployeeId, confirmed);
+    const res = await hrmsApi.acknowledgePolicy(id, confirmed);
     if (res.policy) {
       setPolicies((prev) => prev.map((p) => (p.id === id ? res.policy : p)));
       showToast(`Verified: you confirmed reading "${res.policy.title}".`);
@@ -718,17 +667,6 @@ export function useHrmsPortal() {
     showToast('All notifications marked read.', 'info');
   };
 
-  const wishCelebration = (id) => {
-    setCelebrations((prev) => prev.map((c) => (c.id === id ? { ...c, wished: true } : c)));
-    showToast('Warm birthday / anniversary wishes sent!');
-  };
-
-  const resetPortalData = async () => {
-    const fresh = await hrmsApi.resetDemoDatabase();
-    applyBootstrap(fresh);
-    showToast('Database & workspace restored cleanly to defaults.', 'info');
-  };
-
   // Shows the server's reason when an action is refused.
   const safe = (action) => async (...args) => {
     try {
@@ -744,13 +682,14 @@ export function useHrmsPortal() {
 
   // In the Employee view, admins and managers also see only their own records.
   const inView = (records) =>
-    persona === 'employee' && dbMode === 'server' ? records.filter((r) => r.employeeId === currentEmployeeId) : records;
+    persona === 'employee' ? records.filter((r) => r.employeeId === currentEmployeeId) : records;
+
+  const nameOf = (employeeId) => employees.find((e) => e.id === employeeId)?.name || employeeId;
+  const withNames = (records) => inView(records).map((r) => ({ ...r, employeeName: nameOf(r.employeeId) }));
 
   return {
     authUser,
     isHydrating,
-    dbMode,
-    dbStatus,
     persona,
     isAdminPersona,
     isApproverPersona,
@@ -767,7 +706,6 @@ export function useHrmsPortal() {
     activeSub,
     selectMenu: openPage,
     login,
-    register,
     logout: () => leaveSafely(logout),
     changePassword,
     finishTutorial: safe(finishTutorial),
@@ -781,8 +719,6 @@ export function useHrmsPortal() {
     verifiedContact,
     sendContactCode: hrmsApi.sendContactCode,
     verifyContactCode,
-    demoMode,
-    demoLogin,
     issueLogin: safe(issueLogin),
     setLoginActive: safe(setLoginActive),
     saveProfile: safe(saveProfile),
@@ -798,7 +734,7 @@ export function useHrmsPortal() {
     attendanceConfig,
     saveAttendanceConfig: safe(saveAttendanceConfig),
     sendAttendanceCommand: safe(sendAttendanceCommand),
-    regularizations: inView(regularizations),
+    regularizations: withNames(regularizations),
     submitRegularization: safe(submitRegularization),
     updateRegularizationStatus: decide(updateRegularizationStatus),
     deleteRegularization: safe(deleteRegularization),
@@ -819,10 +755,10 @@ export function useHrmsPortal() {
     updateLeaveStatus: decide(updateLeaveStatus),
     withdrawLeave: safe(withdrawLeave),
     deleteLeaveRequest: safe(deleteLeaveRequest),
-    hrRequests: inView(hrRequests),
+    hrRequests: withNames(hrRequests),
     raiseHrRequest: safe(raiseHrRequest),
     resolveHrRequest: decide(resolveHrRequest),
-    reimbursements: inView(reimbursements),
+    reimbursements: withNames(reimbursements),
     addReimbursement: safe(addReimbursement),
     updateReimbursementStatus: decide(updateReimbursementStatus),
     onboardingRecords,
@@ -844,15 +780,10 @@ export function useHrmsPortal() {
     deletePolicy: safe(deletePolicy),
     notifications,
     markAllNotificationsRead: safe(markAllNotificationsRead),
-    celebrations,
-    wishCelebration,
-    salaryMode,
-    setSalaryMode,
     toast,
     showToast,
     modals,
     openModal,
     closeModal,
-    resetPortalData: safe(resetPortalData),
   };
 }

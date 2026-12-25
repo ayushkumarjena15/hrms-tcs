@@ -1,4 +1,3 @@
-import { DEMO_MODE } from '../config.js';
 import { getStore } from '../db/pool.js';
 import { verifyAuthToken } from '../utils/auth.js';
 
@@ -12,8 +11,7 @@ export async function requireSession(req, res, next) {
   if (!token) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   }
-  const demo = DEMO_MODE ? verifyAuthToken(token, 'demo') : null;
-  const payload = demo || verifyAuthToken(token);
+  const payload = verifyAuthToken(token);
   if (!payload) {
     return res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
   }
@@ -22,8 +20,7 @@ export async function requireSession(req, res, next) {
     if (!user) {
       return res.status(401).json({ error: 'Session expired or account inactive. Please sign in again.' });
     }
-    // Nobody typed a password for a demo session, so it is not asked to replace a temporary one.
-    req.user = demo ? { ...user, mustChangePassword: false } : user;
+    req.user = user;
     next();
   } catch (err) {
     next(err);

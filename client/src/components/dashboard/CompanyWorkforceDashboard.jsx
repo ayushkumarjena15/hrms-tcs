@@ -8,7 +8,7 @@ const ATTENDANCE_STATUSES = [
   { key: 'Late', label: 'Late', color: '#fbb315', ink: '#0b0b0b', badge: 'late' },
   { key: 'On Leave', label: 'On leave', color: '#6a4ce2', ink: '#ffffff', badge: 'holiday' },
 ];
-const OTHER_STATUS = { key: 'Other', label: 'Other', color: '#64748b', ink: '#ffffff', badge: 'weeklyOff' };
+const OTHER_STATUS = { key: 'Other', label: 'Not in', color: '#64748b', ink: '#ffffff', badge: 'weeklyOff' };
 
 const attendanceMeta = (status) => ATTENDANCE_STATUSES.find((s) => s.key === status) || OTHER_STATUS;
 
@@ -230,7 +230,7 @@ export default function CompanyWorkforceDashboard({
             <button type="button" className="card-link" onClick={() => onNavigate('attendance', 'view-all')}>View All</button>
           </div>
           <AttendanceSplit rows={active} />
-          <p className="cwd-note">Status saved on each employee record. Punch in and out does not update it yet.</p>
+          <p className="cwd-note">Today, from punches and approved leave.</p>
         </div>
       </section>
 

@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { DEMO_MODE } from '../config.js';
 import { getStore } from '../db/pool.js';
 import { applyAttendanceRuleCommand } from '../db/repositories/governanceRepo.js';
-import { DEFAULT_ATTENDANCE_CONFIG, policyFor } from '../db/repositories/seedRepo.js';
+import { DEFAULT_ATTENDANCE_CONFIG, policyFor } from '../db/repositories/portalRepo.js';
 import { requireAdmin, requireSuperAdmin } from '../middleware/requireAuth.js';
 import { asyncHandler, resolveCompanyScope } from './routeHelpers.js';
 
@@ -178,17 +177,5 @@ router.post(
     res.json({ attendanceConfig: nextConfig });
   })
 );
-
-// Wipes everything and reloads the sample data. Does not exist on a live site.
-if (DEMO_MODE) {
-  router.post(
-    '/admin/reset',
-    requireSuperAdmin,
-    asyncHandler(async (req, res) => {
-      await getStore().resetAndReseed();
-      res.json(await getStore().getBootstrap(req.user));
-    })
-  );
-}
 
 export default router;

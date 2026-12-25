@@ -8,10 +8,12 @@ import {
   Plus,
   XCircle,
 } from 'lucide-react';
-import { isApproverRole } from '../../data/demoAccounts';
+import DecisionNote from '../../components/common/DecisionNote';
+import { isApproverRole } from '../../data/roles';
 
 export function ReimbursementsView({
   personaKey = 'employee',
+  currentEmployeeId = '',
   reimbursements = [],
   onAddReimbursement,
   onUpdateStatus,
@@ -24,8 +26,8 @@ export function ReimbursementsView({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Travel Request'); // 'Travel Request' | 'Leave' | 'Medical Expenses'
   const [purpose, setPurpose] = useState('');
-  const [travelCity, setTravelCity] = useState('Bengaluru');
-  const [travelDates, setTravelDates] = useState('18 Dec - 20 Dec 2026');
+  const [travelCity, setTravelCity] = useState('');
+  const [travelDates, setTravelDates] = useState('');
   const [amount, setAmount] = useState('');
 
   const openQuickClaim = (cat) => {
@@ -262,6 +264,7 @@ export function ReimbursementsView({
                 Tour Destination City
                 <input
                   type="text"
+                  placeholder="e.g., Bengaluru"
                   value={travelCity}
                   onChange={(e) => setTravelCity(e.target.value)}
                 />
@@ -271,6 +274,7 @@ export function ReimbursementsView({
               {category === 'Travel Request' ? 'Tour Dates' : 'Bill / Leave Period'}
               <input
                 type="text"
+                placeholder="e.g., 18 Dec - 20 Dec 2026"
                 value={travelDates}
                 onChange={(e) => setTravelDates(e.target.value)}
               />
@@ -309,6 +313,7 @@ export function ReimbursementsView({
             <thead>
               <tr>
                 <th>ID</th>
+                <th>Employee</th>
                 <th>Category</th>
                 <th>Title &amp; Dates</th>
                 <th>Purpose of Tour / Claim</th>
@@ -321,6 +326,7 @@ export function ReimbursementsView({
               {visibleClaims.map((r) => (
                 <tr key={r.id}>
                   <td><strong>{r.id}</strong></td>
+                  <td>{r.employeeName}</td>
                   <td><span className="pill-blue-soft">{r.category}</span></td>
                   <td>
                     <strong>{r.title}</strong>
@@ -329,7 +335,7 @@ export function ReimbursementsView({
                       {r.travelDates || r.date}
                     </div>
                   </td>
-                  <td>{r.purpose || 'Standard policy claim'}</td>
+                  <td>{r.purpose}</td>
                   <td><strong>₹ {Number(r.amount).toLocaleString('en-IN')}</strong></td>
                   <td>
                     <span
@@ -343,10 +349,13 @@ export function ReimbursementsView({
                     >
                       {r.status}
                     </span>
+                    <DecisionNote item={r} />
                   </td>
                   {isApprover && (
                     <td>
-                      {r.status === 'Pending' ? (
+                      {r.status === 'Pending' && r.employeeId === currentEmployeeId ? (
+                        <span className="muted-sm">Your own claim</span>
+                      ) : r.status === 'Pending' ? (
                         <div className="action-btn-group">
                           <button
                             type="button"

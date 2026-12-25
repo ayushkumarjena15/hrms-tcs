@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CalendarRange, FileSpreadsheet, FileText, Save, Settings2, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, Calculator, CalendarRange, FileSpreadsheet, FileText, ReceiptText, Save, Settings2, SlidersHorizontal } from 'lucide-react';
 import { hrmsApi } from '../../api/hrmsApi';
 import {
   TAX_MONTHS,
@@ -7,15 +7,19 @@ import {
   computePayroll,
   currentPeriod,
   monthLabel,
+  taxYearDates,
   taxYearLabel,
 } from '../../utils/payrollTax';
 import { DeclarationForm, SalaryForm } from './PayrollForms';
-import { PayslipSheet, TaxSlipSheet, YearSheet, rupees } from './PayrollSheets';
+import { PayslipSheet, TaxSlipSheet, TransactionsSheet, YearSheet, rupees } from './PayrollSheets';
+import TaxCalculator from './TaxCalculator';
 import { leaveSafely } from '../../utils/unsavedChanges';
 
 const TABS = [
   { id: 'tax-slip', label: 'Tax Slip', icon: FileSpreadsheet },
   { id: 'payslip', label: 'Payslip', icon: FileText },
+  { id: 'transactions', label: 'Payslip Transactions', icon: ReceiptText },
+  { id: 'calculator', label: 'Tax Calculator', icon: Calculator },
   { id: 'year', label: 'April–March', icon: CalendarRange },
   { id: 'declaration', label: 'Tax Declaration', icon: SlidersHorizontal },
   { id: 'salary', label: 'Salary Setup', icon: Settings2, hrOnly: true },
@@ -44,6 +48,12 @@ function buildSalaryDraft(salary, structure) {
   };
 }
 
+/** Without a joining date in the salary setup, the one from the employee record counts. */
+function withJoiningDate({ employee, salary, ...data }) {
+  const onRecord = /^\d{4}-\d{2}-\d{2}/.exec(employee.joiningDate)?.[0] || '';
+  return { ...data, employee, salarySaved: Boolean(salary), salary: { ...salary, joiningDate: salary?.joiningDate || onRecord } };
+}
+
 export default function PayrollPage({ initialTab, activeCompany, canManage, ownEmployeeId, employees = [], mobileVerified, onShowToast }) {
   const start = useMemo(() => currentPeriod(), []);
   const [tab, setTab] = useState(initialTab || 'tax-slip');
@@ -57,6 +67,10 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     if (canManage) {
       if (employees.length > 0 && !employees.some((e) => e.id === employeeId)) {
         setEmployeeId(employees[0].id);
@@ -68,12 +82,13 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
     }
   }, [canManage, employees, employeeId, ownEmployeeId]);
 
-  const applyRecord = (data) => {
+  const applyRecord = (loaded) => {
+    const data = withJoiningDate(loaded);
     const { structure } = computePayroll({
       taxYear: data.taxYear,
       period: 4,
       salaryMonthly: data.employee.salaryMonthly,
-      salary: data.salary || {},
+      salary: data.salary,
     });
     setRecord(data);
     setDeclaration({ ...EMPTY_DECLARATION, ...data.declaration });
@@ -101,7 +116,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
         taxYear,
         period,
         salaryMonthly: record.employee.salaryMonthly,
-        salary: record.salary || {},
+        salary: record.salary,
         declaration: record.declaration || {},
       }),
     [record, taxYear, period]
@@ -114,7 +129,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
   const save = async (part, data, message) => {
     setSaving(true);
     try {
-      const next = await hrmsApi.savePayroll(employeeId, taxYear, part, data);
+      const next = withJoiningDate(await hrmsApi.savePayroll(employeeId, taxYear, part, data));
       // Keep unsaved edits in the other form.
       setRecord(next);
       if (part === 'declaration') setDeclaration({ ...EMPTY_DECLARATION, ...next.declaration });
@@ -145,7 +160,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
       <div className="module-header">
         <div>
           <h2>Payroll &amp; Income Tax</h2>
-          <p>Salary, tax slip and TDS for the tax year, April to March.</p>
+          <p>Salary, payslips and tax for the year from 1 April to 31 March, in the new and the old regime.</p>
         </div>
       </div>
 
@@ -164,7 +179,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
           Tax year
           <select value={taxYear} onChange={({ target }) => { const { value } = target; leaveSafely(() => setTaxYear(Number(value))); }}>
             {TAX_YEARS.map((y) => (
-              <option key={y} value={y}>April {y} – March {y + 1}</option>
+              <option key={y} value={y}>{taxYearDates(y)}</option>
             ))}
           </select>
         </label>
@@ -210,7 +225,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
           <button type="button" className="btn-primary" onClick={() => setTab('declaration')}>Choose regime</button>
         </div>
       )}
-      {record && canManage && !record.salary && activeTab !== 'salary' && (
+      {record && canManage && !record.salarySaved && activeTab !== 'salary' && (
         <div className="pay-notice">
           <AlertCircle size={18} />
           <div>
@@ -226,6 +241,30 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
 
       {record && activeTab === 'tax-slip' && <TaxSlipSheet {...sheetProps} />}
       {record && activeTab === 'payslip' && <PayslipSheet {...sheetProps} />}
+      {record && activeTab === 'transactions' && (
+        <TransactionsSheet
+          {...sheetProps}
+          onOpenMonth={(month) => {
+            setPeriod(month);
+            setTab('payslip');
+          }}
+        />
+      )}
+      {record && activeTab === 'calculator' && (
+        <TaxCalculator
+          key={`${employeeId}-${taxYear}`}
+          saved={saved}
+          salary={record.salary}
+          declaration={{ ...EMPTY_DECLARATION, ...record.declaration }}
+          taxYear={taxYear}
+          period={period}
+          onUse={(next) => {
+            setDeclaration(next);
+            setTab('declaration');
+            onShowToast('Check the declaration and press Save.', 'info');
+          }}
+        />
+      )}
       {record && activeTab === 'year' && <YearSheet {...sheetProps} />}
       {record && activeTab === 'declaration' && (
         <DeclarationForm

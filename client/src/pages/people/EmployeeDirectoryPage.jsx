@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Search, Trash2, UserPlus } from 'lucide-react';
-import { ROLE_META } from '../../data/demoAccounts';
+import { ROLE_META } from '../../data/roles';
 
 function LoginActions({ login, disabled, onIssue, onSetActive }) {
   if (disabled) {
@@ -145,7 +145,7 @@ export function EmployeeDirectoryView({
                       <td>
                         <span
                           className={`status-badge ${
-                            emp.status === 'Present' ? 'present' : emp.status === 'Late' ? 'late' : 'absent'
+                            { Present: 'present', Late: 'late', 'On Leave': 'holiday' }[emp.status] || 'noRecord'
                           }`}
                         >
                           {emp.status}

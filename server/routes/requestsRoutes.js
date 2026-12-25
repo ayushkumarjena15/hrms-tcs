@@ -39,7 +39,7 @@ router.post(
     }
     const result = await getStore().applyProxyLeave({
       companyId: activeCompanyId,
-      adminName: req.user.name,
+      admin: req.user,
       employeeId,
       type: type || 'Casual Leave',
       from,
@@ -58,7 +58,7 @@ router.patch(
     const { activeCompanyId } = await resolveCompanyScope(req);
     const status = readDecision(req);
     await getStore().assertCanDecideOn(req.user, 'leave', req.params.id, activeCompanyId);
-    const result = await getStore().updateLeaveStatus(req.params.id, status);
+    const result = await getStore().updateLeaveStatus(req.params.id, status, req.user);
     res.json(result);
   })
 );
@@ -153,7 +153,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const { activeCompanyId } = await resolveCompanyScope(req);
     await getStore().assertCanDecideOn(req.user, 'hrRequest', req.params.id, activeCompanyId);
-    const hrRequest = await getStore().resolveHrRequest(req.params.id, 'Resolved');
+    const hrRequest = await getStore().resolveHrRequest(req.params.id, req.user);
     res.json({ hrRequest });
   })
 );
@@ -188,7 +188,7 @@ router.patch(
     const { activeCompanyId } = await resolveCompanyScope(req);
     const status = readDecision(req);
     await getStore().assertCanDecideOn(req.user, 'reimbursement', req.params.id, activeCompanyId);
-    const reimbursement = await getStore().updateReimbursementStatus(req.params.id, status);
+    const reimbursement = await getStore().updateReimbursementStatus(req.params.id, status, req.user);
     res.json({ reimbursement });
   })
 );

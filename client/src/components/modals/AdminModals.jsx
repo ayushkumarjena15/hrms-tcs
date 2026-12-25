@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, X, UserPlus, UserCog } from 'lucide-react';
-import { ROLE_META } from '../../data/demoAccounts';
+import { ROLE_META } from '../../data/roles';
 
 const DEPT_SUGGESTIONS = [
   'Engineering',
@@ -20,43 +20,40 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [saving, setSaving] = useState(false);
-  const [designation, setDesignation] = useState('Software Engineer');
-  const [department, setDepartment] = useState('Engineering');
+  const [designation, setDesignation] = useState('');
+  const [department, setDepartment] = useState('');
   const [city, setCity] = useState('Gurugram');
   const [location, setLocation] = useState('Gurugram Office');
   const [employmentType, setEmploymentType] = useState('Full-Time Employee');
-  const [status, setStatus] = useState('Present');
   const [email, setEmail] = useState('');
   const [reportingManagerId, setReportingManagerId] = useState('');
-  const [salaryMonthly, setSalaryMonthly] = useState('75000');
+  const [salaryMonthly, setSalaryMonthly] = useState('');
   const [joiningDate, setJoiningDate] = useState('');
 
   useEffect(() => {
     if (!open) return;
     if (employee) {
       setName(employee.name || '');
-      setDesignation(employee.designation || 'Software Engineer');
-      setDepartment(employee.department || 'Engineering');
+      setDesignation(employee.designation || '');
+      setDepartment(employee.department || '');
       setCity(employee.city || 'Gurugram');
       setLocation(employee.location || `${employee.city || 'Gurugram'} Office`);
       setEmploymentType(employee.employmentType || 'Full-Time Employee');
-      setStatus(employee.status || 'Present');
       setEmail(employee.email || '');
       setReportingManagerId(employee.reportingManagerId || '');
-      setSalaryMonthly(String(employee.salaryMonthly ?? 75000));
+      setSalaryMonthly(String(employee.salaryMonthly ?? ''));
       setJoiningDate((employee.joiningDate || '').slice(0, 10));
     } else {
       setName('');
       setRole('');
-      setDesignation('Software Engineer');
-      setDepartment('Engineering');
+      setDesignation('');
+      setDepartment('');
       setCity('Gurugram');
       setLocation('Gurugram Office');
       setEmploymentType('Full-Time Employee');
-      setStatus('Present');
       setEmail('');
-      setReportingManagerId(managers[0]?.id || '');
-      setSalaryMonthly('75000');
+      setReportingManagerId('');
+      setSalaryMonthly('');
       setJoiningDate(new Date().toISOString().slice(0, 10));
     }
     // Only when the form opens: the managers list is new on every render and would wipe what was typed.
@@ -76,11 +73,10 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
       ...(!isEditing && { role }),
       name: name.trim(),
       designation: designation.trim(),
-      department: department.trim() || 'Engineering',
+      department: department.trim(),
       city: city.trim() || 'Gurugram',
       location: location.trim() || `${city} Office`,
       employmentType,
-      status,
       email: email.trim(),
       reportingManagerId: reportingManagerId || null,
       salaryMonthly: Number(salaryMonthly) || 0,
@@ -126,12 +122,13 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
           <div className="form-grid-2">
             <label>
               Designation
-              <input value={designation} onChange={(e) => setDesignation(e.target.value)} required />
+              <input placeholder="e.g., Software Engineer" value={designation} onChange={(e) => setDesignation(e.target.value)} required />
             </label>
             <label>
               Department
               <input
                 list="hrms-dept-suggestions"
+                placeholder="e.g., Engineering"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
                 required
@@ -179,6 +176,7 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
               <input
                 type="number"
                 min="0"
+                placeholder="e.g., 50000"
                 value={salaryMonthly}
                 onChange={(e) => setSalaryMonthly(e.target.value)}
                 required
@@ -203,30 +201,16 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
               />
             </label>
           </div>
-          {(isEditing || eligibleManagers.length > 0) && (
-            <div className="form-grid-2">
-              {isEditing && (
-                <label>
-                  Attendance Status
-                  <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                    <option value="Present">Present</option>
-                    <option value="Late">Late</option>
-                    <option value="On Leave">On Leave</option>
-                  </select>
-                </label>
-              )}
-              {eligibleManagers.length > 0 && (
-                <label>
-                  Reporting Manager
-                  <select value={reportingManagerId} onChange={(e) => setReportingManagerId(e.target.value)}>
-                    <option value="">None</option>
-                    {eligibleManagers.map((m) => (
-                      <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
+          {eligibleManagers.length > 0 && (
+            <label>
+              Reporting Manager (accepts leave, claims and attendance corrections)
+              <select value={reportingManagerId} onChange={(e) => setReportingManagerId(e.target.value)}>
+                <option value="">None (HR Admin decides)</option>
+                {eligibleManagers.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                ))}
+              </select>
+            </label>
           )}
           <div className="modal-actions">
             <button type="button" className="btn-outline" onClick={onClose}>

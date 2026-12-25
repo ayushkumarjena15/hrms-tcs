@@ -1,8 +1,9 @@
 import React from 'react';
 import SecureDocumentGuard from '../../components/common/SecureDocumentGuard';
 import { HrmsBadgeIcon } from '../../components/layout/BrandAssets';
-import { COMPANY } from '../../data/mockHrmsData';
-import { EARNING_HEADS, taxYearLabel } from '../../utils/payrollTax';
+import { COMPANY } from '../../data/company';
+import { EARNING_HEADS, REGIME_NAMES, TAX_MONTHS, taxYearDates, taxYearLabel } from '../../utils/payrollTax';
+import { RegimeTable, SlabTable } from './RegimeComparison';
 
 export const rupees = (value) => `${value < 0 ? '−' : ''}₹${Math.abs(Math.round(value || 0)).toLocaleString('en-IN')}`;
 const plain = (value) => `${value < 0 ? '−' : ''}${Math.abs(Math.round(value || 0)).toLocaleString('en-IN')}`;
@@ -78,8 +79,8 @@ export function TaxSlipSheet({ result, employee, activeCompany, declaration, sal
               ['PAN', declaration.pan || 'Not entered'],
               ['Employee name', employee.name],
               ['Date of joining', formatDate(salary.joiningDate)],
-              ['Tax regime', result.regime === 'new' ? 'New' : 'Old'],
-              ['Tax year', `${taxYearLabel(taxYear)} (April to March)`],
+              ['Tax regime', REGIME_NAMES[result.regime]],
+              ['Tax year', taxYearDates(taxYear)],
               ['Designation', employee.designation],
               ['Period', periodLabel],
             ]}
@@ -150,6 +151,10 @@ export function TaxSlipSheet({ result, employee, activeCompany, declaration, sal
             </table>
           </div>
 
+          <SlabTable regime={result.regime} taxableIncome={r.taxableIncome} ageGroup={declaration.ageGroup} />
+          <h4>New and old regime compared</h4>
+          <RegimeTable result={result} />
+
           {result.regime === 'old' && result.hraRows.length > 0 && (
             <>
               <h4>HRA exemption</h4>
@@ -203,6 +208,91 @@ export function TaxSlipSheet({ result, employee, activeCompany, declaration, sal
   );
 }
 
+/** One month's tax and net pay in both regimes. */
+function RegimeMonth({ result }) {
+  return (
+    <div className="table-scroll-wrap">
+      <table className="pay-table pay-compare">
+        <thead><tr><th>This month in</th><th>Income tax (TDS)</th><th>Net pay</th></tr></thead>
+        <tbody>
+          {['new', 'old'].map((key) => {
+            const month = result.monthsByRegime[key].find((m) => m.month === result.current.month);
+            return (
+              <tr key={key} className={key === result.regime ? 'pay-total' : undefined}>
+                <td>{REGIME_NAMES[key]}{key === result.regime && ' (yours)'}</td>
+                <td>{rupees(month.tds)}</td>
+                <td>{rupees(month.net)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Every payslip of the year with its tax and net pay in the new and the old regime. */
+export function TransactionsSheet({ result, employee, activeCompany, taxYear, mobileVerified, onOpenMonth }) {
+  const { new: newMonths, old: oldMonths } = result.monthsByRegime;
+  const total = (months, key) => months.reduce((t, m) => t + m[key], 0);
+  const cells = (now, before) => [now.gross, now.pf, now.professionalTax, now.tds, now.net, before.tds, before.net];
+  const totals = Object.fromEntries(['gross', 'pf', 'professionalTax', 'tds', 'net'].map((key) => [key, total(newMonths, key)]));
+  const saving = result.regimes.old.total - result.regimes.new.total;
+
+  return (
+    <SecureDocumentGuard title={`${taxYearLabel(taxYear)} Payslip Transactions`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
+      <div className="pay-sheet">
+        <SheetHeader title="Payslip transactions" subtitle={taxYearDates(taxYear)} activeCompany={activeCompany} />
+        <div className="table-scroll-wrap">
+          <table className="pay-table">
+            <thead>
+              <tr>
+                <th rowSpan="2">Month</th>
+                <th rowSpan="2">Gross</th>
+                <th rowSpan="2">PF</th>
+                <th rowSpan="2">Prof. tax</th>
+                <th colSpan="2" scope="colgroup">New regime{result.regime === 'new' && ' (yours)'}</th>
+                <th colSpan="2" scope="colgroup">Old regime{result.regime === 'old' && ' (yours)'}</th>
+              </tr>
+              <tr><th>TDS</th><th>Net pay</th><th>TDS</th><th>Net pay</th></tr>
+            </thead>
+            <tbody>
+              {TAX_MONTHS.map((month, i) => {
+                const now = newMonths[i];
+                return (
+                  <tr key={month} className={now.projected ? 'pay-projected' : undefined}>
+                    <td>
+                      {now.employed ? (
+                        <button type="button" className="card-link" onClick={() => onOpenMonth(month)}>{now.label}</button>
+                      ) : (
+                        now.label
+                      )}{' '}
+                      <span className={!now.employed ? 'pill-muted' : now.projected ? 'pill-amber' : 'pill-green'}>
+                        {!now.employed ? 'Not joined' : now.projected ? 'Projected' : 'To date'}
+                      </span>
+                    </td>
+                    {cells(now, oldMonths[i]).map((value, k) => <td key={k}>{now.employed ? plain(value) : '—'}</td>)}
+                  </tr>
+                );
+              })}
+              <tr className="pay-total">
+                <td>Total for the year</td>
+                {cells(totals, { tds: total(oldMonths, 'tds'), net: total(oldMonths, 'net') }).map((value, k) => <td key={k}>{plain(value)}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="pay-foot">
+          {saving === 0
+            ? 'Both regimes cost the same for the year.'
+            : `The ${saving > 0 ? 'new' : 'old'} regime takes ${rupees(Math.abs(saving))} less tax in the year.`}{' '}
+          Press a month to open its payslip.
+        </p>
+      </div>
+    </SecureDocumentGuard>
+  );
+}
+
 export function PayslipSheet({ result, employee, activeCompany, declaration, periodLabel, mobileVerified }) {
   const m = result.current;
   if (!m.employed) return <div className="admin-empty-box">No payslip: {employee.name} joined after {periodLabel}.</div>;
@@ -222,7 +312,7 @@ export function PayslipSheet({ result, employee, activeCompany, declaration, per
             ['Designation', employee.designation],
             ['Department', employee.department],
             ['PAN', declaration.pan || 'Not entered'],
-            ['Tax regime', result.regime === 'new' ? 'New' : 'Old'],
+            ['Tax regime', REGIME_NAMES[result.regime]],
           ]}
         />
         <div className="ps-tables">
@@ -242,6 +332,7 @@ export function PayslipSheet({ result, employee, activeCompany, declaration, per
           </div>
         </div>
         <div className="ps-net-banner"><span>Net pay</span><strong>{rupees(m.net)}</strong></div>
+        <RegimeMonth result={result} />
       </div>
     </SecureDocumentGuard>
   );
@@ -260,7 +351,7 @@ export function YearSheet({ result, employee, activeCompany, declaration, taxYea
   return (
     <SecureDocumentGuard title={`${taxYearLabel(taxYear)} Earnings`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
       <div className="pay-sheet">
-        <SheetHeader title="Yearly earnings" subtitle={`April ${taxYear} to March ${taxYear + 1}`} activeCompany={activeCompany} />
+        <SheetHeader title="Yearly earnings" subtitle={taxYearDates(taxYear)} activeCompany={activeCompany} />
         <div className="table-scroll-wrap">
           <table className="pay-table">
             <thead><tr><th>Month</th>{columns.map(([key, label]) => <th key={key}>{label}</th>)}</tr></thead>
