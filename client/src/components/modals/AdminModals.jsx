@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, X, UserPlus, UserCog } from 'lucide-react';
+import { ROLE_META } from '../../data/demoAccounts';
 
 const DEPT_SUGGESTIONS = [
   'Engineering',
@@ -14,9 +15,11 @@ const DEPT_SUGGESTIONS = [
 
 const CITY_OPTIONS = ['Gurugram', 'Bengaluru', 'Mumbai', 'Hyderabad', 'Pune', 'Delhi NCR'];
 
-export function AddEmployeeModal({ open, employee = null, managers = [], onClose, onSubmit }) {
+export function AddEmployeeModal({ open, employee = null, managers = [], canAddHrAdmin = false, onClose, onSubmit }) {
   const isEditing = Boolean(employee?.id);
   const [name, setName] = useState('');
+  const [role, setRole] = useState('');
+  const [saving, setSaving] = useState(false);
   const [designation, setDesignation] = useState('Software Engineer');
   const [department, setDepartment] = useState('Engineering');
   const [city, setCity] = useState('Gurugram');
@@ -44,6 +47,7 @@ export function AddEmployeeModal({ open, employee = null, managers = [], onClose
       setJoiningDate((employee.joiningDate || '').slice(0, 10));
     } else {
       setName('');
+      setRole('');
       setDesignation('Software Engineer');
       setDepartment('Engineering');
       setCity('Gurugram');
@@ -55,15 +59,21 @@ export function AddEmployeeModal({ open, employee = null, managers = [], onClose
       setSalaryMonthly('75000');
       setJoiningDate(new Date().toISOString().slice(0, 10));
     }
-  }, [open, employee, managers]);
+    // Only when the form opens: the managers list is new on every render and would wipe what was typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, employee]);
 
   if (!open) return null;
 
   const eligibleManagers = managers.filter((m) => m.id !== employee?.id);
 
+  // The parent closes the form after a success, so nothing typed is lost when the server refuses it.
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     await onSubmit({
+      ...(!isEditing && { role }),
       name: name.trim(),
       designation: designation.trim(),
       department: department.trim() || 'Engineering',
@@ -76,7 +86,7 @@ export function AddEmployeeModal({ open, employee = null, managers = [], onClose
       salaryMonthly: Number(salaryMonthly) || 0,
       joiningDate: joiningDate || null,
     });
-    onClose();
+    setSaving(false);
   };
 
   return (
@@ -102,6 +112,17 @@ export function AddEmployeeModal({ open, employee = null, managers = [], onClose
               required
             />
           </label>
+          {!isEditing && (
+            <label>
+              Role in the portal
+              <select value={role} onChange={(e) => setRole(e.target.value)} required>
+                <option value="" disabled>-- select role --</option>
+                {['employee', 'manager', ...(canAddHrAdmin ? ['hr_admin'] : [])].map((key) => (
+                  <option key={key} value={key}>{ROLE_META[key].shortLabel}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="form-grid-2">
             <label>
               Designation
@@ -211,8 +232,8 @@ export function AddEmployeeModal({ open, employee = null, managers = [], onClose
             <button type="button" className="btn-outline" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn-primary">
-              {isEditing ? 'Save Employee Changes' : 'Create Employee'}
+            <button type="submit" className="btn-primary" disabled={saving}>
+              {saving ? 'Saving...' : isEditing ? 'Save Employee Changes' : 'Create Employee'}
             </button>
           </div>
         </form>

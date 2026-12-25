@@ -19,12 +19,13 @@ router.post(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const { activeCompanyId } = await resolveCompanyScope(req);
-    const { name, designation, department, location, city, employmentType, reportingManagerId, email, salaryMonthly, joiningDate } = req.body;
+    const { name, designation, department, location, city, employmentType, reportingManagerId, email, salaryMonthly, joiningDate, role } = req.body;
     if (!name || !designation || !department || !email) {
       return res.status(400).json({ error: 'Name, designation, department, and email are required.' });
     }
-    const created = await getStore().addEmployee({
+    const created = await getStore().addEmployee(req.user, {
       companyId: activeCompanyId,
+      role,
       name,
       designation,
       department,

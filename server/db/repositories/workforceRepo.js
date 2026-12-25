@@ -59,7 +59,7 @@ function computeElapsedHours(checkInTime, checkOutTime) {
 }
 
 export function createWorkforceRepository(driver) {
-  async function addEmployee({
+  async function addEmployee(actor, {
     companyId = 'cmp-trusent',
     name,
     designation,
@@ -71,7 +71,12 @@ export function createWorkforceRepository(driver) {
     email,
     salaryMonthly,
     joiningDate,
+    role = 'employee',
   }) {
+    if (!['employee', 'manager', 'hr_admin'].includes(role)) throw httpError(400, 'Role is not valid.');
+    if (role === 'hr_admin' && actor.role !== 'super_admin') {
+      throw httpError(403, 'Only a Super Admin can add an HR Admin.');
+    }
     const workEmail = cleanEmail(email);
     if (await driver.get('SELECT id FROM users WHERE LOWER(email) = $1', [workEmail])) {
       throw httpError(409, 'An account with this work email already exists.');
@@ -116,7 +121,7 @@ export function createWorkforceRepository(driver) {
         employeeId: id,
         email: workEmail,
         name,
-        role: 'employee',
+        role,
         designation,
         department,
         passwordHash,

@@ -614,6 +614,7 @@ export function useHrmsPortal() {
         setUsers(latest);
       }
     }
+    return res;
   };
 
   const updateEmployee = async (id, patch) => {

@@ -639,13 +639,14 @@ export default function App() {
             portal.users.some((u) => u.employeeId === e.id && u.role !== 'employee') ||
             /manager|director|head/i.test(e.designation || '')
         )}
+        canAddHrAdmin={portal.authUser.role === 'super_admin'}
         onClose={portal.closeModal}
         onSubmit={async (payload) => {
-          if (portal.modals.data?.id) {
-            await portal.updateEmployee(portal.modals.data.id, payload);
-          } else {
-            await portal.addEmployee(payload);
-          }
+          const res = portal.modals.data?.id
+            ? await portal.updateEmployee(portal.modals.data.id, payload)
+            : await portal.addEmployee(payload);
+          // A new employee's login details open in the same place, so they must not be closed here.
+          if (res && !res.temporaryPassword) portal.closeModal();
         }}
       />
 
