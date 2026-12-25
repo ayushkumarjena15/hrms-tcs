@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
-import { clearAuthSession, getAuthToken, getStoredUser, hrmsApi } from '../api/hrmsApi';
-import { DEMO_USERS, isAdminRole, isApproverRole } from '../data/demoAccounts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  clearAuthSession,
+  getAuthToken,
+  getStoredUser,
+  hrmsApi,
+  setStoredActiveCompanyId,
+} from '../api/hrmsApi';
+import { lockDatabase } from '../api/databaseApi';
+import { sortHolidays } from '../utils/holidays';
+import { getDeviceLocation } from '../utils/location';
+import { DEMO_MODE } from '../config';
+import { getAllowedRoles, isAdminRole, isApproverRole, sanitizeRole } from '../data/demoAccounts';
 import {
   ANNOUNCEMENTS,
   CELEBRATIONS,
+  COMPANY,
   INITIAL_HR_REQUESTS,
   INITIAL_LEAVE_REQUESTS,
   INITIAL_LEAVE_RULES,
@@ -17,6 +28,17 @@ import {
   SEED_HOLIDAYS,
   TEAM_DIRECTORY,
 } from '../data/mockHrmsData';
+
+const SUPER_ADMIN_HIDDEN_MENUS = new Set([
+  'leaves',
+  'payroll',
+  'reimbursements',
+  'requests',
+  'onboarding',
+  'offboarding',
+  'policies',
+  'helpdesk',
+]);
 
 const DEFAULT_ATTENDANCE_CONFIG = {
   regularizationEnabled: true,
@@ -35,16 +57,21 @@ export function useHrmsPortal() {
   const [dbMode, setDbMode] = useState('server');
   const [dbStatus, setDbStatus] = useState(null);
 
-  const [persona, setPersona] = useState(() => getStoredUser()?.role || 'employee');
+  const [persona, setPersona] = useState(() => sanitizeRole(getStoredUser()?.role || 'employee'));
   const [activeMenu, setActiveMenu] = useState(() => {
     const role = getStoredUser()?.role || 'employee';
     return role === 'employee' ? 'home' : 'home';
   });
   const [activeSub, setActiveSub] = useState('');
 
-  const [users, setUsers] = useState(Object.values(DEMO_USERS));
+  const [users, setUsers] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [activeCompanyId, setActiveCompanyId] = useState('cmp-trusent');
+  const [isSwitchingCompany, setIsSwitchingCompany] = useState(false);
   const [employees, setEmployees] = useState(TEAM_DIRECTORY);
-  const [profiles, setProfiles] = useState({});
+  const [profile, setProfile] = useState({});
+  const [verifiedContact, setVerifiedContact] = useState(null);
+  const [demoMode, setDemoMode] = useState(false);
   const [mobileVerified, setMobileVerified] = useState(false);
 
   const [punchState, setPunchState] = useState({
@@ -53,10 +80,27 @@ export function useHrmsPortal() {
     checkOutTime: null,
     totalHours: '06h 14m',
     lastPunchOut: '06:31 PM (Yesterday)',
+    hasPunchedInToday: true,
+    hasPunchedOutToday: false,
+    canPunchIn: false,
+    canPunchOut: true,
+    dailyLimitReached: false,
   });
-  const [punchLogs, setPunchLogs] = useState([
-    { id: 1, employeeId: 'EMP1001', action: 'Check-In', time: '09:15 AM', location: 'Gurugram Office' },
-  ]);
+  const [punchLogs, setPunchLogs] = useState(() => {
+    const fmt = (offset) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    return [
+      { id: 5, employeeId: 'EMP1001', action: 'Check-In', time: '09:15 AM', location: 'Gurugram Office', punchDate: fmt(0) },
+      { id: 4, employeeId: 'EMP1001', action: 'Check-Out', time: '06:31 PM', location: 'Gurugram Office', punchDate: fmt(-1) },
+      { id: 3, employeeId: 'EMP1001', action: 'Check-In', time: '09:12 AM', location: 'Gurugram Office', punchDate: fmt(-1) },
+      { id: 2, employeeId: 'EMP1001', action: 'Check-Out', time: '06:18 PM', location: 'Gurugram Office', punchDate: fmt(-2) },
+      { id: 1, employeeId: 'EMP1001', action: 'Check-In', time: '09:20 AM', location: 'Gurugram Office', punchDate: fmt(-2) },
+    ];
+  });
+  const [teamPunches, setTeamPunches] = useState([]);
   const [attendanceConfig, setAttendanceConfig] = useState(DEFAULT_ATTENDANCE_CONFIG);
   const [regularizations, setRegularizations] = useState(INITIAL_REGULARIZATIONS);
 
@@ -67,6 +111,7 @@ export function useHrmsPortal() {
     { id: 'stg-2', level: 2, role: 'HR Admin', rule: 'Mandatory second-level approval for Earned / 3+ Day leaves' },
   ]);
   const [holidays, setHolidays] = useState(SEED_HOLIDAYS);
+  const sortedHolidays = useMemo(() => sortHolidays(holidays), [holidays]);
   const [leaveRequests, setLeaveRequests] = useState(INITIAL_LEAVE_REQUESTS);
   const [hrRequests, setHrRequests] = useState(INITIAL_HR_REQUESTS);
   const [reimbursements, setReimbursements] = useState(INITIAL_REIMBURSEMENTS);
@@ -76,10 +121,11 @@ export function useHrmsPortal() {
   const [announcements, setAnnouncements] = useState(ANNOUNCEMENTS);
   const [policies, setPolicies] = useState(INITIAL_POLICIES);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
-  const [celebrations, setCelebrations] = useState(CELEBRATIONS);
+  const [celebrations, setCelebrations] = useState(DEMO_MODE ? CELEBRATIONS : []);
   const [salaryMode, setSalaryMode] = useState(false);
 
   const [toast, setToast] = useState(null);
+  const [isPunching, setIsPunching] = useState(false);
   const [modals, setModals] = useState({ active: null, data: null });
 
   const showToast = useCallback((message, tone = 'success') => {
@@ -96,11 +142,16 @@ export function useHrmsPortal() {
     if (!data) return;
     if (data.mode) setDbMode(data.mode);
     if (data.dbStatus) setDbStatus(data.dbStatus);
-    if (Array.isArray(data.users) && data.users.length) setUsers(data.users);
+    if (Array.isArray(data.companies)) setCompanies(data.companies);
+    if (data.activeCompanyId) setActiveCompanyId(data.activeCompanyId);
+    if (Array.isArray(data.users)) setUsers(data.users);
     if (Array.isArray(data.employees)) setEmployees(data.employees);
-    if (data.profiles) setProfiles(data.profiles);
+    setProfile(data.profile || {});
+    setVerifiedContact(data.verifiedContact || null);
+    setDemoMode(Boolean(data.demoMode));
     if (data.punchState) setPunchState(data.punchState);
     if (Array.isArray(data.punchLogs)) setPunchLogs(data.punchLogs);
+    setTeamPunches(data.teamPunches || []);
     if (Array.isArray(data.regularizations)) setRegularizations(data.regularizations);
     if (Array.isArray(data.leaveBalances)) setLeaveBalances(data.leaveBalances);
     if (Array.isArray(data.leaveRules)) setLeaveRules(data.leaveRules);
@@ -119,7 +170,7 @@ export function useHrmsPortal() {
     }
     if (data.user) {
       setAuthUser(data.user);
-      setPersona(data.user.role || 'employee');
+      setPersona(sanitizeRole(data.user.role || 'employee'));
     }
   }, []);
 
@@ -132,11 +183,17 @@ export function useHrmsPortal() {
       if (err.status === 401) {
         clearAuthSession();
         setAuthUser(null);
+      } else if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
+        setAuthUser((user) => ({ ...user, mustChangePassword: true }));
+      } else {
+        // Without data from the server there is nothing real to show. The session is kept for a retry.
+        setAuthUser(null);
+        showToast(err.message, 'info');
       }
     } finally {
       setIsHydrating(false);
     }
-  }, [applyBootstrap]);
+  }, [applyBootstrap, showToast]);
 
   useEffect(() => {
     if (authUser && getAuthToken()) {
@@ -146,75 +203,139 @@ export function useHrmsPortal() {
     }
   }, [hydratePortal]);
 
-  const currentEmployeeId = authUser?.employeeId || DEMO_USERS[persona]?.employeeId || 'EMP1001';
+  const currentEmployeeId = authUser?.employeeId || '';
   const isAdminPersona = isAdminRole(persona);
   const isApproverPersona = isApproverRole(persona);
+  const canSwitchCompany = authUser?.role === 'super_admin';
+  const activeCompany = {
+    ...COMPANY,
+    ...(companies.find((c) => c.id === activeCompanyId) || companies[0] || {}),
+  };
 
   const openModal = useCallback((active, data = null) => setModals({ active, data }), []);
   const closeModal = useCallback(() => setModals({ active: null, data: null }), []);
 
-  const selectMenu = useCallback((menuId, subId = '') => {
-    setActiveMenu(menuId);
-    setActiveSub(subId);
-  }, []);
+  const selectMenu = useCallback(
+    (menuId, subId = '') => {
+      if (menuId === 'onboarding' && persona === 'employee') return;
+      if (persona === 'super_admin' && SUPER_ADMIN_HIDDEN_MENUS.has(menuId)) return;
+      setActiveMenu(menuId);
+      setActiveSub(subId);
+    },
+    [persona]
+  );
 
   const switchPersona = useCallback(
     (nextPersona) => {
-      setPersona(nextPersona);
+      const safePersona = sanitizeRole(nextPersona);
+      if (!getAllowedRoles(authUser?.role).includes(safePersona)) return;
+      setPersona(safePersona);
       setActiveSub('');
-      if (['super_admin', 'admin', 'ops_admin', 'hr_admin', 'manager'].includes(nextPersona) && activeMenu === 'role-workspace') {
+      if (safePersona === 'super_admin' && SUPER_ADMIN_HIDDEN_MENUS.has(activeMenu)) {
+        setActiveMenu('home');
+      } else if (safePersona === 'employee' && activeMenu === 'onboarding') {
+        setActiveMenu('home');
+      } else if (
+        ['super_admin', 'hr_admin', 'manager'].includes(safePersona) &&
+        activeMenu === 'role-workspace'
+      ) {
         setActiveMenu('role-workspace');
       } else {
         setActiveMenu('home');
       }
-      showToast(`Switched workspace view to ${nextPersona.replace('_', ' ').toUpperCase()}`, 'info');
+      showToast(`Switched workspace view to ${safePersona.replace('_', ' ').toUpperCase()}`, 'info');
     },
-    [activeMenu, showToast]
+    [activeMenu, authUser, showToast]
   );
 
-  const login = async (credentials) => {
-    const res = await hrmsApi.login(credentials);
+  const openAccount = async (res) => {
+    lockDatabase();
+    closeModal();
     setAuthUser(res.user);
-    setPersona(res.user.role || 'employee');
+    setPersona(sanitizeRole(res.user.role || 'employee'));
     setActiveMenu('home');
     setActiveSub('');
+    if (res.user.mustChangePassword) return res;
     await hydratePortal();
     showToast(`Welcome back, ${res.user.name}!`);
     return res;
   };
 
-  const ssoLogin = async (ssoPayload) => {
-    const res = await hrmsApi.ssoLogin(ssoPayload);
-    setAuthUser(res.user);
-    setPersona(res.user.role || 'employee');
-    setActiveMenu('home');
-    setActiveSub('');
-    await hydratePortal();
-    showToast(`Signed in via ${res.provider || 'Corporate SSO'} as ${res.user.name}!`);
-    return res;
-  };
+  const login = async (credentials) => openAccount(await hrmsApi.login(credentials));
+  const demoLogin = async (role) => openAccount(await hrmsApi.demoLogin(role));
+  const switchDemoAccount = (role) => demoLogin(role).catch((err) => showToast(err.message, 'info'));
 
   const register = async (form) => {
     const res = await hrmsApi.register(form);
     setAuthUser(res.user);
-    setPersona(res.user.role || 'employee');
+    setPersona(sanitizeRole(res.user.role || 'employee'));
     setActiveMenu('home');
     await hydratePortal();
-    showToast(`Account created for ${res.user.name}.`);
+    showToast(`Account created. Your employee code for login is ${res.user.employeeId}.`);
+    return res;
+  };
+
+  const switchCompany = async (nextCompanyId) => {
+    if (authUser?.role !== 'super_admin') {
+      showToast('Only a Super Admin can switch between companies.', 'info');
+      return;
+    }
+    if (!nextCompanyId || nextCompanyId === activeCompanyId || isSwitchingCompany) return;
+
+    const prevCompanyId = activeCompanyId;
+    setIsSwitchingCompany(true);
+    setStoredActiveCompanyId(nextCompanyId);
+    try {
+      const data = await hrmsApi.getBootstrap(nextCompanyId);
+      applyBootstrap(data);
+      setActiveSub('');
+      showToast(`Switched active company to ${data.activeCompany?.name || nextCompanyId}`);
+    } catch (err) {
+      setStoredActiveCompanyId(prevCompanyId);
+      throw err;
+    } finally {
+      setIsSwitchingCompany(false);
+    }
+  };
+
+  const createCompany = async (payload) => {
+    const res = await hrmsApi.createCompany(payload);
+    if (res.company) {
+      setStoredActiveCompanyId(res.company.id);
+      const fresh = await hrmsApi.getBootstrap(res.company.id);
+      applyBootstrap(fresh);
+      showToast(`Created and switched to company "${res.company.name}".`);
+    }
+    return res;
+  };
+
+  const updateCompany = async (id, patch) => {
+    const res = await hrmsApi.updateCompany(id, patch);
+    if (res.company) {
+      setCompanies((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, ...res.company } : c))
+      );
+      showToast(`Updated company profile for "${res.company.name}".`);
+    }
     return res;
   };
 
   const logout = () => {
+    lockDatabase();
     clearAuthSession();
     setAuthUser(null);
+    setCompanies([]);
+    setActiveCompanyId('cmp-trusent');
     setActiveMenu('home');
     setActiveSub('');
-    showToast('Signed out of Trusent HRMS Portal.', 'info');
+    showToast('Signed out of HRMS Portal.', 'info');
   };
 
   const changePassword = async (payload) => {
-    await hrmsApi.changePassword(payload);
-    showToast('Password updated securely.');
+    const res = await hrmsApi.changePassword(payload);
+    setAuthUser(res.user);
+    if (authUser?.mustChangePassword) await hydratePortal();
+    showToast('Password updated. Other devices have been signed out.');
   };
 
   const updateUserRole = async (id, patch) => {
@@ -230,11 +351,45 @@ export function useHrmsPortal() {
     showToast('Mobile App device verified via Digital ID QR scan! Mobile PDF downloads unlocked on device.');
   };
 
-  const togglePunch = async (location = 'Gurugram Office') => {
-    const res = await hrmsApi.punchAttendance({ employeeId: currentEmployeeId, location });
-    if (res.punchState) setPunchState(res.punchState);
-    if (res.punchLogs) setPunchLogs(res.punchLogs);
-    showToast(res.punchState?.isCheckedIn ? `Checked in at ${res.punchState.checkInTime}` : `Checked out at ${res.punchState?.checkOutTime}`);
+  const togglePunch = async (action) => {
+    if (isPunching) return;
+    setIsPunching(true);
+    try {
+      const place = await getDeviceLocation();
+      const res = await hrmsApi.punchAttendance({ employeeId: currentEmployeeId, action, ...place });
+      if (res.punchState) setPunchState(res.punchState);
+      if (res.punchLogs) setPunchLogs(res.punchLogs);
+      showToast(
+        res.punchState?.isCheckedIn
+          ? `Checked in at ${res.punchState.checkInTime} · ${res.punchLogs?.[0]?.location || 'Location saved'}`
+          : `Checked out at ${res.punchState?.checkOutTime} · ${res.punchLogs?.[0]?.location || 'Location saved'}`
+      );
+    } catch (err) {
+      showToast(err.message || 'Only one Punch In and one Punch Out are allowed per day.', 'info');
+    } finally {
+      setIsPunching(false);
+    }
+  };
+
+  const proxyPunch = async (payload) => {
+    const res = await hrmsApi.proxyAttendance({
+      ...payload,
+      actorId: currentEmployeeId,
+      actorName: authUser?.name,
+      actorRole: persona,
+    });
+    if (res?.teamPunches) {
+      setTeamPunches(res.teamPunches);
+    }
+    if (res?.employee) {
+      setEmployees((prev) => prev.map((e) => (e.id === res.employee.id ? { ...e, ...res.employee } : e)));
+    }
+    showToast(
+      `Proxy ${payload.action || 'attendance'} recorded for ${res?.employee?.name || payload.employeeId}${
+        payload.punchDate ? ` (${payload.punchDate})` : ''
+      }.`
+    );
+    return res;
   };
 
   const saveAttendanceConfig = async (nextConfig) => {
@@ -278,7 +433,7 @@ export function useHrmsPortal() {
   };
 
   const applyLeave = async (payload) => {
-    const res = await hrmsApi.applyLeave({ ...payload, employee: payload.employee || authUser?.name || 'Ayush Kumar Jena' });
+    const res = await hrmsApi.applyLeave({ ...payload, employee: authUser?.name, employeeId: currentEmployeeId });
     if (res.leaveRequest) {
       setLeaveRequests((prev) => [res.leaveRequest, ...prev]);
       showToast(`Leave request ${res.leaveRequest.id} submitted to ${res.leaveRequest.approverChain}.`);
@@ -291,7 +446,7 @@ export function useHrmsPortal() {
     if (res.updatedBalance) {
       setLeaveBalances((prev) => prev.map((b) => (b.id === res.updatedBalance.id ? res.updatedBalance : b)));
     }
-    showToast(`Proxy leave logged for ${payload.reporteeName}.`);
+    showToast(`Proxy leave logged for ${res.leaveRequest?.employee}.`);
   };
 
   const updateLeaveStatus = async (id, status) => {
@@ -303,6 +458,12 @@ export function useHrmsPortal() {
       setLeaveBalances((prev) => prev.map((b) => (b.id === res.updatedBalance.id ? res.updatedBalance : b)));
     }
     showToast(`Leave ${id} ${status}.`);
+  };
+
+  const withdrawLeave = async (id) => {
+    const { leaveRequest } = await hrmsApi.withdrawLeave(id);
+    setLeaveRequests((prev) => prev.map((r) => (r.id === id ? leaveRequest : r)));
+    showToast(`Leave request ${id} withdrawn.`);
   };
 
   const createLeaveRule = async (rule) => {
@@ -419,7 +580,7 @@ export function useHrmsPortal() {
     const res = await hrmsApi.createOffboarding({
       ...payload,
       employeeId: payload.employeeId || currentEmployeeId,
-      employeeName: payload.employeeName || authUser?.name || 'Ayush Kumar Jena',
+      employeeName: payload.employeeName || authUser?.name,
     });
     if (res.request) {
       setOffboardingRequests((prev) => [res.request, ...prev]);
@@ -447,12 +608,64 @@ export function useHrmsPortal() {
     if (res.employee) {
       setEmployees((prev) => [...prev, res.employee]);
       showToast(`Added ${res.employee.name} (${res.employee.id}) to directory.`);
+      if (res.temporaryPassword) {
+        showTemporaryPassword(res.employee, res.temporaryPassword);
+        const { users: latest } = await hrmsApi.listUsers();
+        setUsers(latest);
+      }
     }
   };
 
-  const saveProfile = async (personaKey, profileData) => {
-    const res = await hrmsApi.saveProfile(personaKey, currentEmployeeId, profileData);
-    setProfiles((prev) => ({ ...prev, [personaKey]: res.profile || profileData }));
+  const updateEmployee = async (id, patch) => {
+    const res = await hrmsApi.updateEmployee(id, patch);
+    if (res.employee) {
+      setEmployees((prev) => prev.map((e) => (e.id === id ? res.employee : e)));
+      if (res.user) {
+        setUsers((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)));
+      }
+      showToast(`Updated ${res.employee.name} (${res.employee.id}).`);
+    }
+    return res;
+  };
+
+  const deleteEmployee = async (emp) => {
+    const id = typeof emp === 'string' ? emp : emp?.id;
+    if (!id) return;
+    await hrmsApi.deleteEmployee(id);
+    setEmployees((prev) =>
+      prev
+        .filter((e) => e.id !== id)
+        .map((e) => (e.reportingManagerId === id ? { ...e, reportingManagerId: null } : e))
+    );
+    setUsers((prev) => prev.filter((u) => u.employeeId !== id));
+    showToast(`Removed ${emp?.name || id} from company directory.`, 'info');
+  };
+
+  const showTemporaryPassword = (employee, temporaryPassword) =>
+    openModal('temporaryPassword', { name: employee.name, employeeCode: employee.id, temporaryPassword });
+
+  const replaceUser = (user) => setUsers((prev) => [...prev.filter((u) => u.id !== user.id), user]);
+
+  const issueLogin = async (employee) => {
+    const res = await hrmsApi.issueLogin(employee.id);
+    replaceUser(res.user);
+    showTemporaryPassword(employee, res.temporaryPassword);
+  };
+
+  const setLoginActive = async (employee, isActive) => {
+    const res = await hrmsApi.setLoginActive(employee.id, isActive);
+    replaceUser(res.user);
+    showToast(isActive ? `${employee.name} can sign in again.` : `${employee.name} is signed out and blocked.`, 'info');
+  };
+
+  const verifyContactCode = async (code) => {
+    const res = await hrmsApi.verifyContactCode(code);
+    setVerifiedContact(res.verifiedContact);
+  };
+
+  const saveProfile = async (profileData) => {
+    const res = await hrmsApi.saveProfile(currentEmployeeId, profileData);
+    setProfile(res.profile || profileData);
     showToast('Profile details saved securely.');
   };
 
@@ -494,11 +707,11 @@ export function useHrmsPortal() {
     }
   };
 
-  const acknowledgePolicy = async (id) => {
-    const res = await hrmsApi.acknowledgePolicy(id, currentEmployeeId);
+  const acknowledgePolicy = async (id, confirmed = true) => {
+    const res = await hrmsApi.acknowledgePolicy(id, currentEmployeeId, confirmed);
     if (res.policy) {
       setPolicies((prev) => prev.map((p) => (p.id === id ? res.policy : p)));
-      showToast(`Policy "${res.policy.title}" acknowledged.`);
+      showToast(`Verified: you confirmed reading "${res.policy.title}".`);
     }
   };
 
@@ -525,6 +738,23 @@ export function useHrmsPortal() {
     showToast('Database & workspace restored cleanly to defaults.', 'info');
   };
 
+  // Shows the server's reason when an action is refused.
+  const safe = (action) => async (...args) => {
+    try {
+      return await action(...args);
+    } catch (err) {
+      showToast(err.message || 'Could not save. Please try again.', 'info');
+      return undefined;
+    }
+  };
+
+  // A Super Admin looks and edits, but never approves: without these actions the pages show no approval buttons.
+  const decide = (action) => (authUser?.role === 'super_admin' ? undefined : safe(action));
+
+  // In the Employee view, admins and managers also see only their own records.
+  const inView = (records) =>
+    persona === 'employee' && dbMode === 'server' ? records.filter((r) => r.employeeId === currentEmployeeId) : records;
+
   return {
     authUser,
     isHydrating,
@@ -534,74 +764,95 @@ export function useHrmsPortal() {
     isAdminPersona,
     isApproverPersona,
     currentEmployeeId,
+    companies,
+    activeCompany,
+    activeCompanyId,
+    canSwitchCompany,
+    isSwitchingCompany,
+    switchCompany: safe(switchCompany),
+    createCompany: safe(createCompany),
+    updateCompany: safe(updateCompany),
     activeMenu,
     activeSub,
     selectMenu,
     switchPersona,
     login,
-    ssoLogin,
     register,
     logout,
     changePassword,
     users,
-    updateUserRole,
+    updateUserRole: safe(updateUserRole),
     employees,
-    addEmployee,
-    profiles,
-    saveProfile,
+    addEmployee: safe(addEmployee),
+    updateEmployee: safe(updateEmployee),
+    deleteEmployee: safe(deleteEmployee),
+    profile,
+    verifiedContact,
+    sendContactCode: hrmsApi.sendContactCode,
+    verifyContactCode,
+    demoMode,
+    demoLogin,
+    switchDemoAccount,
+    issueLogin: safe(issueLogin),
+    setLoginActive: safe(setLoginActive),
+    saveProfile: safe(saveProfile),
     mobileVerified,
     verifyMobileDevice,
     punchState,
     punchLogs,
+    teamPunches,
+    isPunching,
     togglePunch,
+    proxyPunch: decide(proxyPunch),
     attendanceConfig,
-    saveAttendanceConfig,
-    sendAttendanceCommand,
-    regularizations,
-    submitRegularization,
-    updateRegularizationStatus,
-    deleteRegularization,
+    saveAttendanceConfig: safe(saveAttendanceConfig),
+    sendAttendanceCommand: safe(sendAttendanceCommand),
+    regularizations: inView(regularizations),
+    submitRegularization: safe(submitRegularization),
+    updateRegularizationStatus: decide(updateRegularizationStatus),
+    deleteRegularization: safe(deleteRegularization),
     leaveBalances,
     leaveRules,
     leaveApprovalStages,
-    saveLeaveApprovalStages,
-    createLeaveRule,
-    updateLeaveRule,
-    deleteLeaveRule,
-    runAutoLapse,
-    holidays,
-    addHoliday,
-    deleteHoliday,
-    leaveRequests,
-    applyLeave,
-    applyProxyLeave,
-    updateLeaveStatus,
-    deleteLeaveRequest,
-    hrRequests,
-    raiseHrRequest,
-    resolveHrRequest,
-    reimbursements,
-    addReimbursement,
-    updateReimbursementStatus,
+    saveLeaveApprovalStages: safe(saveLeaveApprovalStages),
+    createLeaveRule: safe(createLeaveRule),
+    updateLeaveRule: safe(updateLeaveRule),
+    deleteLeaveRule: safe(deleteLeaveRule),
+    runAutoLapse: safe(runAutoLapse),
+    holidays: sortedHolidays,
+    addHoliday: safe(addHoliday),
+    deleteHoliday: safe(deleteHoliday),
+    leaveRequests: inView(leaveRequests),
+    applyLeave: safe(applyLeave),
+    applyProxyLeave: decide(applyProxyLeave),
+    updateLeaveStatus: decide(updateLeaveStatus),
+    withdrawLeave: safe(withdrawLeave),
+    deleteLeaveRequest: safe(deleteLeaveRequest),
+    hrRequests: inView(hrRequests),
+    raiseHrRequest: safe(raiseHrRequest),
+    resolveHrRequest: decide(resolveHrRequest),
+    reimbursements: inView(reimbursements),
+    addReimbursement: safe(addReimbursement),
+    updateReimbursementStatus: decide(updateReimbursementStatus),
     onboardingRecords,
-    createOnboarding,
-    updateOnboarding,
-    deleteOnboarding,
-    offboardingRequests,
-    createOffboarding,
-    approveOffboarding,
-    toggleOffboardingChecklist,
+    createOnboarding: safe(createOnboarding),
+    updateOnboarding: safe(updateOnboarding),
+    deleteOnboarding: safe(deleteOnboarding),
+    offboardingRequests: inView(offboardingRequests),
+    createOffboarding: safe(createOffboarding),
+    approveOffboarding: decide(approveOffboarding),
+    toggleOffboardingChecklist: safe(toggleOffboardingChecklist),
     announcements,
-    addAnnouncement,
-    deleteAnnouncement,
+    addAnnouncement: safe(addAnnouncement),
+    deleteAnnouncement: safe(deleteAnnouncement),
     policies,
-    addPolicy,
-    updatePolicy,
-    uploadPolicyPdf,
-    acknowledgePolicy,
-    deletePolicy,
+    addPolicy: safe(addPolicy),
+    updatePolicy: safe(updatePolicy),
+    uploadPolicyPdf: safe(uploadPolicyPdf),
+    acknowledgePolicy: safe(acknowledgePolicy),
+    deletePolicy: safe(deletePolicy),
     notifications,
-    markAllNotificationsRead,
+    markAllNotificationsRead: safe(markAllNotificationsRead),
     celebrations,
     wishCelebration,
     salaryMode,
@@ -611,6 +862,6 @@ export function useHrmsPortal() {
     modals,
     openModal,
     closeModal,
-    resetPortalData,
+    resetPortalData: safe(resetPortalData),
   };
 }

@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config.js';
 import { createPostgresDriver, isPostgresConfigured } from './drivers/postgresDriver.js';
 import { createSqliteDriver } from './drivers/sqliteDriver.js';
 import { createHrmsStore } from './repositories/index.js';
@@ -26,7 +26,8 @@ export async function ensureDatabaseReady() {
     initPromise = (async () => {
       const driver = getActiveDriver();
       await driver.initSchema();
-      await getStore().seedIfEmpty();
+      // Two servers may fill a new database at the same moment. The second one is refused and then finds it ready.
+      await getStore().prepareData().catch(() => getStore().prepareData());
       return { ready: true, kind: driver.kind };
     })().catch((err) => {
       initPromise = null;

@@ -1,8 +1,24 @@
--- Trusent Consulting Pvt Ltd HRMS Portal
+-- Trusent Group Multi-Company HRMS Portal
 -- Local SQLite Schema (Node 24 built-in node:sqlite)
+
+CREATE TABLE IF NOT EXISTS companies (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  legal_name TEXT NOT NULL,
+  short_name TEXT NOT NULL,
+  tagline TEXT NOT NULL DEFAULT '',
+  shift TEXT NOT NULL DEFAULT 'General Shift (10:00 AM – 06:00 PM)',
+  website TEXT NOT NULL DEFAULT '',
+  office_address TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT 'Gurugram HQ',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
+  company_id TEXT,
   employee_id TEXT NOT NULL UNIQUE,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
@@ -12,11 +28,14 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   is_active INTEGER NOT NULL DEFAULT 1,
   last_login_at TEXT,
+  session_version INTEGER NOT NULL DEFAULT 1,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS employees (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   name TEXT NOT NULL,
   designation TEXT NOT NULL,
   department TEXT NOT NULL,
@@ -28,6 +47,7 @@ CREATE TABLE IF NOT EXISTS employees (
   status TEXT NOT NULL DEFAULT 'Present',
   check_in TEXT NOT NULL DEFAULT '09:30 AM',
   salary_monthly INTEGER NOT NULL DEFAULT 0,
+  joining_date TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -38,6 +58,22 @@ CREATE TABLE IF NOT EXISTS employee_profiles (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Times are milliseconds since 1970. code_hash, tries, sends: the code that is waiting. verified_*: the last confirmed pair.
+CREATE TABLE IF NOT EXISTS contact_verifications (
+  employee_id TEXT PRIMARY KEY,
+  mobile TEXT NOT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT,
+  expires_at BIGINT NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  sent_at BIGINT NOT NULL,
+  window_start BIGINT NOT NULL,
+  sends INTEGER NOT NULL DEFAULT 1,
+  verified_mobile TEXT,
+  verified_email TEXT,
+  verified_at BIGINT
+);
+
 CREATE TABLE IF NOT EXISTS punch_state (
   employee_id TEXT PRIMARY KEY,
   is_checked_in INTEGER NOT NULL DEFAULT 1,
@@ -45,6 +81,7 @@ CREATE TABLE IF NOT EXISTS punch_state (
   check_out_time TEXT,
   total_hours TEXT,
   last_punch_out TEXT,
+  punch_date TEXT,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -54,11 +91,20 @@ CREATE TABLE IF NOT EXISTS punch_logs (
   action TEXT NOT NULL,
   event_time TEXT NOT NULL,
   work_location TEXT,
+  punch_date TEXT,
+  latitude REAL,
+  longitude REAL,
+  accuracy_m REAL,
+  is_proxy INTEGER NOT NULL DEFAULT 0,
+  proxy_by_id TEXT,
+  proxy_by_name TEXT,
+  proxy_note TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS attendance_regularizations (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   employee_id TEXT NOT NULL,
   mode TEXT NOT NULL,
   mode_label TEXT NOT NULL,
@@ -72,6 +118,7 @@ CREATE TABLE IF NOT EXISTS attendance_regularizations (
 
 CREATE TABLE IF NOT EXISTS leave_balances (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   type TEXT NOT NULL,
   code TEXT NOT NULL,
   used REAL NOT NULL DEFAULT 0,
@@ -83,6 +130,7 @@ CREATE TABLE IF NOT EXISTS leave_balances (
 
 CREATE TABLE IF NOT EXISTS leave_rules (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   code TEXT NOT NULL,
   leave_type TEXT NOT NULL,
   accrual_frequency TEXT NOT NULL DEFAULT 'Monthly',
@@ -103,6 +151,7 @@ CREATE TABLE IF NOT EXISTS leave_rules (
 
 CREATE TABLE IF NOT EXISTS holidays (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   name TEXT NOT NULL,
   holiday_date TEXT NOT NULL,
   month_label TEXT NOT NULL,
@@ -115,6 +164,7 @@ CREATE TABLE IF NOT EXISTS holidays (
 
 CREATE TABLE IF NOT EXISTS leave_requests (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   employee TEXT NOT NULL,
   type TEXT NOT NULL,
   from_date TEXT NOT NULL,
@@ -125,22 +175,26 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   is_proxy INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'Pending',
   applied_on TEXT NOT NULL,
+  employee_id TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS hr_requests (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   category TEXT NOT NULL,
   subject TEXT NOT NULL,
   details TEXT NOT NULL DEFAULT '',
   priority TEXT NOT NULL DEFAULT 'Normal',
   status TEXT NOT NULL DEFAULT 'Awaiting Approval',
+  employee_id TEXT,
   created_at_label TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS reimbursements (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   title TEXT NOT NULL,
   category TEXT NOT NULL,
   purpose TEXT NOT NULL DEFAULT '',
@@ -149,11 +203,13 @@ CREATE TABLE IF NOT EXISTS reimbursements (
   amount REAL NOT NULL DEFAULT 0,
   expense_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'Pending',
+  employee_id TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS onboarding_records (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   employee_name TEXT NOT NULL,
   email TEXT NOT NULL,
   designation TEXT NOT NULL,
@@ -176,6 +232,7 @@ CREATE TABLE IF NOT EXISTS onboarding_records (
 
 CREATE TABLE IF NOT EXISTS offboarding_requests (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   employee_id TEXT NOT NULL,
   employee_name TEXT NOT NULL,
   resignation_date TEXT NOT NULL,
@@ -191,15 +248,18 @@ CREATE TABLE IF NOT EXISTS offboarding_requests (
 
 CREATE TABLE IF NOT EXISTS announcements (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   title TEXT NOT NULL,
   tag TEXT NOT NULL,
   body TEXT NOT NULL,
+  image_url TEXT,
   notice_date TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS policies (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   title TEXT NOT NULL,
   category TEXT NOT NULL,
   icon_key TEXT NOT NULL DEFAULT 'conduct',
@@ -214,6 +274,7 @@ CREATE TABLE IF NOT EXISTS policies (
 
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   title TEXT NOT NULL,
   time_label TEXT NOT NULL,
   unread INTEGER NOT NULL DEFAULT 1,
@@ -222,6 +283,30 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
   value TEXT NOT NULL DEFAULT '{}',
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- One row per employee and tax year (tax_year 2026 = April 2026 to March 2027)
+CREATE TABLE IF NOT EXISTS payroll_records (
+  employee_id TEXT NOT NULL,
+  tax_year INTEGER NOT NULL,
+  salary TEXT,
+  declaration TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (employee_id, tax_year)
+);
+
+-- Every change, query and download made in the Super Admin database console
+CREATE TABLE IF NOT EXISTS database_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  user_id TEXT NOT NULL,
+  user_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  table_name TEXT,
+  details TEXT NOT NULL DEFAULT '',
+  before_data TEXT,
+  after_data TEXT
 );

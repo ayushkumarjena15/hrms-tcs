@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildAttendanceMonth,
+  classifyLeaveType,
+  expandDateRange,
+  getMonthGridMeta,
+  parseDateToYmd,
+} from './attendanceCalendar.js';
+
+test('classifies only the 4 canonical leave types including Other custom labels', () => {
+  assert.equal(classifyLeaveType('Casual Leave').code, 'CL');
+  assert.equal(classifyLeaveType('Paternity / Special Leave').code, 'PL');
+  assert.equal(classifyLeaveType('Sick Leave').code, 'SL');
+  assert.equal(classifyLeaveType('Other').code, 'OTH');
+  assert.equal(classifyLeaveType('Other (Marriage)').code, 'OTH');
+});
+
+test('parses flexible holiday and ISO date formats without day shift', () => {
+  assert.equal(parseDateToYmd('25 Dec 2026'), '2026-12-25');
+  assert.equal(parseDateToYmd('08 Nov 2026'), '2026-11-08');
+  assert.equal(parseDateToYmd('2026-12-21'), '2026-12-21');
+  assert.deepEqual(expandDateRange('18 Nov 2026', '20 Nov 2026'), [
+    '2026-11-18',
+    '2026-11-19',
+    '2026-11-20',
+  ]);
+});
+
+test('computes real Monday-first weekday alignment across Oct–Dec 2026 and Jan 2027', () => {
+  assert.equal(getMonthGridMeta(2026, 9).leadingEmpty, 3); // Oct 1, 2026 is Thu
+  assert.equal(getMonthGridMeta(2026, 10).leadingEmpty, 6); // Nov 1, 2026 is Sun
+  assert.equal(getMonthGridMeta(2026, 11).leadingEmpty, 1); // Dec 1, 2026 is Tue
+  assert.equal(getMonthGridMeta(2027, 0).leadingEmpty, 4); // Jan 1, 2027 is Fri
+});
+
+test('overlays 4 leave types, pending vs approved, and ignores rejected requests', () => {
+  const leaveRequests = [
+    { id: 'L1', employeeId: 'EMP1001', employee: 'Ayush', type: 'Casual Leave', from: '2026-12-07', to: '2026-12-08', days: 2, status: 'Approved' },
+    { id: 'L2', employeeId: 'EMP1001', employee: 'Ayush', type: 'Paternity / Special Leave', from: '2026-12-10', to: '2026-12-10', days: 1, status: 'Pending' },
+    { id: 'L3', employeeId: 'EMP1001', employee: 'Ayush', type: 'Sick Leave', from: '2026-12-15', to: '2026-12-15', days: 1, status: 'Approved' },
+    { id: 'L4', employeeId: 'EMP1001', employee: 'Ayush', type: 'Other (Marriage)', from: '2026-12-21', to: '2026-12-22', days: 2, status: 'Pending' },
+    { id: 'L5', employeeId: 'EMP1001', employee: 'Ayush', type: 'Casual Leave', from: '2026-12-16', to: '2026-12-16', days: 1, status: 'Rejected' },
+    { id: 'L6', employeeId: 'EMP1002', employee: 'Siddharth', type: 'Other', from: '2026-12-23', to: '2026-12-23', days: 1, status: 'Approved' },
+  ];
+
+  const personalCal = buildAttendanceMonth({
+    monthKey: '2026-12',
+    todayYmd: '2026-12-25',
+    cityScope: 'Gurugram',
+    currentEmployeeId: 'EMP1001',
+    personaName: 'Ayush',
+    includeAllTeam: false,
+    leaveRequests,
+  });
+
+  assert.equal(personalCal.days[6].status, 'leave-cl'); // 7 Dec
+  assert.equal(personalCal.days[6].isPendingLeave, false);
+  assert.equal(personalCal.days[9].status, 'leave-pl'); // 10 Dec
+  assert.equal(personalCal.days[9].isPendingLeave, true);
+  assert.equal(personalCal.days[14].status, 'leave-sl'); // 15 Dec
+  assert.equal(personalCal.days[15].status, 'present'); // 16 Dec Rejected ignored
+  assert.equal(personalCal.days[20].status, 'leave-oth'); // 21 Dec Other (Marriage)
+  assert.equal(personalCal.days[22].status, 'present'); // 23 Dec belongs to Siddharth, hidden in personal view
+  assert.deepEqual(personalCal.stats.leaveByType, { CL: 2, PL: 1, SL: 1, OTH: 2 });
+
+  const teamCal = buildAttendanceMonth({
+    monthKey: '2026-12',
+    todayYmd: '2026-12-25',
+    currentEmployeeId: 'EMP1001',
+    includeAllTeam: true,
+    leaveRequests,
+  });
+  assert.equal(teamCal.days[22].status, 'leave-oth');
+  assert.equal(teamCal.days[22].primaryLeave.employee, 'Siddharth');
+});
+
+test('overlays fixed/optional holidays by city and keeps professional days as open working days', () => {
+  const holidays = [
+    { id: 'h-xmas', name: 'Christmas Day', date: '25 Dec 2026', city: 'All Cities', type: 'Fixed' },
+    { id: 'h-blr', name: 'Kannada Rajyotsava', date: '01 Dec 2026', city: 'Bengaluru', type: 'Fixed' },
+    { id: 'h-pro', name: 'Engineering Appreciation Day', date: '18 Dec 2026', city: 'All Cities', type: 'Professional' },
+  ];
+
+  const gurugramCal = buildAttendanceMonth({
+    monthKey: '2026-12',
+    todayYmd: '2026-12-25',
+    cityScope: 'Gurugram',
+    holidays,
+  });
+
+  assert.equal(gurugramCal.days[24].status, 'holiday'); // 25 Dec Christmas
+  assert.equal(gurugramCal.days[24].holiday.name, 'Christmas Day');
+  assert.equal(gurugramCal.days[0].status, 'present'); // Bengaluru-only Dec 1 is not Gurugram off
+  assert.equal(gurugramCal.days[17].status, 'present'); // Professional day keeps office open
+  assert.equal(gurugramCal.days[17].professionalList.length, 1);
+
+  const blrCal = buildAttendanceMonth({
+    monthKey: '2026-12',
+    todayYmd: '2026-12-25',
+    cityScope: 'Bengaluru',
+    holidays,
+  });
+  assert.equal(blrCal.days[0].status, 'holiday');
+});
+
+test('applies live punches and approved regularizations over baseline days', () => {
+  const cal = buildAttendanceMonth({
+    monthKey: '2026-10',
+    todayYmd: '2026-12-25',
+    cityScope: 'Gurugram',
+    currentEmployeeId: 'EMP1001',
+    regularizations: [
+      { id: 'REG-1', employeeId: 'EMP1001', dates: ['2026-10-26'], session: 'Full Day', status: 'Approved' },
+    ],
+    punchLogs: [
+      { employeeId: 'EMP1001', action: 'Check-In', time: '10:30 AM', punchDate: '2026-10-22' },
+      { employeeId: 'EMP1001', action: 'Check-Out', time: '06:30 PM', punchDate: '2026-10-22' },
+      { employeeId: 'EMP1001', action: 'Check-In', time: '09:30 AM', punchDate: '2026-10-23', isProxy: true, proxyByName: 'Arvind Mohanty' },
+      { employeeId: 'EMP1001', action: 'Check-Out', time: '06:30 PM', punchDate: '2026-10-23', isProxy: true, proxyByName: 'Arvind Mohanty' },
+    ],
+  });
+
+  assert.equal(cal.days[25].status, 'present'); // 26 Oct regularized
+  assert.equal(cal.days[21].status, 'late'); // 22 Oct checked in at 10:30 AM
+  assert.equal(cal.days[21].hours, '8h 00m');
+  assert.equal(cal.days[22].status, 'present'); // 23 Oct proxy punch
+  assert.equal(cal.days[22].hours, '9h 00m');
+  assert.ok(cal.days[22].note.includes('Proxy (Arvind Mohanty)'));
+});

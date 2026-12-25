@@ -8,5 +8,8 @@ server/data/
 *.db-shm
 .env
 server/.env
+.env.*
+!.env.example
 client/.env
 *.log
+.vercel

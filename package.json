@@ -4,7 +4,11 @@
   "private": true,
   "description": "Trusent Consulting HRMS Portal (React Vite Frontend + Express + PostgreSQL / Supabase Backend)",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "node scripts/dev.mjs",
+    "dev:live": "node scripts/dev.mjs --live",
+    "connect-supabase": "npm --prefix server run connect-supabase",
+    "connect-email": "npm --prefix server run connect-email --",
     "server": "npm --prefix server run dev",
     "client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",

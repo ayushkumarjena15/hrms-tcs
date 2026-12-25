@@ -1,9 +1,10 @@
-import 'dotenv/config';
+import { assertSafeConfig } from '../config.js';
 import { closeDatabase, ensureDatabaseReady, getStore } from './pool.js';
 
 const shouldReset = process.argv.includes('--reset');
 
 async function main() {
+  assertSafeConfig();
   await ensureDatabaseReady();
 
   if (shouldReset) {

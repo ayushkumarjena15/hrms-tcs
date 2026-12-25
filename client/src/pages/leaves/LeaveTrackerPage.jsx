@@ -12,10 +12,12 @@ import {
   Scale,
   ShieldCheck,
   Trash2,
+  Undo2,
   UserPlus,
   XCircle,
 } from 'lucide-react';
 import { HolidayIcon } from '../../components/layout/BrandAssets';
+import { holidayType, holidayWeekday, isPastHoliday } from '../../utils/holidays';
 import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
 
 export default function LeaveTrackerPage({
@@ -38,9 +40,12 @@ export default function LeaveTrackerPage({
   onApplyProxyLeave,
   onUpdateLeaveStatus,
   onDeleteLeaveRequest,
+  currentEmployeeId = '',
+  onWithdrawLeave,
 }) {
+  const [withdrawingId, setWithdrawingId] = useState('');
   const isAdmin = isAdminRole(personaKey);
-  const isApprover = isApproverRole(personaKey);
+  const isApprover = isApproverRole(personaKey) && Boolean(onUpdateLeaveStatus);
 
   // Admin defaults to 'all' (everything—balances, rules editor, approvals, holidays—shown logically on one Admin page)
   const [tab, setTab] = useState(
@@ -84,6 +89,7 @@ export default function LeaveTrackerPage({
   // Holiday Calendar Filter & Admin Add Form (Integrated on Same Admin Page)
   const [holTypeTab, setHolTypeTab] = useState('All'); // 'All' shows all fixed+optional across all cities when selected
   const [holCityFilter, setHolCityFilter] = useState('All Cities');
+  const [holMonth, setHolMonth] = useState('All');
   const [showAddHol, setShowAddHol] = useState(false);
   const [newHol, setNewHol] = useState({
     name: '',
@@ -97,8 +103,8 @@ export default function LeaveTrackerPage({
 
   // Admin Proxy Leave State
   const [proxyForm, setProxyForm] = useState({
-    reporteeName: employees[1]?.name || 'Siddharth Roy',
-    type: 'Earned Leave',
+    employeeId: employees[0]?.id || '',
+    type: 'Casual Leave',
     from: '2026-12-28',
     to: '2026-12-30',
     days: 3,
@@ -171,13 +177,16 @@ export default function LeaveTrackerPage({
   const handleSelectAllHolidays = () => {
     setHolTypeTab('All');
     setHolCityFilter('All Cities');
+    setHolMonth('All');
   };
+  const holidayMonths = [...new Set(holidays.map((h) => h.date.slice(3)))].sort((a, b) => Date.parse(`1 ${a}`) - Date.parse(`1 ${b}`));
 
   const filteredHolidays = holidays.filter((h) => {
     const matchType = holTypeTab === 'All' || h.type === holTypeTab;
     const matchCity =
       holCityFilter === 'All Cities' || h.city === holCityFilter || h.city === 'All Cities';
-    return matchType && matchCity;
+    const matchMonth = holMonth === 'All' || h.date.slice(3) === holMonth;
+    return matchType && matchCity && matchMonth;
   });
 
   const handleSaveEditedRule = (e) => {
@@ -196,7 +205,8 @@ export default function LeaveTrackerPage({
   const handleHolidayCreate = (e) => {
     e.preventDefault();
     if (!newHol.name.trim()) return;
-    onAddHoliday?.(newHol);
+    const month = new Date(newHol.date).toLocaleDateString('en-IN', { month: 'long' });
+    onAddHoliday?.({ ...newHol, month });
     setNewHol({ ...newHol, name: '' });
     setShowAddHol(false);
   };
@@ -231,7 +241,7 @@ export default function LeaveTrackerPage({
   const showBalancesAndApprovals = tab === 'all' || tab === 'overview';
   const showRulesAndLabour = tab === 'all' || tab === 'rules';
   const showHolidays = tab === 'all' || tab === 'holidays';
-  const showProxy = tab === 'all' || tab === 'proxy';
+  const showProxy = Boolean(onApplyProxyLeave) && (tab === 'all' || tab === 'proxy');
 
   const excessSimulation = Math.max(
     0,
@@ -244,7 +254,7 @@ export default function LeaveTrackerPage({
         <div>
           <h2>{isAdmin ? 'Admin Leave Governance, Policy Engine & Holiday Calendar' : 'Leave Tracker & Location Holidays'}</h2>
           <p>
-            Earned Leave Credits, Carry Forward, Taken &amp; Left Balances, Jan 1st / Mid-Year Pro-Rata, Sick Leave, Max Accumulation Auto-Lapse, Central/State Clauses &amp; Holidays.
+            Casual, Paternity / Special, Sick &amp; Other Leave Credits, Carry Forward, Taken &amp; Left Balances, Jan 1st / Mid-Year Pro-Rata, Auto-Lapse, Central/State Clauses &amp; Holidays.
           </p>
         </div>
         <div className="module-actions-row">
@@ -279,7 +289,7 @@ export default function LeaveTrackerPage({
             >
               Holiday Calendar ({holidays.length})
             </button>
-            {isAdmin && (
+            {isAdmin && onApplyProxyLeave && (
               <button
                 type="button"
                 className={tab === 'proxy' ? 'subtab-btn active' : 'subtab-btn'}
@@ -332,60 +342,6 @@ export default function LeaveTrackerPage({
                 </div>
               );
             })}
-          </div>
-
-          {/* Complete Summary Breakdown of How Leaves Are Credited, Carry Forwarded, Taken, Left & Lapsed */}
-          <div className="hrms-card">
-            <div className="card-head">
-              <h3>Leave Balance, Credit &amp; Carry-Forward Summary Sheet</h3>
-              <span className="pill-blue-soft">Full Entitlement Ledger</span>
-            </div>
-            <div className="table-scroll-wrap">
-              <table className="hrms-table">
-                <thead>
-                  <tr>
-                    <th>Leave Category</th>
-                    <th>How Credited</th>
-                    <th>Credited</th>
-                    <th>Carry Forwarded</th>
-                    <th>Taken</th>
-                    <th>Left</th>
-                    <th>Max Accumulation &amp; Auto-Lapse</th>
-                    <th>Auto-Lapsed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leaveBalances.map((lv) => {
-                    const matchedRule = leaveRules.find(
-                      (r) =>
-                        r.code === lv.code ||
-                        lv.type.toLowerCase().includes(r.leaveType.toLowerCase())
-                    );
-                    const left = Math.max(
-                      0,
-                      Number(lv.total) + Number(lv.carryForward || 0) - Number(lv.used)
-                    );
-                    return (
-                      <tr key={lv.id}>
-                        <td><strong>{lv.type} ({lv.code})</strong></td>
-                        <td>{matchedRule ? `${matchedRule.accrualFrequency} · ${getCycleCreditLabel(matchedRule)}` : 'Annual Grant'}</td>
-                        <td><strong>{lv.total}d</strong></td>
-                        <td><strong>{lv.carryForward || 0}d</strong> (Max CF: {matchedRule?.carryForwardLimit ?? 0}d)</td>
-                        <td>{lv.used}d</td>
-                        <td><strong className="txt-green">{left.toFixed(1)}d</strong></td>
-                        <td>
-                          Cap {matchedRule?.maxAccumulation ?? 30}d ·{' '}
-                          <span className={matchedRule?.autoLapse !== false ? 'pill-green' : 'pill-slate'}>
-                            {matchedRule?.autoLapse !== false ? 'Auto-Lapse ON' : 'No Lapse'}
-                          </span>
-                        </td>
-                        <td><strong className="txt-red">{lv.lapsed || 0}d</strong></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
           </div>
 
           {/* ADMIN-ONLY ADD/DELETE LEAVE APPROVAL STAGES + LEAVE REQUESTS TABLE */}
@@ -480,11 +436,38 @@ export default function LeaveTrackerPage({
                               ? 'pill-green'
                               : req.status === 'Rejected'
                               ? 'pill-red'
+                              : req.status === 'Withdrawn'
+                              ? 'pill-slate'
                               : 'pill-amber'
                           }
                         >
                           {req.status}
                         </span>
+                        {req.status === 'Pending' && req.employeeId === currentEmployeeId && (
+                          <div className="action-btn-group leave-withdraw">
+                            {withdrawingId === req.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn-xs btn-reject"
+                                  onClick={() => {
+                                    setWithdrawingId('');
+                                    onWithdrawLeave?.(req.id);
+                                  }}
+                                >
+                                  Yes, withdraw
+                                </button>
+                                <button type="button" className="btn-outline btn-xs" onClick={() => setWithdrawingId('')}>
+                                  Keep it
+                                </button>
+                              </>
+                            ) : (
+                              <button type="button" className="btn-outline btn-xs" onClick={() => setWithdrawingId(req.id)}>
+                                <Undo2 size={12} /> Withdraw
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                       {(isApprover || isAdmin) && (
                         <td>
@@ -829,9 +812,17 @@ export default function LeaveTrackerPage({
                   <button
                     type="button"
                     className="btn-primary btn-xs-pad"
-                    onClick={() => onRunAutoLapse?.('el', editRuleDraft?.maxAccumulation || 30)}
+                    onClick={() => {
+                      const targetBal =
+                        leaveBalances.find(
+                          (b) =>
+                            b.code === editRuleDraft?.code ||
+                            editRuleDraft?.leaveType?.toLowerCase().includes(b.type.toLowerCase())
+                        ) || leaveBalances[0];
+                      if (targetBal) onRunAutoLapse?.(targetBal.id, editRuleDraft?.maxAccumulation || 30);
+                    }}
                   >
-                    <RefreshCw size={13} /> Execute EL Auto-Lapse Now
+                    <RefreshCw size={13} /> Execute {editRuleDraft?.code || leaveBalances[0]?.code || ''} Auto-Lapse Now
                   </button>
                 </div>
               </div>
@@ -925,6 +916,7 @@ export default function LeaveTrackerPage({
             <div className="card-head-actions">
               <span className="legend-dot-pill fixed">Fixed Holiday (Green)</span>
               <span className="legend-dot-pill optional">Optional Holiday (Amber)</span>
+              <span className="legend-dot-pill blue">Professional Day, office open (Blue)</span>
               {isAdmin && (
                 <button type="button" className="btn-primary btn-xs-pad" onClick={() => setShowAddHol((v) => !v)}>
                   <Plus size={13} /> Add Holiday
@@ -956,6 +948,13 @@ export default function LeaveTrackerPage({
               >
                 Optional ({holidays.filter((h) => h.type === 'Optional').length})
               </button>
+              <button
+                type="button"
+                className={holTypeTab === 'Professional' ? 'chip active' : 'chip'}
+                onClick={() => setHolTypeTab('Professional')}
+              >
+                Professional days ({holidays.filter((h) => h.type === 'Professional').length})
+              </button>
             </div>
             <label className="hol-city-label">
               <MapPin size={14} /> Location City:
@@ -964,6 +963,13 @@ export default function LeaveTrackerPage({
                 <option value="Gurugram">Gurugram (Haryana)</option>
                 <option value="Bengaluru">Bengaluru (Karnataka)</option>
                 <option value="Mumbai">Mumbai (Maharashtra)</option>
+              </select>
+            </label>
+            <label className="hol-city-label">
+              <CalendarDays size={14} /> Month:
+              <select value={holMonth} onChange={(e) => setHolMonth(e.target.value)}>
+                <option value="All">All months</option>
+                {holidayMonths.map((month) => <option key={month}>{month}</option>)}
               </select>
             </label>
           </div>
@@ -986,6 +992,8 @@ export default function LeaveTrackerPage({
                   <input
                     type="text"
                     placeholder="15 Aug 2027"
+                    pattern="[0-3][0-9] (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) 20[0-9]{2}"
+                    title="Write the date like 15 Aug 2027"
                     value={newHol.date}
                     onChange={(e) => setNewHol({ ...newHol, date: e.target.value })}
                     required
@@ -1005,6 +1013,7 @@ export default function LeaveTrackerPage({
                   <select value={newHol.type} onChange={(e) => setNewHol({ ...newHol, type: e.target.value })}>
                     <option value="Fixed">Fixed Mandatory Holiday</option>
                     <option value="Optional">Optional Holiday</option>
+                    <option value="Professional">Professional Day (office open)</option>
                   </select>
                 </label>
                 <label>
@@ -1028,15 +1037,17 @@ export default function LeaveTrackerPage({
             </form>
           )}
 
+          <p className="muted-sm">Eid, Muharram and Milad dates depend on the moon and may move by a day.</p>
+          {filteredHolidays.length === 0 && <p className="muted-sm">No holidays match these filters.</p>}
           <div className="holiday-cards-grid">
             {filteredHolidays.map((h) => (
-              <div key={h.id} className={`holiday-full-card hrms-card ${h.type === 'Optional' ? 'hol-optional' : 'hol-fixed'}`}>
+              <div key={h.id} className={`holiday-full-card hrms-card ${holidayType(h).card} ${isPastHoliday(h) ? 'hol-past' : ''}`}>
                 <HolidayIcon type={h.icon} size={26} />
                 <div className="holiday-full-info">
-                  <div className="holiday-full-date">{h.date}</div>
+                  <div className="holiday-full-date">{h.date} · {holidayWeekday(h)}</div>
                   <h4>{h.name}</h4>
                   <div className="holiday-full-badges">
-                    <span className={h.type === 'Optional' ? 'pill-amber' : 'pill-green-soft'}>{h.type}</span>
+                    <span className={holidayType(h).pill}>{holidayType(h).label}</span>
                     <span className="pill-blue-soft">{h.city}</span>
                   </div>
                   <small className="muted-xs">{h.govtClause}</small>
@@ -1071,11 +1082,11 @@ export default function LeaveTrackerPage({
               <label>
                 Select Reportee Name
                 <select
-                  value={proxyForm.reporteeName}
-                  onChange={(e) => setProxyForm({ ...proxyForm, reporteeName: e.target.value })}
+                  value={proxyForm.employeeId}
+                  onChange={(e) => setProxyForm({ ...proxyForm, employeeId: e.target.value })}
                 >
                   {employees.map((emp) => (
-                    <option key={emp.id} value={emp.name}>
+                    <option key={emp.id} value={emp.id}>
                       {emp.name} ({emp.id} · {emp.city || emp.location})
                     </option>
                   ))}
@@ -1087,9 +1098,19 @@ export default function LeaveTrackerPage({
                   value={proxyForm.type}
                   onChange={(e) => setProxyForm({ ...proxyForm, type: e.target.value })}
                 >
-                  <option>Earned Leave</option>
-                  <option>Casual Leave</option>
-                  <option>Sick Leave</option>
+                  {[
+                    ...new Set([
+                      ...leaveBalances.map((lv) => lv.type),
+                      'Casual Leave',
+                      'Paternity / Special Leave',
+                      'Sick Leave',
+                      'Other',
+                    ]),
+                  ].map((leaveTypeName) => (
+                    <option key={leaveTypeName} value={leaveTypeName}>
+                      {leaveTypeName}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -1119,7 +1140,7 @@ export default function LeaveTrackerPage({
             </label>
             <div>
               <button type="submit" className="btn-primary">
-                <ShieldCheck size={15} /> Log Approved Proxy Leave for {proxyForm.reporteeName}
+                <ShieldCheck size={15} /> Log Approved Proxy Leave for {employees.find((emp) => emp.id === proxyForm.employeeId)?.name}
               </button>
             </div>
           </form>

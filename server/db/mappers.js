@@ -1,3 +1,5 @@
+import { placeName, UNKNOWN_PLACE } from '../utils/placeName.js';
+
 export function parseJsonSafe(val, fallback) {
   if (val === null || val === undefined) return fallback;
   if (typeof val === 'string') {
@@ -8,6 +10,15 @@ export function parseJsonSafe(val, fallback) {
     }
   }
   return val;
+}
+
+export function getTodayDateKey(offsetDays = 0) {
+  const d = new Date();
+  if (offsetDays) d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 export function formatTodayDisplay() {
@@ -30,10 +41,28 @@ export function computeNextPrefixedId(rows, prefix, minBase) {
   return `${prefix}${maxNum + 1}`;
 }
 
+export function mapCompanyRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    legalName: row.legal_name,
+    shortName: row.short_name,
+    tagline: row.tagline || '',
+    shift: row.shift || 'General Shift (10:00 AM – 06:00 PM)',
+    website: row.website || '',
+    officeAddress: row.office_address || '',
+    location: row.location || '',
+    isActive: row.is_active === undefined ? true : Boolean(row.is_active),
+  };
+}
+
 export function mapUserRow(row) {
   if (!row) return null;
   return {
     id: row.id,
+    companyId: row.company_id || null,
     employeeId: row.employee_id,
     email: row.email,
     name: row.name,
@@ -41,41 +70,114 @@ export function mapUserRow(row) {
     designation: row.designation,
     department: row.department,
     isActive: Boolean(row.is_active),
+    mustChangePassword: Boolean(row.must_change_password),
     lastLoginAt: row.last_login_at || null,
+    createdAt: row.created_at || null,
   };
 }
 
 export function mapEmployeeRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     name: row.name,
     designation: row.designation,
     department: row.department,
     location: row.location,
     city: row.city || 'Gurugram',
     employmentType: row.employment_type || 'Full-Time Employee',
-    reportingManagerId: row.reporting_manager_id || 'EMP1006',
+    reportingManagerId: row.reporting_manager_id || null,
     email: row.email,
     status: row.status,
     checkIn: row.check_in,
     salaryMonthly: Number(row.salary_monthly || 0),
+    joiningDate: row.joining_date || null,
+    createdAt: row.created_at || null,
   };
 }
 
-export function mapPunchStateRow(row) {
-  if (!row) return null;
+export function mapPunchLogRow(row) {
   return {
-    isCheckedIn: Boolean(row.is_checked_in),
+    id: row.id,
+    employeeId: row.employee_id,
+    action: row.action,
+    time: row.event_time,
+    // The first punches with a position were saved without a name.
+    location:
+      row.work_location === 'Device location'
+        ? placeName(row.latitude, row.longitude) || UNKNOWN_PLACE
+        : row.work_location || 'Gurugram Office',
+    punchDate: row.punch_date || null,
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
+    accuracy: row.accuracy_m ?? null,
+    isProxy: Boolean(row.is_proxy),
+    proxyById: row.proxy_by_id || null,
+    proxyByName: row.proxy_by_name || null,
+    proxyNote: row.proxy_note || '',
+  };
+}
+
+export function mapPunchStateRow(row, today = getTodayDateKey()) {
+  if (!row) {
+    return {
+      isCheckedIn: false,
+      checkInTime: null,
+      checkOutTime: null,
+      totalHours: '00h 00m',
+      lastPunchOut: null,
+      punchDate: today,
+      hasPunchedInToday: false,
+      hasPunchedOutToday: false,
+      canPunchIn: true,
+      canPunchOut: false,
+      dailyLimitReached: false,
+    };
+  }
+
+  const isToday = row.punch_date === today;
+  if (!isToday) {
+    const prevOut =
+      row.last_punch_out ||
+      (row.check_out_time ? `${row.check_out_time} (${row.punch_date || 'Previous'})` : null);
+    return {
+      isCheckedIn: false,
+      checkInTime: null,
+      checkOutTime: null,
+      totalHours: '00h 00m',
+      lastPunchOut: prevOut,
+      punchDate: today,
+      hasPunchedInToday: false,
+      hasPunchedOutToday: false,
+      canPunchIn: true,
+      canPunchOut: false,
+      dailyLimitReached: false,
+    };
+  }
+
+  const hasPunchedInToday = Boolean(row.check_in_time);
+  const hasPunchedOutToday = Boolean(row.check_out_time);
+  const isCheckedIn = hasPunchedInToday && !hasPunchedOutToday && Boolean(row.is_checked_in);
+
+  return {
+    isCheckedIn,
     checkInTime: row.check_in_time,
     checkOutTime: row.check_out_time,
-    totalHours: row.total_hours,
+    totalHours: row.total_hours || '00h 00m',
     lastPunchOut: row.last_punch_out,
+    punchDate: row.punch_date,
+    hasPunchedInToday,
+    hasPunchedOutToday,
+    canPunchIn: !hasPunchedInToday,
+    canPunchOut: hasPunchedInToday && !hasPunchedOutToday,
+    dailyLimitReached: hasPunchedInToday && hasPunchedOutToday,
   };
 }
 
 export function mapRegularizationRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     employeeId: row.employee_id,
     mode: row.mode,
     modeLabel: row.mode_label,
@@ -90,6 +192,7 @@ export function mapRegularizationRow(row) {
 export function mapLeaveBalanceRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     type: row.type,
     code: row.code,
     used: Number(row.used),
@@ -103,6 +206,7 @@ export function mapLeaveBalanceRow(row) {
 export function mapLeaveRuleRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     code: row.code,
     leaveType: row.leave_type,
     accrualFrequency: row.accrual_frequency,
@@ -124,6 +228,7 @@ export function mapLeaveRuleRow(row) {
 export function mapHolidayRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     name: row.name,
     date: row.holiday_date,
     month: row.month_label,
@@ -137,6 +242,8 @@ export function mapHolidayRow(row) {
 export function mapLeaveRequestRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
+    employeeId: row.employee_id || null,
     employee: row.employee,
     type: row.type,
     from: row.from_date,
@@ -153,6 +260,8 @@ export function mapLeaveRequestRow(row) {
 export function mapHrRequestRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
+    employeeId: row.employee_id || null,
     category: row.category,
     subject: row.subject,
     details: row.details || '',
@@ -165,6 +274,8 @@ export function mapHrRequestRow(row) {
 export function mapReimbursementRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
+    employeeId: row.employee_id || null,
     title: row.title,
     category: row.category,
     purpose: row.purpose || '',
@@ -179,6 +290,7 @@ export function mapReimbursementRow(row) {
 export function mapOnboardingRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     employeeName: row.employee_name,
     email: row.email,
     designation: row.designation,
@@ -202,6 +314,7 @@ export function mapOnboardingRow(row) {
 export function mapOffboardingRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     employeeId: row.employee_id,
     employeeName: row.employee_name,
     resignationDate: row.resignation_date,
@@ -218,9 +331,11 @@ export function mapOffboardingRow(row) {
 export function mapAnnouncementRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     title: row.title,
     tag: row.tag,
     body: row.body,
+    imageUrl: row.image_url || '',
     date: row.notice_date,
   };
 }
@@ -228,6 +343,7 @@ export function mapAnnouncementRow(row) {
 export function mapPolicyRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     title: row.title,
     category: row.category,
     iconKey: row.icon_key,
@@ -243,6 +359,7 @@ export function mapPolicyRow(row) {
 export function mapNotificationRow(row) {
   return {
     id: row.id,
+    companyId: row.company_id || 'cmp-trusent',
     title: row.title,
     time: row.time_label,
     unread: Boolean(row.unread),

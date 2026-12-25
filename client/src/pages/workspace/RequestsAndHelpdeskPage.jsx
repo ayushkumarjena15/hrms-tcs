@@ -20,7 +20,7 @@ export function RequestsView({
   onOpenRaiseRequest,
   onResolveRequest,
 }) {
-  const isApprover = isApproverRole(personaKey);
+  const isApprover = isApproverRole(personaKey) && Boolean(onResolveRequest);
   const [catFilter, setCatFilter] = useState('All');
 
   const categories = ['All', 'Grievance', 'Laptop / IT Asset', 'ID Card Replacement', 'Address Proof Letter'];
@@ -52,7 +52,7 @@ export function RequestsView({
           <Laptop size={18} className="txt-blue" />
           <div>
             <strong>Laptop / IT Asset Issue</strong>
-            <span>Routed to Operations Admin</span>
+            <span>Routed to HR Admin</span>
           </div>
         </button>
         <button type="button" className="req-cat-tile" onClick={onOpenRaiseRequest}>
@@ -199,7 +199,7 @@ export function HelpDeskView({
       actionType = 'nav-digital-id';
     } else if (lower.includes('offboard') || lower.includes('resign')) {
       reply =
-        'Offboarding requires 4 sequential approval levels: L1 Reporting Manager -> L2 Operations Admin (Assets) -> L3 HR Admin (Exit/Encashment) -> L4 Super Admin / Finance.';
+        'Offboarding requires 2 approval levels: L1 Reporting Manager -> L2 HR Admin (Assets, Exit, Encashment & Final Settlement).';
       actionLabel = 'Open Offboarding Workflow';
       actionType = 'nav-offboarding';
     } else {
@@ -273,7 +273,7 @@ export function HelpDeskView({
                 Security &amp; Mobile Downloads
               </button>
               <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Offboarding approval levels?')}>
-                Exit 4-Level Flow
+                Exit 2-Level Flow
               </button>
             </div>
           </div>

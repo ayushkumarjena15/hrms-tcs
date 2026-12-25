@@ -5,6 +5,8 @@ import {
   CalendarDays,
   CheckCircle2,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   Settings2,
@@ -14,6 +16,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { RocketWorkspaceArt } from '../../components/layout/BrandAssets';
+import { ProxyAttendancePanel } from '../../components/attendance/ProxyAttendancePanel';
+import PunchPlace from '../../components/attendance/PunchPlace';
 import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
 import {
   ATTENDANCE_CALENDAR_OCT,
@@ -22,6 +26,17 @@ import {
   OCTOBER_2026_DAYS,
   WEEKLY_ATTENDANCE_BARS,
 } from '../../data/mockHrmsData';
+import {
+  buildAttendanceMonth,
+  formatMonthKey,
+  getTodayYmd,
+  LEAVE_TYPE_META,
+  LEAVE_TYPE_ORDER,
+  shiftMonthKey,
+} from '../../utils/attendanceCalendar';
+
+const MIN_CAL_MONTH = '2026-08';
+const MAX_CAL_MONTH = '2027-12';
 
 const ALL_CITIES = ['Gurugram', 'Bengaluru', 'Mumbai'];
 
@@ -42,21 +57,34 @@ function formatShortIsoDate(isoDate) {
   });
 }
 
-function dayTileClass(status) {
-  if (status === 'present') return 'present';
-  if (status === 'late') return 'late';
-  if (status === 'absent') return 'absent';
-  if (status === 'leave') return 'leave';
-  if (status === 'holiday') return 'holiday';
-  return 'weeklyOff';
+function formatCalStatusLabel(cell) {
+  if (!cell) return '—';
+  if (cell.leaveMeta) {
+    const label = cell.primaryLeave?.displayType || cell.leaveMeta.label;
+    return `${label} (${cell.primaryLeave?.status || 'Pending'})`;
+  }
+  if (cell.status === 'holiday') return cell.holiday?.type ? `${cell.holiday.type} Holiday` : 'Holiday';
+  if (cell.status === 'weeklyOff') return 'Weekly Off';
+  if (cell.status === 'upcoming') return 'Scheduled Working Day';
+  return cell.status;
 }
 
 export default function AttendancePage({
   activeSub = '',
   personaKey = 'employee',
+  currentEmployeeId = '',
+  personaName = '',
+  personaCity = '',
+  activeCompany,
+  employees = [],
+  holidays = [],
+  leaveRequests = [],
   punchState,
   punchLogs = [],
+  teamPunches = [],
+  isPunching = false,
   onTogglePunch,
+  onProxyPunch,
   attendanceConfig = {
     regularizationEnabled: true,
     allowSingle: true,
@@ -71,8 +99,15 @@ export default function AttendancePage({
   onUpdateRegularizationStatus,
   onDeleteRegularization,
 }) {
+  const company = activeCompany || COMPANY;
   const isAdmin = isAdminRole(personaKey);
-  const isApprover = isApproverRole(personaKey);
+  const isApprover = isApproverRole(personaKey) && Boolean(onUpdateRegularizationStatus);
+  const canTakeProxyAttendance = (personaKey === 'manager' || personaKey === 'hr_admin') && Boolean(onProxyPunch);
+
+  const hasPunchedInToday = punchState?.hasPunchedInToday ?? Boolean(punchState?.checkInTime);
+  const hasPunchedOutToday = punchState?.hasPunchedOutToday ?? Boolean(punchState?.checkOutTime);
+  const canPunchOut = punchState?.canPunchOut ?? (hasPunchedInToday && !hasPunchedOutToday);
+  const dailyLimitReached = punchState?.dailyLimitReached ?? (hasPunchedInToday && hasPunchedOutToday);
 
   const [tab, setTab] = useState(activeSub === 'view-all' ? 'view-all' : 'overview');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -91,7 +126,60 @@ export default function AttendancePage({
     });
     return map;
   });
-  const [selectedCalDay, setSelectedCalDay] = useState(ATTENDANCE_CALENDAR_OCT[27]);
+  const now = new Date();
+  const currentMonthKey = formatMonthKey(now.getFullYear(), now.getMonth());
+  const todayYmd = getTodayYmd(now);
+  const [calMonthKey, setCalMonthKey] = useState(() => formatMonthKey(new Date().getFullYear(), new Date().getMonth()));
+  const [selectedCalDayNum, setSelectedCalDayNum] = useState(() => new Date().getDate());
+  const [calendarScope, setCalendarScope] = useState(() => (isApprover ? 'team' : 'personal'));
+
+  useEffect(() => {
+    setCalendarScope(isApprover ? 'team' : 'personal');
+  }, [isApprover]);
+
+  const fullCalendar = buildAttendanceMonth({
+    monthKey: calMonthKey,
+    todayYmd,
+    holidays,
+    cityScope: personaCity || company.location || '',
+    leaveRequests,
+    currentEmployeeId,
+    personaName,
+    includeAllTeam: isApprover && calendarScope === 'team',
+    punchLogs,
+    punchState,
+    regularizations,
+    octSeed: ATTENDANCE_CALENDAR_OCT,
+  });
+
+  const selectedCalDay =
+    fullCalendar.days.find((d) => d.day === Math.min(selectedCalDayNum, fullCalendar.meta.daysCount)) ||
+    fullCalendar.days[0];
+
+  const handleCalMonthChange = (nextKey) => {
+    if (nextKey < MIN_CAL_MONTH || nextKey > MAX_CAL_MONTH) return;
+    setCalMonthKey(nextKey);
+    if (nextKey === currentMonthKey) {
+      setSelectedCalDayNum(now.getDate());
+    } else {
+      const preview = buildAttendanceMonth({
+        monthKey: nextKey,
+        todayYmd,
+        holidays,
+        cityScope: personaCity || company.location || '',
+        leaveRequests,
+        currentEmployeeId,
+        personaName,
+        includeAllTeam: isApprover && calendarScope === 'team',
+        punchLogs,
+        punchState,
+        regularizations,
+        octSeed: ATTENDANCE_CALENDAR_OCT,
+      });
+      const highlight = preview.days.find((d) => d.status.startsWith('leave-') || d.status === 'holiday');
+      setSelectedCalDayNum(highlight?.day || 1);
+    }
+  };
 
   // Regularization form state
   const [regMode, setRegMode] = useState('single');
@@ -202,7 +290,7 @@ export default function AttendancePage({
       <div className="module-header">
         <div>
           <h2>Attendance, Regularization &amp; Multi-City Logs</h2>
-          <p>{COMPANY.shift} · {COMPANY.officeAddress}</p>
+          <p>{company.shift} · {company.officeAddress}</p>
         </div>
         <div className="tab-pills">
           <button
@@ -229,7 +317,7 @@ export default function AttendancePage({
             <div className="checkin-hero-left">
               <div className="hero-date-row">
                 <strong>Active Attendance Shift</strong>
-                <span className="pill-blue-soft">{COMPANY.shift}</span>
+                <span className="pill-blue-soft">{company.shift}</span>
                 <span className={attendanceConfig.regularizationEnabled ? 'pill-green' : 'pill-red'}>
                   {attendanceConfig.regularizationEnabled
                     ? `Regularization ON (${attendanceConfig.maxWindowHours || 48}h)`
@@ -253,13 +341,20 @@ export default function AttendancePage({
               <div className="dark-pill-bar">
                 <button
                   type="button"
-                  className={`white-pill-btn ${punchState.isCheckedIn ? 'danger-text' : ''}`}
-                  onClick={() => onTogglePunch('Gurugram Office')}
+                  className={`white-pill-btn ${canPunchOut ? 'danger-text' : ''}`}
+                  onClick={() => onTogglePunch(canPunchOut ? 'Check-Out' : 'Check-In')}
+                  disabled={dailyLimitReached || isPunching}
+                  title={dailyLimitReached ? 'Daily limit reached: 1 Punch In & 1 Punch Out per day' : undefined}
                 >
-                  {punchState.isCheckedIn ? 'Check Out' : 'Check In'} <ArrowRight size={15} />
+                  {isPunching ? 'Finding your location…' : dailyLimitReached ? 'Daily Punch Complete' : canPunchOut ? 'Check Out' : 'Check In'} <ArrowRight size={15} />
                 </button>
                 <span className="pill-bar-status">
-                  <MapPin size={14} /> Gurugram Office · {punchState.isCheckedIn ? 'Checked In (Active)' : 'Checked Out'}
+                  <MapPin size={14} />{' '}
+                  {dailyLimitReached
+                    ? 'Completed Today (1 In / 1 Out)'
+                    : punchState.isCheckedIn
+                    ? 'Checked In (Active)'
+                    : 'Not Punched In Today'}
                 </span>
               </div>
             </div>
@@ -283,7 +378,7 @@ export default function AttendancePage({
                       ...attendanceConfig,
                       regularizationEnabled: !attendanceConfig.regularizationEnabled,
                       policyNote: !attendanceConfig.regularizationEnabled
-                        ? 'Attendance regularization enabled by Company Admin.'
+                        ? 'Attendance regularization enabled by HR Admin.'
                         : 'Attendance regularization DISABLED (company does not follow regularization).',
                     })
                   }
@@ -371,24 +466,82 @@ export default function AttendancePage({
 
             <div className="hrms-card">
               <div className="card-head">
-                <h3>Today&apos;s Punch Trail</h3>
+                <h3>Recent Punch Trail</h3>
                 <Clock size={16} className="muted" />
               </div>
               <div className="punch-trail-list">
-                {punchLogs.map((log, i) => (
-                  <div key={log.id || i} className="punch-trail-row">
-                    <span className={log.action === 'Check-In' ? 'pill-green' : 'pill-amber'}>
-                      {log.action}
-                    </span>
-                    <strong>{log.time}</strong>
-                    <span className="muted-sm">
-                      <MapPin size={12} style={{ verticalAlign: '-2px' }} /> {log.location}
-                    </span>
-                  </div>
-                ))}
+                {punchLogs.length === 0 ? (
+                  <div className="admin-empty-box">No punches recorded today yet (1 Punch In &amp; 1 Punch Out allowed per day).</div>
+                ) : (
+                  punchLogs.map((log, i) => (
+                    <div key={log.id || i} className="punch-trail-row">
+                      <span className={log.action === 'Check-In' ? 'pill-green' : 'pill-amber'}>
+                        {log.action}
+                      </span>
+                      {log.isProxy && (
+                        <span className="pill-purple" title={log.proxyNote || 'Proxy attendance'}>
+                          Proxy{log.proxyByName ? ` · ${log.proxyByName}` : ''}
+                        </span>
+                      )}
+                      <strong>{log.time}</strong>
+                      <PunchPlace log={log} />
+                      {log.punchDate && <span className="muted-xs">{log.punchDate}</span>}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
+
+          {canTakeProxyAttendance && (
+            <ProxyAttendancePanel
+              personaKey={personaKey}
+              currentEmployeeId={currentEmployeeId}
+              employees={employees}
+              onSubmit={onProxyPunch}
+            />
+          )}
+
+          {isApproverRole(personaKey) && (
+            <div className="hrms-card">
+              <div className="card-head">
+                <h3>
+                  <MapPin size={16} className="txt-blue" /> Today&apos;s Punch Locations ({teamPunches.length})
+                </h3>
+                <span className="muted-xs">Location is taken only when a person punches · Place names: GeoNames</span>
+              </div>
+              {teamPunches.length === 0 ? (
+                <div className="admin-empty-box">Nobody has punched yet today.</div>
+              ) : (
+                <div className="table-scroll-wrap">
+                  <table className="hrms-table">
+                    <thead>
+                      <tr><th>Employee</th><th>Punch</th><th>Time</th><th>Where</th><th>Source</th></tr>
+                    </thead>
+                    <tbody>
+                      {teamPunches.map((log) => (
+                        <tr key={log.id}>
+                          <td><strong>{log.employeeName}</strong> <span className="muted-xs">{log.employeeId}</span></td>
+                          <td><span className={log.action === 'Check-In' ? 'pill-green' : 'pill-amber'}>{log.action}</span></td>
+                          <td>{log.time}</td>
+                          <td><PunchPlace log={log} /></td>
+                          <td>
+                            {log.isProxy ? (
+                              <span className="pill-purple" title={log.proxyNote || 'Proxy attendance'}>
+                                Proxy{log.proxyByName ? ` by ${log.proxyByName}` : ''}
+                              </span>
+                            ) : (
+                              <span className="muted-xs">Self Punch</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Restored Two-Col Regularization Split Grid (Logs + Single/Multiple/Interval Form) */}
           <div className="two-col-grid reg-split-grid">
@@ -623,16 +776,78 @@ export default function AttendancePage({
           <div className="hrms-card">
             <div className="card-head">
               <h3>
-                <CalendarDays size={16} className="txt-blue" /> Full Monthly Calendar — October 2026
+                <CalendarDays size={16} className="txt-blue" /> Full Monthly Calendar — {fullCalendar.meta.label}
               </h3>
-              <div className="cal-legend-inline">
-                <span className="legend-dot-pill fixed">Present</span>
-                <span className="legend-dot-pill optional">Late</span>
-                <span className="legend-dot-pill red">Absent</span>
-                <span className="legend-dot-pill blue">Leave</span>
-                <span className="legend-dot-pill purple">Holiday</span>
+              <div className="full-cal-toolbar-controls">
+                {isApprover && (
+                  <div className="tab-pills" aria-label="Calendar Leave Scope">
+                    <button
+                      type="button"
+                      className={calendarScope === 'team' ? 'active' : ''}
+                      onClick={() => setCalendarScope('team')}
+                    >
+                      Team Leaves
+                    </button>
+                    <button
+                      type="button"
+                      className={calendarScope === 'personal' ? 'active' : ''}
+                      onClick={() => setCalendarScope('personal')}
+                    >
+                      My Calendar
+                    </button>
+                  </div>
+                )}
+                <div className="cal-pill-nav">
+                  <button
+                    type="button"
+                    className="cal-nav-btn"
+                    onClick={() => handleCalMonthChange(shiftMonthKey(calMonthKey, -1))}
+                    disabled={calMonthKey <= MIN_CAL_MONTH}
+                    aria-label="Previous month"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span className="cal-pill-label">{fullCalendar.meta.shortLabel}</span>
+                  <button
+                    type="button"
+                    className="cal-nav-btn"
+                    onClick={() => handleCalMonthChange(shiftMonthKey(calMonthKey, 1))}
+                    disabled={calMonthKey >= MAX_CAL_MONTH}
+                    aria-label="Next month"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+                {calMonthKey !== currentMonthKey && (
+                  <button
+                    type="button"
+                    className="btn-xs-outline"
+                    onClick={() => handleCalMonthChange(currentMonthKey)}
+                  >
+                    Today
+                  </button>
+                )}
               </div>
             </div>
+
+            <div className="cal-legend-inline" style={{ marginBottom: 12 }}>
+              <span className="legend-dot-pill fixed">Present ({fullCalendar.stats.present})</span>
+              <span className="legend-dot-pill optional">Late ({fullCalendar.stats.late})</span>
+              <span className="legend-dot-pill red">Absent ({fullCalendar.stats.absent})</span>
+              <span className="legend-dot-pill purple">Holiday ({fullCalendar.stats.holiday})</span>
+              <span className="legend-dot-pill slate">W. Off ({fullCalendar.stats.weeklyOff})</span>
+              {LEAVE_TYPE_ORDER.map((id) => {
+                const meta = LEAVE_TYPE_META[id];
+                const cnt = fullCalendar.stats.leaveByType[meta.code] || 0;
+                return (
+                  <span key={id} className={`legend-dot-pill ${meta.className}`}>
+                    {meta.label} ({meta.code}{cnt > 0 ? ` · ${cnt}d` : ''})
+                  </span>
+                );
+              })}
+              <span className="legend-dot-pill pending-dashed">Pending Leave</span>
+            </div>
+
             <div className="full-cal-split">
               <div className="full-cal-grid-wrap">
                 <div className="cal-grid cal-weekdays">
@@ -641,31 +856,121 @@ export default function AttendancePage({
                   ))}
                 </div>
                 <div className="cal-grid cal-heatmap-days">
-                  {[28, 29, 30].map((d) => (
+                  {fullCalendar.meta.prevDays.map((d) => (
                     <span key={`p-${d}`} className="cal-tile muted">{d}</span>
                   ))}
-                  {ATTENDANCE_CALENDAR_OCT.map((cell) => (
-                    <button
-                      key={cell.day}
-                      type="button"
-                      className={`cal-tile ${dayTileClass(cell.status)} ${selectedCalDay?.day === cell.day ? 'selected' : ''}`}
-                      onClick={() => setSelectedCalDay(cell)}
-                    >
-                      {cell.day}
-                    </button>
-                  ))}
+                  {fullCalendar.days.map((cell) => {
+                    const subTag = cell.leaveMeta
+                      ? `${cell.leaveMeta.code}${cell.leaves.length > 1 ? `+${cell.leaves.length - 1}` : ''}`
+                      : cell.status === 'holiday'
+                      ? 'HOL'
+                      : cell.isToday
+                      ? 'TODAY'
+                      : '';
+                    return (
+                      <button
+                        key={cell.day}
+                        type="button"
+                        className={`cal-tile ${cell.status} ${cell.isPendingLeave ? 'leave-pending' : ''} ${
+                          cell.isToday ? 'is-today' : ''
+                        } ${selectedCalDay?.day === cell.day ? 'selected' : ''}`}
+                        onClick={() => setSelectedCalDayNum(cell.day)}
+                        title={`${cell.day} ${fullCalendar.meta.label}: ${cell.note}`}
+                      >
+                        <span>{cell.day}</span>
+                        {subTag && <small className="cal-tile-sub">{subTag}</small>}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
               {selectedCalDay && (
                 <div className="full-cal-inspector">
-                  <span className="pill-blue-soft">{selectedCalDay.day} October 2026</span>
+                  <div className="cal-inspector-head">
+                    <span className="pill-blue-soft">
+                      {selectedCalDay.day} {fullCalendar.meta.label}
+                    </span>
+                    {selectedCalDay.isToday && <span className="pill-green">Today</span>}
+                  </div>
                   <h4 style={{ margin: '8px 0' }}>{selectedCalDay.note}</h4>
+
+                  {selectedCalDay.holiday && (
+                    <div className="cal-inspector-hol-card">
+                      <strong>{selectedCalDay.holiday.name}</strong>
+                      <span>
+                        {selectedCalDay.holiday.type} Holiday · {selectedCalDay.holiday.city || 'All Cities'}
+                      </span>
+                      {selectedCalDay.holiday.govtClause && (
+                        <small>{selectedCalDay.holiday.govtClause}</small>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedCalDay.professionalList?.length > 0 && (
+                    <div className="cal-inspector-hol-card professional">
+                      <strong>Office Observance (Open Working Day)</strong>
+                      <span>{selectedCalDay.professionalList.map((p) => p.name).join(', ')}</span>
+                    </div>
+                  )}
+
+                  {selectedCalDay.leaves?.length > 0 && (
+                    <div className="cal-inspector-leaves">
+                      {selectedCalDay.leaves.map((lv) => (
+                        <div key={lv.id} className="cal-inspector-leave-card">
+                          <div className="cal-inspector-leave-top">
+                            <span className={`pill-leave ${lv.meta.pillClass}`}>
+                              {lv.displayType} ({lv.meta.code})
+                            </span>
+                            <span className={lv.isApproved ? 'pill-green' : 'pill-amber'}>
+                              {lv.status}
+                            </span>
+                          </div>
+                          <div className="cal-inspector-leave-meta">
+                            <strong>{lv.employee}</strong> · {lv.from} &rarr; {lv.to} ({lv.days}d)
+                          </div>
+                          {lv.reason && <div className="muted-xs">{lv.reason}</div>}
+                          {lv.approverChain && (
+                            <div className="muted-xs">Approvers: {lv.approverChain}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="kv-grid">
-                    <div><span>Status</span><strong style={{ textTransform: 'capitalize' }}>{selectedCalDay.status}</strong></div>
+                    <div>
+                      <span>Status</span>
+                      <strong style={{ textTransform: 'capitalize' }}>
+                        {formatCalStatusLabel(selectedCalDay)}
+                      </strong>
+                    </div>
                     <div><span>Check-In</span><strong>{selectedCalDay.inTime}</strong></div>
                     <div><span>Check-Out</span><strong>{selectedCalDay.outTime}</strong></div>
                     <div><span>Duration</span><strong>{selectedCalDay.hours}</strong></div>
                   </div>
+
+                  {selectedCalDay.regularization && (
+                    <div className="cal-inspector-reg-note">
+                      Regularization ({selectedCalDay.regularization.id}): <b>{selectedCalDay.regularization.status}</b>
+                    </div>
+                  )}
+
+                  {attendanceConfig.regularizationEnabled &&
+                    (selectedCalDay.status === 'absent' || selectedCalDay.status === 'late') &&
+                    !selectedCalDay.regularization && (
+                      <button
+                        type="button"
+                        className="btn-soft-blue"
+                        style={{ marginTop: 12, width: '100%' }}
+                        onClick={() => {
+                          setRegMode('single');
+                          setSingleDate(selectedCalDay.ymd);
+                          setTab('overview');
+                        }}
+                      >
+                        Regularize {selectedCalDay.day} {fullCalendar.meta.shortLabel}
+                      </button>
+                    )}
                 </div>
               )}
             </div>

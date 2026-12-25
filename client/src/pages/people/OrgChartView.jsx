@@ -14,6 +14,7 @@ import {
   ChevronsUpDown,
 } from 'lucide-react';
 import { COMPANY } from '../../data/mockHrmsData';
+import { isAdminRole } from '../../data/demoAccounts';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
 
 const EXECUTIVE_BASE = [
@@ -112,45 +113,89 @@ function getInitials(name = '') {
     .join('');
 }
 
-function buildOrgGraph(employees, persona, punchState) {
+function buildOrgGraph(employees, persona, punchState, activeCompany) {
+  const company = activeCompany || COMPANY;
   const empById = new Map();
+  const isTrusent = !company.id || company.id === 'cmp-trusent';
 
-  EXECUTIVE_BASE.forEach((exec) => {
-    empById.set(exec.id, { ...exec, children: [] });
-  });
+  if (isTrusent) {
+    EXECUTIVE_BASE.forEach((exec) => {
+      empById.set(exec.id, { ...exec, children: [] });
+    });
 
-  const explicitOverrides = {
-    EMP1006: { managerId: 'EMP0012', level: 'Manager', avatarBg: '#dbeafe', avatarColor: '#1e40af' },
-    EMP1001: { managerId: 'EMP1006', level: 'Member', isSelf: true },
-    EMP1002: { managerId: 'EMP1006', level: 'Member', avatarBg: '#e0f2fe', avatarColor: '#0369a1' },
-    EMP1003: { managerId: 'EMP1009', level: 'Member', avatarBg: '#fef3c7', avatarColor: '#b45309' },
-    EMP1004: { managerId: 'EMP0018', level: 'Member', avatarBg: '#ede9fe', avatarColor: '#6d28d9' },
-    EMP1005: { managerId: 'EMP0015', level: 'Member', avatarBg: '#dcfce7', avatarColor: '#166534' },
-  };
+    const explicitOverrides = {
+      EMP1006: { managerId: 'EMP0012', level: 'Manager', avatarBg: '#dbeafe', avatarColor: '#1e40af' },
+      EMP1001: { managerId: 'EMP1006', level: 'Member', isSelf: true },
+      EMP1002: { managerId: 'EMP1006', level: 'Member', avatarBg: '#e0f2fe', avatarColor: '#0369a1' },
+      EMP1003: { managerId: 'EMP1009', level: 'Member', avatarBg: '#fef3c7', avatarColor: '#b45309' },
+      EMP1004: { managerId: 'EMP0018', level: 'Member', avatarBg: '#ede9fe', avatarColor: '#6d28d9' },
+      EMP1005: { managerId: 'EMP0015', level: 'Member', avatarBg: '#dcfce7', avatarColor: '#166534' },
+    };
 
-  employees.forEach((emp, idx) => {
-    const ov = explicitOverrides[emp.id] || {};
-    const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
-    const isSelf = emp.id === persona?.id || ov.isSelf;
-    const managerId = ov.managerId || DEPT_MANAGER_MAP[emp.department] || 'EMP0012';
-    const isLeadTitle = /manager|lead|head|director|vp/i.test(emp.designation || '');
+    employees.forEach((emp, idx) => {
+      const ov = explicitOverrides[emp.id] || {};
+      const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
+      const isSelf = emp.id === persona?.id || ov.isSelf;
+      const managerId = ov.managerId || emp.reportingManagerId || DEPT_MANAGER_MAP[emp.department] || 'EMP0012';
+      const isLeadTitle = /manager|lead|head|director|vp/i.test(emp.designation || '');
 
-    empById.set(emp.id, {
-      id: emp.id,
-      name: isSelf ? persona.name : emp.name,
-      designation: emp.designation,
-      department: emp.department,
-      location: isSelf ? persona.workLocation : emp.location || 'Gurugram Office',
-      email: isSelf ? persona.email : emp.email,
-      status: isSelf ? (punchState?.isCheckedIn ? 'Present' : 'Checked Out') : emp.status,
-      level: ov.level || (isLeadTitle ? 'Manager' : 'Member'),
-      managerId,
-      isSelf,
-      avatarBg: ov.avatarBg || tone.bg,
-      avatarColor: ov.avatarColor || tone.color,
+      empById.set(emp.id, {
+        id: emp.id,
+        name: isSelf ? persona.name : emp.name,
+        designation: emp.designation,
+        department: emp.department,
+        location: isSelf ? persona.workLocation : emp.location || 'Gurugram Office',
+        email: isSelf ? persona.email : emp.email,
+        status: isSelf ? (punchState?.isCheckedIn ? 'Present' : 'Checked Out') : emp.status,
+        level: ov.level || (isLeadTitle ? 'Manager' : 'Member'),
+        managerId,
+        isSelf,
+        avatarBg: ov.avatarBg || tone.bg,
+        avatarColor: ov.avatarColor || tone.color,
+        children: [],
+      });
+    });
+  } else {
+    const rootId = company.id || 'company-root';
+    empById.set(rootId, {
+      id: rootId,
+      name: company.name,
+      designation: company.tagline || 'Company Leadership',
+      department: 'Executive',
+      location: company.location || 'Corporate HQ',
+      email: company.website || '',
+      status: 'Present',
+      level: 'Executive',
+      managerId: null,
+      avatarBg: '#e0e7ff',
+      avatarColor: '#1e3a8a',
       children: [],
     });
-  });
+
+    const empIds = new Set(employees.map((e) => e.id));
+    employees.forEach((emp, idx) => {
+      const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
+      const isSelf = emp.id === persona?.id;
+      const isLeadTitle = /manager|lead|head|director|vp|hr/i.test(emp.designation || '');
+      const managerId = emp.reportingManagerId && empIds.has(emp.reportingManagerId) ? emp.reportingManagerId : rootId;
+
+      empById.set(emp.id, {
+        id: emp.id,
+        name: isSelf ? persona.name : emp.name,
+        designation: emp.designation,
+        department: emp.department,
+        location: emp.location || company.location || 'Corporate Office',
+        email: emp.email,
+        status: isSelf ? (punchState?.isCheckedIn ? 'Present' : 'Checked Out') : emp.status,
+        level: isLeadTitle ? 'Manager' : 'Member',
+        managerId,
+        isSelf,
+        avatarBg: tone.bg,
+        avatarColor: tone.color,
+        children: [],
+      });
+    });
+  }
 
   let root = null;
   empById.forEach((node) => {
@@ -305,20 +350,22 @@ function OrgTreeNode({
 export default function OrgChartView({
   persona,
   personaKey,
+  activeCompany,
   employees,
   punchState,
   onNavigate,
   onShowToast,
 }) {
-  const [selectedId, setSelectedId] = useState(persona?.id || 'EMP1001');
+  const company = activeCompany || COMPANY;
+  const [selectedId, setSelectedId] = useState(persona?.id || employees[0]?.id || 'EMP1001');
   const [collapsedIds, setCollapsedIds] = useState(() => new Set());
   const [deptFilter, setDeptFilter] = useState('All');
   const [query, setQuery] = useState('');
   const [highlightMyChain, setHighlightMyChain] = useState(true);
 
   const { root, nodeMap } = useMemo(
-    () => buildOrgGraph(employees, persona, punchState),
-    [employees, persona, punchState]
+    () => buildOrgGraph(employees, persona, punchState, company),
+    [employees, persona, punchState, company]
   );
 
   const myChainIds = useMemo(() => {
@@ -384,7 +431,7 @@ export default function OrgChartView({
             <h2>Organization Hierarchy</h2>
             <span className="pill-blue-soft">{nodeMap.size} Members · 4 Levels</span>
           </div>
-          <p>{COMPANY.name} · Interactive reporting structure &amp; department teams</p>
+          <p>{company.name} · Interactive reporting structure &amp; department teams</p>
         </div>
 
         <div className="module-actions-row">
@@ -605,11 +652,11 @@ export default function OrgChartView({
                 >
                   <UserCheck size={14} /> Open My Profile
                 </button>
-              ) : personaKey === 'admin' ? (
+              ) : isAdminRole(personaKey) ? (
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={() => onNavigate('admin-employees')}
+                  onClick={() => onNavigate('employees')}
                 >
                   <Users size={14} /> Open Employee Directory
                 </button>

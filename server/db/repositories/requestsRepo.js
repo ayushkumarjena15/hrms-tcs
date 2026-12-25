@@ -8,21 +8,49 @@ import {
   mapOffboardingRow,
   mapReimbursementRow,
 } from '../mappers.js';
+import { httpError } from '../../utils/httpError.js';
 
 function resolveApproverChain(type) {
-  if (type === 'Earned Leave' || type === 'Paternity / Special Leave') {
-    return 'Arvind Mohanty (Manager) → Neha Tiwari (HR Admin)';
+  const lower = String(type || '').toLowerCase();
+  if (lower.includes('paternity') || lower.includes('other')) {
+    return 'Reporting Manager → HR Admin';
   }
-  return 'Arvind Mohanty (Manager)';
+  return 'Reporting Manager';
 }
 
-async function adjustBalanceUsed(runner, leaveType, deltaDays) {
+/** Exit approval: the reporting manager, then HR Admin. HR Admin does both when the person has no reporting manager who can sign in. */
+export async function exitApprovalSteps(runner, employeeId) {
+  const manager = await runner.get(
+    `SELECT u.id FROM employees e JOIN users u ON u.employee_id = e.reporting_manager_id
+     WHERE e.id = $1 AND u.role = 'manager' AND u.is_active = $2`,
+    [employeeId, true]
+  );
+  return [
+    manager
+      ? { level: 1, roleKey: 'manager', title: 'Level 1 · Reporting Manager', approver: 'Reporting Manager', status: 'Pending', note: '' }
+      : { level: 1, roleKey: 'hr_admin', title: 'Level 1 · HR Admin (for Reporting Manager)', approver: 'HR Admin', status: 'Pending', note: '' },
+    { level: 2, roleKey: 'hr_admin', title: 'Level 2 · HR Admin (Assets, Exit Interview & F&F)', approver: 'HR Admin', status: 'Pending', note: '' },
+  ];
+}
+
+export function exitStatus(approvals) {
+  const rejected = approvals.find((step) => step.status === 'Rejected');
+  if (rejected) return `Rejected at L${rejected.level}`;
+  const next = approvals.find((step) => step.status === 'Pending');
+  return next ? `Pending L${next.level} ${next.title.split('·')[1]?.trim() || ''}`.trim() : 'Approved for Relieving';
+}
+
+async function adjustBalanceUsed(runner, leaveType, deltaDays, companyId = 'cmp-trusent') {
   const normalized = String(leaveType || '').toLowerCase();
-  const rows = await runner.all('SELECT * FROM leave_balances');
+  const rows = await runner.all('SELECT * FROM leave_balances WHERE company_id = $1', [companyId]);
   const match = rows.find(
     (b) =>
       normalized.includes(b.type.toLowerCase()) ||
-      normalized.includes(b.code.toLowerCase())
+      normalized.includes(b.code.toLowerCase()) ||
+      (b.code === 'OTH' && normalized.includes('other')) ||
+      (b.code === 'PL' && normalized.includes('paternity')) ||
+      (b.code === 'SL' && normalized.includes('sick')) ||
+      (b.code === 'CL' && normalized.includes('casual'))
   );
   if (!match) return null;
 
@@ -33,33 +61,35 @@ async function adjustBalanceUsed(runner, leaveType, deltaDays) {
 }
 
 export function createRequestsRepository(driver) {
-  async function applyLeave({ employee, type, from, to, days, reason, approverChain, isProxy = false }) {
+  async function applyLeave({ companyId = 'cmp-trusent', employeeId, employee, type, from, to, days, reason }) {
     const existing = await driver.all('SELECT id FROM leave_requests');
     const id = computeNextPrefixedId(existing, 'LR-', 1042);
-    const chain = approverChain || resolveApproverChain(type);
+    const chain = resolveApproverChain(type);
 
     await driver.run(
-      `INSERT INTO leave_requests (id, employee, type, from_date, to_date, days, reason, approver_chain, is_proxy, status, applied_on)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [id, employee, type, from, to, Number(days || 1), reason, chain, Boolean(isProxy), 'Pending', formatTodayDisplay()]
+      `INSERT INTO leave_requests (id, company_id, employee, type, from_date, to_date, days, reason, approver_chain, is_proxy, status, applied_on, employee_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [id, companyId, employee, type, from, to, days, reason, chain, false, 'Pending', formatTodayDisplay(), employeeId]
     );
 
     const row = await driver.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
     return mapLeaveRequestRow(row);
   }
 
-  async function applyProxyLeave({ adminName, reporteeName, type, from, to, days, reason }) {
+  async function applyProxyLeave({ companyId = 'cmp-trusent', adminName, employeeId, type, from, to, days, reason }) {
+    const person = await driver.get('SELECT name FROM employees WHERE id = $1 AND company_id = $2', [employeeId, companyId]);
+    if (!person) throw httpError(404, 'Employee not found in this company.');
     const existing = await driver.all('SELECT id FROM leave_requests');
     const id = computeNextPrefixedId(existing, 'LR-', 1042);
     const chain = `Proxy Year-End Leave by ${adminName || 'HR/Admin'}`;
 
     const result = await driver.tx(async (runner) => {
       await runner.run(
-        `INSERT INTO leave_requests (id, employee, type, from_date, to_date, days, reason, approver_chain, is_proxy, status, applied_on)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [id, reporteeName, type || 'Earned Leave', from, to, Number(days || 1), reason, chain, true, 'Approved (Proxy)', formatTodayDisplay()]
+        `INSERT INTO leave_requests (id, company_id, employee, type, from_date, to_date, days, reason, approver_chain, is_proxy, status, applied_on, employee_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [id, companyId, person.name, type || 'Casual Leave', from, to, days, reason, chain, true, 'Approved (Proxy)', formatTodayDisplay(), employeeId]
       );
-      const updatedBalance = await adjustBalanceUsed(runner, type || 'Earned Leave', Number(days || 1));
+      const updatedBalance = await adjustBalanceUsed(runner, type || 'Casual Leave', Number(days || 1), companyId);
       const row = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
       return {
         leaveRequest: mapLeaveRequestRow(row),
@@ -79,12 +109,14 @@ export function createRequestsRepository(driver) {
         throw err;
       }
 
-      await runner.run('UPDATE leave_requests SET status = $1 WHERE id = $2', [status, id]);
+      // The employee may withdraw at the same moment. A withdrawn request can no longer be decided on.
+      await runner.run("UPDATE leave_requests SET status = $1 WHERE id = $2 AND status <> 'Withdrawn'", [status, id]);
+      const next = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
+      if (next?.status !== status) throw httpError(409, 'The employee has withdrawn this leave request.');
       let updatedBalance = null;
       if (prev.status === 'Pending' && status === 'Approved') {
-        updatedBalance = await adjustBalanceUsed(runner, prev.type, Number(prev.days || 1));
+        updatedBalance = await adjustBalanceUsed(runner, prev.type, Number(prev.days || 1), prev.company_id || 'cmp-trusent');
       }
-      const next = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
       return {
         leaveRequest: mapLeaveRequestRow(next),
         updatedBalance,
@@ -92,16 +124,29 @@ export function createRequestsRepository(driver) {
     });
   }
 
-  async function createLeaveRule(rule) {
+  /** People take back their own leave request while nobody has decided on it. The record is kept. */
+  async function withdrawLeave(id, employeeId) {
+    const own = await driver.get('SELECT id FROM leave_requests WHERE id = $1 AND employee_id = $2', [id, employeeId]);
+    if (!own) throw httpError(404, 'This leave request was not found among your own requests.');
+    await driver.run("UPDATE leave_requests SET status = 'Withdrawn' WHERE id = $1 AND status = 'Pending'", [id]);
+    const row = await driver.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
+    if (row?.status !== 'Withdrawn') {
+      throw httpError(409, 'This request has already been decided, so it cannot be withdrawn. Please contact HR Admin.');
+    }
+    return mapLeaveRequestRow(row);
+  }
+
+  async function createLeaveRule(rule, companyId = 'cmp-trusent') {
     const id = rule.id || `rule-${Date.now()}`;
     await driver.run(
       `INSERT INTO leave_rules (
-         id, code, leave_type, accrual_frequency, annual_quota, accrual_basis,
+         id, company_id, code, leave_type, accrual_frequency, annual_quota, accrual_basis,
          sick_leave_rule, max_accumulation, auto_lapse, carry_forward_limit,
          encashment_limit, labour_category, employment_type, hierarchy_tier, govt_clause, state_name
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
       [
         id,
+        companyId,
         rule.code || 'EL',
         rule.leaveType,
         rule.accrualFrequency || 'Monthly',
@@ -191,13 +236,13 @@ export function createRequestsRepository(driver) {
     return mapLeaveBalanceRow(updated);
   }
 
-  async function raiseHrRequest({ category, subject, details, priority }) {
+  async function raiseHrRequest({ companyId = 'cmp-trusent', employeeId, category, subject, details, priority }) {
     const existing = await driver.all('SELECT id FROM hr_requests');
     const id = computeNextPrefixedId(existing, 'REQ-', 408);
     await driver.run(
-      `INSERT INTO hr_requests (id, category, subject, details, priority, status, created_at_label)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, category, subject, details || '', priority || 'Normal', 'Awaiting Approval', formatTodayDisplay()]
+      `INSERT INTO hr_requests (id, company_id, category, subject, details, priority, status, created_at_label, employee_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, companyId, category, subject, details || '', priority || 'Normal', 'Awaiting Approval', formatTodayDisplay(), employeeId]
     );
     const row = await driver.get('SELECT * FROM hr_requests WHERE id = $1', [id]);
     return mapHrRequestRow(row);
@@ -209,14 +254,15 @@ export function createRequestsRepository(driver) {
     return row ? mapHrRequestRow(row) : null;
   }
 
-  async function addReimbursement({ title, category, purpose, travelCity, travelDates, amount, date }) {
+  async function addReimbursement({ companyId = 'cmp-trusent', employeeId, title, category, purpose, travelCity, travelDates, amount, date }) {
     const existing = await driver.all('SELECT id FROM reimbursements');
     const id = computeNextPrefixedId(existing, 'RMB-', 214);
     await driver.run(
-      `INSERT INTO reimbursements (id, title, category, purpose, travel_city, travel_dates, amount, expense_date, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      `INSERT INTO reimbursements (id, company_id, title, category, purpose, travel_city, travel_dates, amount, expense_date, status, employee_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         id,
+        companyId,
         title,
         category || 'Travel Request',
         purpose || '',
@@ -225,6 +271,7 @@ export function createRequestsRepository(driver) {
         Number(amount || 0),
         date || formatTodayDisplay(),
         'Pending',
+        employeeId,
       ]
     );
     const row = await driver.get('SELECT * FROM reimbursements WHERE id = $1', [id]);
@@ -237,16 +284,11 @@ export function createRequestsRepository(driver) {
     return row ? mapReimbursementRow(row) : null;
   }
 
-  async function createOffboardingRequest({ employeeId, employeeName, resignationDate, lastWorkingDay, noticeDays, reason, handoverNotes }) {
+  async function createOffboardingRequest({ companyId = 'cmp-trusent', employeeId, employeeName, resignationDate, lastWorkingDay, noticeDays, reason, handoverNotes }) {
     const existing = await driver.all('SELECT id FROM offboarding_requests');
     const id = computeNextPrefixedId(existing, 'RES-', 201);
 
-    const approvals = [
-      { level: 1, roleKey: 'manager', title: 'Level 1 · Reporting Manager', approver: 'Arvind Mohanty', status: 'Pending', note: '' },
-      { level: 2, roleKey: 'ops_admin', title: 'Level 2 · Operations Admin (Assets & Access)', approver: 'Rajesh Nair', status: 'Pending', note: '' },
-      { level: 3, roleKey: 'hr_admin', title: 'Level 3 · HR Admin (Exit Interview & F&F)', approver: 'Neha Tiwari', status: 'Pending', note: '' },
-      { level: 4, roleKey: 'super_admin', title: 'Level 4 · Super Admin / Finance Sign-off', approver: 'Vikramaditya Mehta', status: 'Pending', note: '' },
-    ];
+    const approvals = await exitApprovalSteps(driver, employeeId);
     const checklist = [
       { id: 'chk-1', label: 'Knowledge Transfer & Handover Doc Submitted', done: Boolean(handoverNotes) },
       { id: 'chk-2', label: 'Company Laptop, Charger & RFID Card Returned', done: false },
@@ -256,12 +298,13 @@ export function createRequestsRepository(driver) {
 
     await driver.run(
       `INSERT INTO offboarding_requests (
-         id, employee_id, employee_name, resignation_date, last_working_day, notice_days,
+         id, company_id, employee_id, employee_name, resignation_date, last_working_day, notice_days,
          reason, handover_notes, approvals, checklist, status
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
         id,
-        employeeId || 'EMP1001',
+        companyId,
+        employeeId,
         employeeName,
         resignationDate || formatTodayDisplay(),
         lastWorkingDay,
@@ -270,7 +313,7 @@ export function createRequestsRepository(driver) {
         handoverNotes || '',
         JSON.stringify(approvals),
         JSON.stringify(checklist),
-        'Pending L1 Manager',
+        exitStatus(approvals),
       ]
     );
     const row = await driver.get('SELECT * FROM offboarding_requests WHERE id = $1', [id]);
@@ -293,8 +336,8 @@ export function createRequestsRepository(driver) {
       throw err;
     }
 
-    if (actorRole !== 'super_admin' && actorRole !== 'admin' && actorRole !== targetStep.roleKey) {
-      const err = new Error(`Only ${targetStep.title} or Company/Super Admin can action this level.`);
+    if (actorRole !== targetStep.roleKey) {
+      const err = new Error(`Only ${targetStep.title} can action this level.`);
       err.status = 403;
       throw err;
     }
@@ -310,15 +353,7 @@ export function createRequestsRepository(driver) {
         : step
     );
 
-    let overallStatus = item.status;
-    if (decision === 'Rejected') {
-      overallStatus = `Rejected at L${targetLevel}`;
-    } else if (updatedApprovals.every((s) => s.status === 'Approved')) {
-      overallStatus = 'Approved for Relieving';
-    } else {
-      const nextPending = updatedApprovals.find((s) => s.status === 'Pending');
-      overallStatus = nextPending ? `Pending L${nextPending.level} ${nextPending.title.split('·')[1]?.trim() || ''}`.trim() : 'In Review';
-    }
+    const overallStatus = exitStatus(updatedApprovals);
 
     await driver.run(
       `UPDATE offboarding_requests SET approvals = $1, status = $2 WHERE id = $3`,
@@ -346,6 +381,7 @@ export function createRequestsRepository(driver) {
     applyLeave,
     applyProxyLeave,
     updateLeaveStatus,
+    withdrawLeave,
     deleteLeaveRequest,
     createLeaveRule,
     updateLeaveRule,

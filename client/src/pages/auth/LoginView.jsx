@@ -1,34 +1,19 @@
 import React, { useState } from 'react';
-import {
-  Eye,
-  EyeOff,
-  LogIn,
-  UserPlus,
-  Database,
-  CheckCircle2,
-  Lock,
-  Mail,
-  UserRound,
-  Building2,
-  Briefcase,
-  AlertCircle,
-  Target,
-  Compass,
-  Sparkles,
-  HeartHandshake,
-  KeyRound,
-} from 'lucide-react';
-import { DEMO_LOGIN_ACCOUNTS } from '../../data/demoAccounts';
+import { AlertCircle } from 'lucide-react';
+import { DEMO_MODE } from '../../config';
+import { ALLOWED_ROLE_KEYS, DEMO_USERS, ROLE_META } from '../../data/demoAccounts';
 import { COMPANY } from '../../data/mockHrmsData';
+import LoginScene, { LoginBackdrop } from './LoginScene';
+import PasswordChecklist, { isPasswordReady } from './PasswordChecklist';
+import PasswordInput from './PasswordInput';
 
-export default function LoginView({ dbStatus, onLogin, onRegister }) {
+export default function LoginView({ onLogin, onDemoLogin, onRegister }) {
   const [mode, setMode] = useState('login');
-  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [loginForm, setLoginForm] = useState({
-    identifier: '',
+    employeeCode: '',
     password: '',
   });
 
@@ -57,10 +42,6 @@ export default function LoginView({ dbStatus, onLogin, onRegister }) {
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (registerForm.password !== registerForm.confirmPassword) {
-      setErrorMsg('Passwords do not match.');
-      return;
-    }
     setSubmitting(true);
     try {
       await onRegister({
@@ -77,13 +58,11 @@ export default function LoginView({ dbStatus, onLogin, onRegister }) {
     }
   };
 
-  const handleDemoSignOn = async (acc) => {
-    setMode('login');
+  const handleDemoSignOn = async (role) => {
     setErrorMsg('');
-    setLoginForm({ identifier: acc.email, password: acc.password });
     setSubmitting(true);
     try {
-      await onLogin({ identifier: acc.email, password: acc.password });
+      await onDemoLogin(role);
     } catch (err) {
       setErrorMsg(err.message || 'Demo sign on failed');
     } finally {
@@ -91,118 +70,29 @@ export default function LoginView({ dbStatus, onLogin, onRegister }) {
     }
   };
 
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setErrorMsg('');
+  };
+
+  const setRegisterField = (field) => (e) => setRegisterForm({ ...registerForm, [field]: e.target.value });
+
   return (
-    <div className="auth-page-shell">
-      <div className="auth-split-card auth-split-elevated">
-        {/* Left Side: Company Logo, Name, Mission, Values, Purpose, Vision */}
-        <div className="auth-brand-panel">
-          <div>
-            <div className="auth-brand-header auth-brand-prominent">
-              <div className="brand-logo-medallion">
-                <img
-                  src="/trusent-logo.svg"
-                  alt={`${COMPANY.name} Logo`}
-                  className="brand-logo-svg-img"
-                />
-              </div>
-              <div>
-                <div className="auth-company-name auth-company-lg">{COMPANY.name}</div>
-                <div className="auth-portal-tag">Enterprise Single Sign-On &amp; HRMS Portal</div>
-                <div className="auth-company-loc">{COMPANY.location}</div>
-              </div>
-            </div>
+    <div className="lgn-page">
+      <LoginBackdrop />
+      <div className="lgn-floor" />
+      <LoginScene />
 
-            {/* Mission, Vision & Purpose */}
-            <div className="auth-mvp-grid">
-              <div className="auth-mvp-card">
-                <div className="auth-mvp-head">
-                  <Target size={15} /> <strong>Mission</strong>
-                </div>
-                <p>{COMPANY.mission}</p>
-              </div>
-              <div className="auth-mvp-card">
-                <div className="auth-mvp-head">
-                  <Compass size={15} /> <strong>Vision</strong>
-                </div>
-                <p>{COMPANY.vision}</p>
-              </div>
-              <div className="auth-mvp-card auth-mvp-wide">
-                <div className="auth-mvp-head">
-                  <Sparkles size={15} /> <strong>Purpose</strong>
-                </div>
-                <p>{COMPANY.purpose}</p>
-              </div>
-            </div>
-
-            {/* Organizational Values */}
-            <div className="auth-values-title">
-              <HeartHandshake size={15} /> Core Values
-            </div>
-            <div className="auth-values-grid">
-              {COMPANY.values.map((val) => (
-                <div key={val.title} className="auth-value-chip">
-                  <CheckCircle2 size={14} />
-                  <div>
-                    <strong>{val.title}</strong>
-                    <span>{val.desc}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="auth-db-footer">
-            <Database size={14} />
-            <span>
-              {dbStatus?.connected
-                ? `Connected: ${dbStatus.provider} (${dbStatus.host})`
-                : 'View-Only Web Protection · Dual SQLite & PostgreSQL Ready'}
-            </span>
-          </div>
-        </div>
-
-        {/* Right Side: Sign In (Only Email and Password) & Create Account */}
-        <div className="auth-form-panel" style={{ justifyContent: 'center' }}>
-          <div className="auth-form-top">
-            <h2>{mode === 'login' ? 'Sign In' : 'Create Employee Account'}</h2>
-            <p>
-              {mode === 'login'
-                ? 'Enter your work email and password to access Trusent HRMS.'
-                : 'Register a new employee profile synced with the HRMS database.'}
-            </p>
-          </div>
-
-          <div className="tab-pills auth-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              className={mode === 'login' ? 'active' : ''}
-              onClick={() => {
-                setMode('login');
-                setErrorMsg('');
-              }}
-            >
-              <LogIn size={15} />
-              <span>Sign In</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              className={mode === 'register' ? 'active' : ''}
-              onClick={() => {
-                setMode('register');
-                setErrorMsg('');
-              }}
-            >
-              <UserPlus size={15} />
-              <span>Create Account</span>
-            </button>
+      <main className="lgn-side">
+        <div className="lgn-card">
+          <div className="lgn-brand">
+            <img src="/trusent-logo.svg" alt="" />
+            <h1><span>HRMS</span> PORTAL</h1>
+            <p>{mode === 'login' ? COMPANY.name : 'Create your employee account'}</p>
           </div>
 
           {errorMsg && (
-            <div className="auth-error-banner">
+            <div className="auth-error-banner" role="alert">
               <AlertCircle size={15} />
               <span>{errorMsg}</span>
             </div>
@@ -212,184 +102,153 @@ export default function LoginView({ dbStatus, onLogin, onRegister }) {
             <>
               <form className="auth-form" onSubmit={handleLoginSubmit}>
                 <label>
-                  Email
-                  <div className="auth-input-wrap">
-                    <Mail size={15} className="auth-input-icon" />
-                    <input
-                      type="email"
-                      placeholder="Enter your work email"
-                      value={loginForm.identifier}
-                      onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
-                      required
-                    />
-                  </div>
+                  Employee code
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    placeholder="e.g., EMP1001"
+                    value={loginForm.employeeCode}
+                    onChange={(e) => setLoginForm({ ...loginForm, employeeCode: e.target.value })}
+                    required
+                  />
                 </label>
 
                 <label>
                   Password
-                  <div className="auth-input-wrap">
-                    <Lock size={15} className="auth-input-icon" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter your password"
-                      value={loginForm.password}
-                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="auth-eye-btn"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label="Toggle password visibility"
-                    >
-                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
-                  </div>
+                  <PasswordInput
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                  />
                 </label>
 
-                <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
-                  <LogIn size={16} />
-                  <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+                <button type="submit" className="lgn-submit" disabled={submitting}>
+                  {submitting ? 'Logging in...' : 'Login'}
                 </button>
               </form>
 
-              <div className="auth-demo-box">
-                <div className="auth-demo-title">
-                  <KeyRound size={13} />
-                  <span>Demo Sign On</span>
-                  <span className="pill-blue-soft" style={{ marginLeft: 'auto', textTransform: 'none' }}>
-                    One-Click Access
-                  </span>
-                </div>
-                <div className="auth-demo-grid">
-                  {DEMO_LOGIN_ACCOUNTS.map((acc) => {
-                    const isActive = loginForm.identifier.toLowerCase() === acc.email;
-                    return (
-                      <button
-                        key={acc.email}
-                        type="button"
-                        disabled={submitting}
-                        className={`auth-demo-pill ${isActive ? 'active' : ''}`}
-                        onClick={() => handleDemoSignOn(acc)}
-                      >
-                        <div className="auth-demo-top">
-                          <strong>{acc.label}</strong>
-                          <span className="pill-blue-soft">{acc.badge}</span>
-                        </div>
-                        <div className="auth-demo-creds">
-                          <span title={acc.email}>{acc.email}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {DEMO_MODE && (
+                <>
+                  <div className="lgn-demo">
+                    <span>Demo login</span>
+                    <div>
+                      {ALLOWED_ROLE_KEYS.map((role) => (
+                        <button
+                          key={role}
+                          type="button"
+                          title={DEMO_USERS[role].name}
+                          disabled={submitting}
+                          onClick={() => handleDemoSignOn(role)}
+                        >
+                          {ROLE_META[role].shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="lgn-help">
+                    New employee?{' '}
+                    <button type="button" onClick={() => switchMode('register')}>Create account</button>
+                  </p>
+                </>
+              )}
+              <p className="lgn-help">Forgot your employee code or password? Contact HR.</p>
             </>
           ) : (
-            <form className="auth-form" onSubmit={handleRegisterSubmit}>
-              <label>
-                Full Name
-                <div className="auth-input-wrap">
-                  <UserRound size={15} className="auth-input-icon" />
+            <>
+              <form className="auth-form" onSubmit={handleRegisterSubmit}>
+                <label>
+                  Full name
                   <input
                     type="text"
+                    autoComplete="name"
                     placeholder="e.g., Priya Sharma"
                     value={registerForm.name}
-                    onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })}
+                    onChange={setRegisterField('name')}
                     required
                   />
-                </div>
-              </label>
+                </label>
 
-              <label>
-                Work Email
-                <div className="auth-input-wrap">
-                  <Mail size={15} className="auth-input-icon" />
+                <label>
+                  Work email
                   <input
                     type="email"
+                    autoComplete="email"
                     placeholder="e.g., priya.sharma@company.com"
                     value={registerForm.email}
-                    onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })}
+                    onChange={setRegisterField('email')}
                     required
                   />
-                </div>
-              </label>
+                </label>
 
-              <div className="two-col-mini">
-                <label>
-                  Department
-                  <div className="auth-input-wrap">
-                    <Building2 size={15} className="auth-input-icon" />
-                    <select
-                      value={registerForm.department}
-                      onChange={(e) => setRegisterForm({ ...registerForm, department: e.target.value })}
-                    >
+                <div className="two-col-mini">
+                  <label>
+                    Department
+                    <select value={registerForm.department} onChange={setRegisterField('department')}>
                       <option>Engineering</option>
                       <option>Design</option>
                       <option>Quality Assurance</option>
                       <option>HR &amp; Ops</option>
                       <option>Finance</option>
                     </select>
-                  </div>
-                </label>
+                  </label>
 
-                <label>
-                  Designation
-                  <div className="auth-input-wrap">
-                    <Briefcase size={15} className="auth-input-icon" />
+                  <label>
+                    Designation
                     <input
                       type="text"
-                      placeholder="e.g., Product Designer"
                       value={registerForm.designation}
-                      onChange={(e) => setRegisterForm({ ...registerForm, designation: e.target.value })}
+                      onChange={setRegisterField('designation')}
                       required
                     />
-                  </div>
-                </label>
-              </div>
+                  </label>
+                </div>
 
-              <div className="two-col-mini">
-                <label>
-                  Password (min 6 chars)
-                  <div className="auth-input-wrap">
-                    <Lock size={15} className="auth-input-icon" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      minLength={6}
-                      placeholder="Create password"
+                <div className="two-col-mini">
+                  <label>
+                    Password
+                    <PasswordInput
+                      autoComplete="new-password"
+                      placeholder="New password"
                       value={registerForm.password}
-                      onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
-                      required
+                      onChange={setRegisterField('password')}
                     />
-                  </div>
-                </label>
+                  </label>
 
-                <label>
-                  Confirm Password
-                  <div className="auth-input-wrap">
-                    <Lock size={15} className="auth-input-icon" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      minLength={6}
+                  <label>
+                    Confirm password
+                    <PasswordInput
+                      autoComplete="new-password"
                       placeholder="Repeat password"
                       value={registerForm.confirmPassword}
-                      onChange={(e) =>
-                        setRegisterForm({ ...registerForm, confirmPassword: e.target.value })
-                      }
-                      required
+                      onChange={setRegisterField('confirmPassword')}
                     />
-                  </div>
-                </label>
-              </div>
+                  </label>
+                </div>
 
-              <button type="submit" className="btn-primary auth-submit-btn" disabled={submitting}>
-                <UserPlus size={16} />
-                <span>{submitting ? 'Creating account...' : 'Create Account & Sign In'}</span>
-              </button>
-            </form>
+                <PasswordChecklist password={registerForm.password} confirmPassword={registerForm.confirmPassword} />
+
+                <button
+                  type="submit"
+                  className="lgn-submit"
+                  disabled={submitting || !isPasswordReady({ password: registerForm.password, confirmPassword: registerForm.confirmPassword })}
+                >
+                  {submitting ? 'Creating account...' : 'Create account'}
+                </button>
+              </form>
+
+              <p className="lgn-help">
+                Already registered?{' '}
+                <button type="button" onClick={() => switchMode('login')}>Back to login</button>
+              </p>
+            </>
           )}
         </div>
-      </div>
+        <p className="lgn-copyright">© {new Date().getFullYear()} {COMPANY.name}</p>
+      </main>
     </div>
   );
 }

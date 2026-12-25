@@ -4,15 +4,23 @@
   "private": true,
   "type": "module",
   "description": "Express + PostgreSQL / Supabase backend API for Trusent Consulting HRMS Portal",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "db:init": "node db/initCli.js"
+    "db:init": "node db/initCli.js",
+    "connect-supabase": "node db/connectSupabaseCli.js",
+    "create-admin": "node db/createAdminCli.js",
+    "connect-email": "node utils/connectEmailCli.js"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.8",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "nodemailer": "^11.1.0",
     "pg": "^8.13.3"
   }
 }

@@ -1,26 +1,81 @@
-import React, { useState } from 'react';
-import { X, UserPlus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { KeyRound, X, UserPlus, UserCog } from 'lucide-react';
 
-export function AddEmployeeModal({ open, onClose, onSubmit }) {
+const DEPT_SUGGESTIONS = [
+  'Engineering',
+  'Design',
+  'Quality Assurance',
+  'HR & Ops',
+  'Finance',
+  'Operations',
+  'Payments Core',
+  'Bioinformatics',
+];
+
+const CITY_OPTIONS = ['Gurugram', 'Bengaluru', 'Mumbai', 'Hyderabad', 'Pune', 'Delhi NCR'];
+
+export function AddEmployeeModal({ open, employee = null, managers = [], onClose, onSubmit }) {
+  const isEditing = Boolean(employee?.id);
   const [name, setName] = useState('');
   const [designation, setDesignation] = useState('Software Engineer');
   const [department, setDepartment] = useState('Engineering');
+  const [city, setCity] = useState('Gurugram');
+  const [location, setLocation] = useState('Gurugram Office');
+  const [employmentType, setEmploymentType] = useState('Full-Time Employee');
+  const [status, setStatus] = useState('Present');
   const [email, setEmail] = useState('');
+  const [reportingManagerId, setReportingManagerId] = useState('');
   const [salaryMonthly, setSalaryMonthly] = useState('75000');
+  const [joiningDate, setJoiningDate] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    if (employee) {
+      setName(employee.name || '');
+      setDesignation(employee.designation || 'Software Engineer');
+      setDepartment(employee.department || 'Engineering');
+      setCity(employee.city || 'Gurugram');
+      setLocation(employee.location || `${employee.city || 'Gurugram'} Office`);
+      setEmploymentType(employee.employmentType || 'Full-Time Employee');
+      setStatus(employee.status || 'Present');
+      setEmail(employee.email || '');
+      setReportingManagerId(employee.reportingManagerId || '');
+      setSalaryMonthly(String(employee.salaryMonthly ?? 75000));
+      setJoiningDate((employee.joiningDate || '').slice(0, 10));
+    } else {
+      setName('');
+      setDesignation('Software Engineer');
+      setDepartment('Engineering');
+      setCity('Gurugram');
+      setLocation('Gurugram Office');
+      setEmploymentType('Full-Time Employee');
+      setStatus('Present');
+      setEmail('');
+      setReportingManagerId(managers[0]?.id || '');
+      setSalaryMonthly('75000');
+      setJoiningDate(new Date().toISOString().slice(0, 10));
+    }
+  }, [open, employee, managers]);
 
   if (!open) return null;
 
-  const handleSubmit = (e) => {
+  const eligibleManagers = managers.filter((m) => m.id !== employee?.id);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSubmit({
-      name,
-      designation,
-      department,
-      email,
-      salaryMonthly: Number(salaryMonthly) || 75000,
+    await onSubmit({
+      name: name.trim(),
+      designation: designation.trim(),
+      department: department.trim() || 'Engineering',
+      city: city.trim() || 'Gurugram',
+      location: location.trim() || `${city} Office`,
+      employmentType,
+      status,
+      email: email.trim(),
+      reportingManagerId: reportingManagerId || null,
+      salaryMonthly: Number(salaryMonthly) || 0,
+      joiningDate: joiningDate || null,
     });
-    setName('');
-    setEmail('');
     onClose();
   };
 
@@ -29,8 +84,8 @@ export function AddEmployeeModal({ open, onClose, onSubmit }) {
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div className="modal-title-wrap">
-            <UserPlus size={18} className="txt-blue" />
-            <h3>Add New Employee</h3>
+            {isEditing ? <UserCog size={18} className="txt-blue" /> : <UserPlus size={18} className="txt-blue" />}
+            <h3>{isEditing ? `Edit Employee — ${employee.name} (${employee.id})` : 'Add New Employee'}</h3>
           </div>
           <button type="button" className="icon-btn-sm" onClick={onClose}>
             <X size={16} />
@@ -54,13 +109,37 @@ export function AddEmployeeModal({ open, onClose, onSubmit }) {
             </label>
             <label>
               Department
-              <select value={department} onChange={(e) => setDepartment(e.target.value)}>
-                <option>Engineering</option>
-                <option>Design</option>
-                <option>Quality Assurance</option>
-                <option>HR &amp; Ops</option>
-                <option>Finance</option>
+              <input
+                list="hrms-dept-suggestions"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                required
+              />
+              <datalist id="hrms-dept-suggestions">
+                {DEPT_SUGGESTIONS.map((d) => (
+                  <option key={d} value={d} />
+                ))}
+              </datalist>
+            </label>
+          </div>
+          <div className="form-grid-2">
+            <label>
+              City
+              <select
+                value={CITY_OPTIONS.includes(city) ? city : 'Gurugram'}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  if (!isEditing) setLocation(`${e.target.value} Office`);
+                }}
+              >
+                {CITY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
+            </label>
+            <label>
+              Work Location
+              <input value={location} onChange={(e) => setLocation(e.target.value)} required />
             </label>
           </div>
           <div className="form-grid-2">
@@ -75,25 +154,92 @@ export function AddEmployeeModal({ open, onClose, onSubmit }) {
               />
             </label>
             <label>
-              Monthly Net Salary (₹)
+              Monthly Gross Salary (₹)
               <input
                 type="number"
-                min="10000"
+                min="0"
                 value={salaryMonthly}
                 onChange={(e) => setSalaryMonthly(e.target.value)}
                 required
               />
             </label>
           </div>
+          <div className="form-grid-2">
+            <label>
+              Employment Type
+              <select value={employmentType} onChange={(e) => setEmploymentType(e.target.value)}>
+                <option value="Full-Time Employee">Full-Time Employee</option>
+                <option value="Contract / Worker">Contract / Worker</option>
+                <option value="Intern / Trainee">Intern / Trainee</option>
+              </select>
+            </label>
+            <label>
+              Join Date
+              <input
+                type="date"
+                value={joiningDate}
+                onChange={(e) => setJoiningDate(e.target.value)}
+              />
+            </label>
+          </div>
+          {(isEditing || eligibleManagers.length > 0) && (
+            <div className="form-grid-2">
+              {isEditing && (
+                <label>
+                  Attendance Status
+                  <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <option value="Present">Present</option>
+                    <option value="Late">Late</option>
+                    <option value="On Leave">On Leave</option>
+                  </select>
+                </label>
+              )}
+              {eligibleManagers.length > 0 && (
+                <label>
+                  Reporting Manager
+                  <select value={reportingManagerId} onChange={(e) => setReportingManagerId(e.target.value)}>
+                    <option value="">None</option>
+                    {eligibleManagers.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
           <div className="modal-actions">
             <button type="button" className="btn-outline" onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className="btn-primary">
-              Create Employee
+              {isEditing ? 'Save Employee Changes' : 'Create Employee'}
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+export function TemporaryPasswordModal({ login, onClose }) {
+  return (
+    <div className="modal-backdrop">
+      <div className="modal-box" role="dialog" aria-labelledby="temp-password-title">
+        <div className="modal-head">
+          <div className="modal-title-wrap">
+            <KeyRound size={18} className="txt-blue" />
+            <h3 id="temp-password-title">Login for {login.name}</h3>
+          </div>
+        </div>
+        <p>Give these details to {login.name} privately. The password is shown only once.</p>
+        <dl className="pay-details temp-password">
+          <div><dt>Employee code</dt><dd>{login.employeeCode}</dd></div>
+          <div><dt>Temporary password</dt><dd>{login.temporaryPassword}</dd></div>
+        </dl>
+        <p className="muted-sm">They will be asked to set their own password at first login.</p>
+        <div className="modal-actions">
+          <button type="button" className="btn-primary" onClick={onClose}>I have noted it</button>
+        </div>
       </div>
     </div>
   );

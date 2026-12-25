@@ -1,14 +1,29 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { INDEXES } from '../indexes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.join(__dirname, '../sqliteSchema.sql');
 const DEFAULT_DB_PATH = path.resolve(__dirname, '../../data/hrms.db');
 
+const READ_ONLY_SCRIPT = path.join(__dirname, 'sqliteReadOnly.js');
+
 let dbInstance = null;
+
+function readPostgresTypes() {
+  const sql = fsSync.readFileSync(path.join(__dirname, '../schema.sql'), 'utf8');
+  const types = new Map();
+  for (const [, table, body] of sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([\s\S]*?)\n\);/g)) {
+    for (const [, column, type] of body.matchAll(/^ {2}(\w+) (BOOLEAN|JSONB)\b/gm)) {
+      types.set(`${table}.${column}`, type.toLowerCase());
+    }
+  }
+  return types;
+}
 
 export function getSqlitePath() {
   const configured = (process.env.SQLITE_PATH || '').trim();
@@ -69,6 +84,7 @@ export function createSqliteDriver() {
         ['employees', 'city', "TEXT NOT NULL DEFAULT 'Gurugram'"],
         ['employees', 'employment_type', "TEXT NOT NULL DEFAULT 'Full-Time Employee'"],
         ['employees', 'reporting_manager_id', "TEXT DEFAULT 'EMP1006'"],
+        ['employees', 'joining_date', 'TEXT'],
         ['leave_balances', 'carry_forward', 'REAL NOT NULL DEFAULT 0'],
         ['leave_balances', 'lapsed', 'REAL NOT NULL DEFAULT 0'],
         ['leave_requests', 'approver_chain', "TEXT NOT NULL DEFAULT 'Reporting Manager → HR Admin'"],
@@ -77,6 +93,36 @@ export function createSqliteDriver() {
         ['reimbursements', 'purpose', "TEXT NOT NULL DEFAULT ''"],
         ['reimbursements', 'travel_city', "TEXT NOT NULL DEFAULT ''"],
         ['reimbursements', 'travel_dates', "TEXT NOT NULL DEFAULT ''"],
+        ['punch_state', 'punch_date', 'TEXT'],
+        ['punch_logs', 'punch_date', 'TEXT'],
+        ['punch_logs', 'latitude', 'REAL'],
+        ['punch_logs', 'longitude', 'REAL'],
+        ['punch_logs', 'accuracy_m', 'REAL'],
+        ['punch_logs', 'is_proxy', 'INTEGER NOT NULL DEFAULT 0'],
+        ['punch_logs', 'proxy_by_id', 'TEXT'],
+        ['punch_logs', 'proxy_by_name', 'TEXT'],
+        ['punch_logs', 'proxy_note', 'TEXT'],
+        ['users', 'session_version', 'INTEGER NOT NULL DEFAULT 1'],
+        ['users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0'],
+        ['leave_requests', 'employee_id', 'TEXT'],
+        ['hr_requests', 'employee_id', 'TEXT'],
+        ['reimbursements', 'employee_id', 'TEXT'],
+        ['users', 'company_id', 'TEXT'],
+        ['employees', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['attendance_regularizations', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['leave_balances', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['leave_rules', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['holidays', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['leave_requests', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['hr_requests', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['reimbursements', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['onboarding_records', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['offboarding_requests', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['announcements', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['announcements', 'image_url', 'TEXT'],
+        ['policies', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['notifications', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
+        ['app_settings', 'company_id', "TEXT NOT NULL DEFAULT 'cmp-trusent'"],
       ];
       const colCache = new Map();
       for (const [table, col, def] of migrations) {
@@ -89,6 +135,7 @@ export function createSqliteDriver() {
           colCache.get(table).add(col);
         }
       }
+      for (const sql of INDEXES) db.exec(sql);
     },
     async getMeta() {
       const db = getDb();
@@ -120,6 +167,41 @@ export function createSqliteDriver() {
         db.exec('ROLLBACK');
         throw err;
       }
+    },
+    async describeColumns() {
+      const db = getDb();
+      // SQLite stores booleans as numbers and JSON as text, so the real types come from the PostgreSQL schema.
+      const types = readPostgresTypes();
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .all();
+      return tables.flatMap(({ name: table }) =>
+        db.prepare('SELECT * FROM pragma_table_info(?)').all(table).map((col) => ({
+          table,
+          name: col.name,
+          type: types.get(`${table}.${col.name}`) || col.type.toLowerCase(),
+          required: Boolean(col.notnull) || col.pk > 0,
+          hasDefault: col.dflt_value !== null || (col.pk > 0 && col.type === 'INTEGER'),
+          isKey: col.pk > 0,
+        }))
+      );
+    },
+    /** Runs one query that cannot change anything, in a separate process that is stopped after 10 seconds. */
+    async readOnlyQuery(sql, limit) {
+      const input = JSON.stringify({ path: getSqlitePath(), sql, limit });
+      return new Promise((resolve, reject) => {
+        const child = execFile(
+          process.execPath,
+          ['--no-warnings', READ_ONLY_SCRIPT],
+          { timeout: 10000, maxBuffer: 64 * 1024 * 1024, env: {} },
+          (err, stdout) => {
+            if (err) return reject(new Error('The query took too long or returned too much data.'));
+            const out = JSON.parse(stdout);
+            return out.error ? reject(new Error(out.error)) : resolve(out);
+          }
+        );
+        child.stdin.end(input);
+      });
     },
     async close() {
       if (dbInstance) {

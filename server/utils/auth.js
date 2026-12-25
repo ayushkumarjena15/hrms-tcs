@@ -1,60 +1,54 @@
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+import { AUTH_SECRET } from '../config.js';
 
-const AUTH_SECRET = process.env.AUTH_SECRET || 'trusent-hrms-dev-secret-change-in-production';
-const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const scrypt = promisify(crypto.scrypt);
+// 'database' is the extra key that opens the database console after the password is entered again.
+// 'demo' is a session opened with a demo button, without a password.
+const TOKEN_TTL_MS = { session: 12 * 60 * 60 * 1000, demo: 12 * 60 * 60 * 1000, database: 30 * 60 * 1000 };
 
-export function hashPassword(password) {
+export async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
-  return `${salt}:${derived}`;
+  const derived = await scrypt(String(password), salt, 64);
+  return `${salt}:${derived.toString('hex')}`;
 }
 
-export function verifyPassword(password, storedHash) {
-  if (!storedHash || !storedHash.includes(':')) return false;
-  const [salt, keyHex] = storedHash.split(':');
+export async function verifyPassword(password, storedHash) {
+  const [salt, keyHex] = String(storedHash || '').split(':');
   if (!salt || !keyHex) return false;
-
-  const derived = crypto.scryptSync(String(password), salt, 64);
+  const derived = await scrypt(String(password), salt, 64);
   const storedBuf = Buffer.from(keyHex, 'hex');
-  if (derived.length !== storedBuf.length) return false;
-  return crypto.timingSafeEqual(derived, storedBuf);
+  return derived.length === storedBuf.length && crypto.timingSafeEqual(derived, storedBuf);
 }
 
-export function signAuthToken(user) {
-  const payload = {
-    sub: user.id,
-    employeeId: user.employeeId,
-    email: user.email,
-    role: user.role,
-    exp: Date.now() + TOKEN_TTL_MS,
-  };
+/** One-time password that HR hands over. Leaves out look-alike characters. */
+export function createTemporaryPassword() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from({ length: 14 }, () => chars[crypto.randomInt(chars.length)]).join('');
+}
+
+function signature(payloadB64) {
+  return crypto.createHmac('sha256', AUTH_SECRET).update(payloadB64).digest();
+}
+
+/** sessionVersion changes with every password change, which ends older sessions. */
+export function signAuthToken(user, sessionVersion, use = 'session') {
+  const payload = { sub: user.id, sv: sessionVersion, use, exp: Date.now() + TOKEN_TTL_MS[use] };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payloadB64).digest('base64url');
-  return `${payloadB64}.${sig}`;
+  return `${payloadB64}.${signature(payloadB64).toString('base64url')}`;
 }
 
-export function verifyAuthToken(token) {
-  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
-  const [payloadB64, sigB64] = token.split('.');
-  if (!payloadB64 || !sigB64) return null;
+export function verifyAuthToken(token, use = 'session') {
+  const [payloadB64, sigB64, extra] = String(token || '').split('.');
+  if (!payloadB64 || !sigB64 || extra !== undefined) return null;
 
-  const expectedSig = crypto
-    .createHmac('sha256', AUTH_SECRET)
-    .update(payloadB64)
-    .digest('base64url');
-
-  const sigBuf = Buffer.from(sigB64);
-  const expBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return null;
-  }
+  const given = Buffer.from(sigB64, 'base64url');
+  const expected = signature(payloadB64);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    if (!payload?.sub || (payload.exp && Date.now() > payload.exp)) {
-      return null;
-    }
-    return payload;
+    return payload?.sub && payload.use === use && payload.exp > Date.now() ? payload : null;
   } catch {
     return null;
   }

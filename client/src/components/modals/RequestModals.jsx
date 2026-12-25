@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { X, CalendarPlus, Send, ShieldCheck } from 'lucide-react';
 
+const FALLBACK_LEAVE_TYPES = [
+  'Casual Leave',
+  'Paternity / Special Leave',
+  'Sick Leave',
+  'Other',
+];
+
 export function ApplyLeaveModal({
   open = true,
   leaveBalances = [],
@@ -9,11 +16,19 @@ export function ApplyLeaveModal({
   onClose,
 }) {
   const [type, setType] = useState(leaveBalances[0]?.type || 'Casual Leave');
+  const [otherSpecify, setOtherSpecify] = useState('');
   const [from, setFrom] = useState('2026-12-21');
   const [to, setTo] = useState('2026-12-22');
   const [reason, setReason] = useState('');
 
   if (!open) return null;
+
+  const leaveOptions = [
+    ...leaveBalances,
+    ...FALLBACK_LEAVE_TYPES
+      .filter((t) => !leaveBalances.some((lb) => lb.type.toLowerCase() === t.toLowerCase()))
+      .map((t, idx) => ({ id: `extra-${idx}`, type: t, total: 0, used: 0, carryForward: 0 })),
+  ];
 
   const days = Math.max(
     1,
@@ -21,21 +36,26 @@ export function ApplyLeaveModal({
   );
 
   const approverChain =
-    type === 'Earned Leave' || type === 'Paternity / Special Leave' || days >= 3
-      ? 'Arvind Mohanty (L1 Reporting Manager) → Neha Tiwari (L2 HR Admin)'
-      : 'Arvind Mohanty (L1 Reporting Manager)';
+    type === 'Paternity / Special Leave' ||
+    type === 'Other' ||
+    days >= 3
+      ? 'Reporting Manager → HR Admin'
+      : 'Reporting Manager';
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const submittedType =
+      type === 'Other' && otherSpecify.trim() ? `Other (${otherSpecify.trim()})` : type;
     onSubmit({
       employee: personaName,
-      type,
+      type: submittedType,
       from,
       to,
       days,
       reason: reason.trim() || 'Personal time off',
       approverChain,
     });
+    setOtherSpecify('');
     setReason('');
     onClose();
   };
@@ -57,13 +77,28 @@ export function ApplyLeaveModal({
           <label>
             Leave Category
             <select value={type} onChange={(e) => setType(e.target.value)}>
-              {leaveBalances.map((lv) => (
+              {leaveOptions.map((lv) => (
                 <option key={lv.id} value={lv.type}>
-                  {lv.type} ({(Number(lv.total) + Number(lv.carryForward || 0) - Number(lv.used)).toFixed(1)}d left)
+                  {lv.type}
+                  {Number(lv.total) > 0
+                    ? ` (${(Number(lv.total) + Number(lv.carryForward || 0) - Number(lv.used)).toFixed(1)}d left)`
+                    : ''}
                 </option>
               ))}
             </select>
           </label>
+
+          {type === 'Other' && (
+            <label>
+              Specify Leave Type (Optional)
+              <input
+                type="text"
+                placeholder="e.g., Bereavement, Marriage, Comp-Off, Study Leave..."
+                value={otherSpecify}
+                onChange={(e) => setOtherSpecify(e.target.value)}
+              />
+            </label>
+          )}
 
           <div className="form-grid-2">
             <label>

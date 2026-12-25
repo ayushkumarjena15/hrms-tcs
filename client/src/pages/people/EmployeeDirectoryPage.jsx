@@ -1,16 +1,56 @@
 import React, { useState } from 'react';
-import { UserPlus, Search } from 'lucide-react';
+import { Pencil, Search, Trash2, UserPlus } from 'lucide-react';
+import { ROLE_META } from '../../data/demoAccounts';
 
-export function EmployeeDirectoryView({ employees, onOpenAddEmployee }) {
+function LoginActions({ login, disabled, onIssue, onSetActive }) {
+  if (disabled) {
+    return <span className="muted-xs">Protected Admin</span>;
+  }
+  if (!login) {
+    return <button type="button" className="btn-outline btn-xs" onClick={onIssue}>Create login</button>;
+  }
+  return (
+    <div className="action-btn-group">
+      <button type="button" className="btn-outline btn-xs" onClick={onIssue}>Reset pwd</button>
+      <button
+        type="button"
+        className={`btn-xs ${login.isActive ? 'btn-reject' : 'btn-approve'}`}
+        onClick={() => onSetActive(!login.isActive)}
+      >
+        {login.isActive ? 'Block' : 'Allow'}
+      </button>
+    </div>
+  );
+}
+
+export function EmployeeDirectoryView({
+  employees = [],
+  users = [],
+  personaKey = 'hr_admin',
+  currentEmployeeId = '',
+  activeCompany,
+  onOpenAddEmployee,
+  onOpenEditEmployee,
+  onDeleteEmployee,
+  onIssueLogin,
+  onSetLoginActive,
+  onUpdateUserRole,
+}) {
   const [query, setQuery] = useState('');
   const [dept, setDept] = useState('All');
-  const depts = ['All', 'Engineering', 'Design', 'Quality Assurance', 'HR & Ops', 'Finance'];
+  const [confirmDeleteId, setConfirmDeleteId] = useState('');
+
+  const isSuperAdmin = personaKey === 'super_admin';
+  const depts = ['All', ...new Set(employees.map((e) => e.department).filter(Boolean))];
+  const loginByEmployee = new Map(users.map((u) => [u.employeeId, u]));
 
   const filtered = employees.filter((e) => {
+    const q = query.toLowerCase();
     const matchQ =
-      e.name.toLowerCase().includes(query.toLowerCase()) ||
-      e.id.toLowerCase().includes(query.toLowerCase()) ||
-      e.designation.toLowerCase().includes(query.toLowerCase());
+      e.name.toLowerCase().includes(q) ||
+      e.id.toLowerCase().includes(q) ||
+      e.designation.toLowerCase().includes(q) ||
+      String(e.email || '').toLowerCase().includes(q);
     const matchDept = dept === 'All' || e.department === dept;
     return matchQ && matchDept;
   });
@@ -20,7 +60,10 @@ export function EmployeeDirectoryView({ employees, onOpenAddEmployee }) {
       <div className="module-header">
         <div>
           <h2>Employee Directory ({employees.length})</h2>
-          <p>Admin view of all active employees, departments, and today&apos;s attendance status.</p>
+          <p>
+            Manage employees, salaries, user logins, and portal access for{' '}
+            <b>{activeCompany?.name || 'your company'}</b>.
+          </p>
         </div>
         <button type="button" className="btn-primary" onClick={onOpenAddEmployee}>
           <UserPlus size={15} /> Add Employee
@@ -32,7 +75,7 @@ export function EmployeeDirectoryView({ employees, onOpenAddEmployee }) {
           <Search size={15} className="muted" />
           <input
             type="text"
-            placeholder="Filter by name, ID, or designation..."
+            placeholder="Filter by name, ID, email, or designation..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -47,53 +90,152 @@ export function EmployeeDirectoryView({ employees, onOpenAddEmployee }) {
       </div>
 
       <div className="hrms-card">
-        <table className="hrms-table">
-          <thead>
-            <tr>
-              <th>Emp ID</th>
-              <th>Name &amp; Email</th>
-              <th>Designation</th>
-              <th>Department</th>
-              <th>Location</th>
-              <th>Check-In</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 ? (
+        <div className="table-scroll-wrap">
+          <table className="hrms-table">
+            <thead>
               <tr>
-                <td colSpan="7">
-                  <div className="admin-empty-box">
-                    {employees.length === 0 ? 'No employees added yet.' : 'No matching employees found.'}
-                  </div>
-                </td>
+                <th>Emp ID</th>
+                <th>Name &amp; Email</th>
+                <th>Designation &amp; Dept</th>
+                <th>Location</th>
+                <th>Salary / Mo</th>
+                <th>Status</th>
+                <th>Role / Access</th>
+                <th>Login</th>
+                <th>Manage</th>
               </tr>
-            ) : (
-              filtered.map((emp) => (
-              <tr key={emp.id}>
-                <td><strong>{emp.id}</strong></td>
-                <td>
-                  <strong>{emp.name}</strong>
-                  <div className="muted" style={{ fontSize: 11 }}>{emp.email}</div>
-                </td>
-                <td>{emp.designation}</td>
-                <td>{emp.department}</td>
-                <td>{emp.location}</td>
-                <td>{emp.checkIn}</td>
-                <td>
-                  <span
-                    className={`status-badge ${
-                      emp.status === 'Present' ? 'present' : emp.status === 'Late' ? 'late' : 'absent'
-                    }`}
-                  >
-                    {emp.status}
-                  </span>
-                </td>
-              </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan="9">
+                    <div className="admin-empty-box">
+                      {employees.length === 0 ? 'No employees added yet.' : 'No matching employees found.'}
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((emp) => {
+                  const login = loginByEmployee.get(emp.id);
+                  const isSelf = emp.id === currentEmployeeId || (login && login.employeeId === currentEmployeeId);
+                  const isProtectedAdmin =
+                    !isSuperAdmin && login && (login.role === 'super_admin' || login.role === 'hr_admin');
+                  const canMutateRole = Boolean(login && onUpdateUserRole && !isSelf && !isProtectedAdmin);
+                  const roleChoices = isSuperAdmin
+                    ? ['employee', 'manager', 'hr_admin', 'super_admin']
+                    : ['employee', 'manager'];
+
+                  return (
+                    <tr key={emp.id}>
+                      <td><strong>{emp.id}</strong></td>
+                      <td>
+                        <strong>{emp.name}</strong>
+                        <div className="muted" style={{ fontSize: 11 }}>{emp.email}</div>
+                      </td>
+                      <td>
+                        <div>{emp.designation}</div>
+                        <div className="muted-xs">{emp.department}</div>
+                      </td>
+                      <td>{emp.location}</td>
+                      <td>
+                        <strong>
+                          {emp.salaryMonthly ? `₹${Number(emp.salaryMonthly).toLocaleString('en-IN')}` : '—'}
+                        </strong>
+                      </td>
+                      <td>
+                        <span
+                          className={`status-badge ${
+                            emp.status === 'Present' ? 'present' : emp.status === 'Late' ? 'late' : 'absent'
+                          }`}
+                        >
+                          {emp.status}
+                        </span>
+                      </td>
+                      <td>
+                        {login ? (
+                          canMutateRole ? (
+                            <select
+                              aria-label={`Role for ${emp.name}`}
+                              className="city-select"
+                              value={login.role}
+                              onChange={(e) => onUpdateUserRole(login.id, { role: e.target.value })}
+                            >
+                              {roleChoices.map((rk) => (
+                                <option key={rk} value={rk}>
+                                  {ROLE_META[rk]?.shortLabel || rk}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className={ROLE_META[login.role]?.badgeClass || 'pill-blue-soft'}>
+                              {ROLE_META[login.role]?.shortLabel || login.role}
+                            </span>
+                          )
+                        ) : (
+                          <span className="muted-xs">No account</span>
+                        )}
+                      </td>
+                      <td>
+                        <LoginActions
+                          login={login}
+                          disabled={isSelf || isProtectedAdmin}
+                          onIssue={() => onIssueLogin(emp)}
+                          onSetActive={(isActive) => onSetLoginActive(emp, isActive)}
+                        />
+                      </td>
+                      <td>
+                        <div className="action-btn-group">
+                          {onOpenEditEmployee && (
+                            <button
+                              type="button"
+                              className="btn-outline btn-xs"
+                              onClick={() => onOpenEditEmployee(emp)}
+                              title={`Edit ${emp.name}`}
+                            >
+                              <Pencil size={12} /> Edit
+                            </button>
+                          )}
+                          {onDeleteEmployee && !isSelf && !isProtectedAdmin && (
+                            confirmDeleteId === emp.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn-xs btn-reject"
+                                  onClick={() => {
+                                    onDeleteEmployee(emp);
+                                    setConfirmDeleteId('');
+                                  }}
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-xs"
+                                  onClick={() => setConfirmDeleteId('')}
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-outline btn-xs btn-danger-ghost"
+                                onClick={() => setConfirmDeleteId(emp.id)}
+                                title={`Remove ${emp.name}`}
+                              >
+                                <Trash2 size={12} /> Delete
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

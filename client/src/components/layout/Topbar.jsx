@@ -12,6 +12,7 @@ import {
   Network,
   LogOut,
   Crown,
+  Building2,
 } from 'lucide-react';
 import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
 import { EmployeeAvatar } from './BrandAssets';
@@ -20,6 +21,13 @@ export default function Topbar({
   persona,
   personaKey,
   activeMenu,
+  allowedRoles,
+  companies = [],
+  activeCompany,
+  activeCompanyId,
+  canSwitchCompany = false,
+  onSwitchCompany,
+  isSwitchingCompany = false,
   onSwitchPersona,
   onToggleSidebar,
   onOpenSearch,
@@ -68,6 +76,31 @@ export default function Topbar({
       </div>
 
       <div className="topbar-right">
+        {/* Multi-Company Switcher (Super Admin only) / Single-Company Scope Pill */}
+        {canSwitchCompany && companies.length > 0 ? (
+          <div className="role-toggle-pill company-switcher-pill" role="group" aria-label="Switch Company">
+            <Building2 size={13} className="txt-blue" style={{ marginLeft: 6 }} />
+            <select
+              aria-label="Active Company Workspace"
+              className="role-pill-select company-pill-select"
+              value={activeCompanyId || companies[0]?.id || ''}
+              disabled={isSwitchingCompany}
+              onChange={(e) => onSwitchCompany?.(e.target.value)}
+            >
+              {companies.map((cmp) => (
+                <option key={cmp.id} value={cmp.id}>
+                  {cmp.shortName || cmp.name} ({cmp.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : activeCompany?.name ? (
+          <div className="single-company-pill" title={`Single-company workspace: ${activeCompany.name}`}>
+            <Building2 size={13} />
+            <span>{activeCompany.shortName || activeCompany.name}</span>
+          </div>
+        ) : null}
+
         {/* Org Chart Option beside Role Switcher */}
         <button
           type="button"
@@ -81,7 +114,8 @@ export default function Topbar({
           <span>Org Chart</span>
         </button>
 
-        {/* Sleek Segmented / Role Switcher Pill */}
+        {/* Role view: a person can open their own role and the ones below it. In demo mode this opens the demo account of any role. */}
+        {allowedRoles.length > 1 && (
         <div className="role-toggle-pill role-dropdown-pill" role="group" aria-label="Switch Role View">
           <Crown size={13} className={isAdmin ? 'txt-amber' : 'txt-blue'} style={{ marginLeft: 6 }} />
           <select
@@ -90,14 +124,12 @@ export default function Topbar({
             value={personaKey}
             onChange={(e) => onSwitchPersona(e.target.value)}
           >
-            <option value="employee">Employee (ESS)</option>
-            <option value="manager">Manager (Accept/Reject)</option>
-            <option value="hr_admin">HR Admin</option>
-            <option value="ops_admin">Operations Admin</option>
-            <option value="admin">Company Admin</option>
-            <option value="super_admin">Super Admin</option>
+            {allowedRoles.map((role) => (
+              <option key={role} value={role}>{ROLE_META[role].label}</option>
+            ))}
           </select>
         </div>
+        )}
 
         {/* Notifications */}
         <div className="dropdown-wrap" ref={notifRef}>
@@ -147,15 +179,17 @@ export default function Topbar({
           <Settings size={18} />
         </button>
 
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onOpenHelp}
-          aria-label="Help Desk"
-          title="Help Desk AI & FAQs"
-        >
-          <HelpCircle size={18} />
-        </button>
+        {personaKey !== 'super_admin' && (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onOpenHelp}
+            aria-label="Help Desk"
+            title="Help Desk AI & FAQs"
+          >
+            <HelpCircle size={18} />
+          </button>
+        )}
 
         <div className="topbar-divider" />
 
@@ -200,9 +234,30 @@ export default function Topbar({
               >
                 <Shield size={15} /> View Digital ID &amp; Mobile QR
               </button>
+              {canSwitchCompany && companies.length > 1 && (
+                <>
+                  <div className="dropdown-divider" />
+                  <div className="dropdown-section-label">Switch Company ({companies.length})</div>
+                  {companies.map((cmp) => (
+                    <button
+                      key={cmp.id}
+                      type="button"
+                      className={`dropdown-action ${activeCompanyId === cmp.id ? 'selected' : ''}`}
+                      onClick={() => {
+                        onSwitchCompany?.(cmp.id);
+                        setProfileOpen(false);
+                      }}
+                    >
+                      <Building2 size={14} /> {cmp.shortName || cmp.name}
+                    </button>
+                  ))}
+                </>
+              )}
+              {allowedRoles.length > 1 && (
+                <>
               <div className="dropdown-divider" />
               <div className="dropdown-section-label">Quick Switch Role</div>
-              {Object.values(ROLE_META).map((rm) => (
+              {allowedRoles.map((role) => ROLE_META[role]).map((rm) => (
                 <button
                   key={rm.key}
                   type="button"
@@ -215,6 +270,8 @@ export default function Topbar({
                   {rm.label}
                 </button>
               ))}
+                </>
+              )}
               <div className="dropdown-divider" />
               <button
                 type="button"

@@ -1,21 +1,26 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   UserCheck,
   CalendarClock,
   ClipboardCheck,
-  Wallet,
   UserPlus,
   Megaphone,
   CheckCircle2,
   XCircle,
-  PlayCircle,
   Shield,
+  ShieldCheck,
   ArrowUpRight,
   Crown,
+  Building2,
 } from 'lucide-react';
 import { ROLE_META } from '../../data/demoAccounts';
+import { COMPANY } from '../../data/mockHrmsData';
 import { NoticeBoardCard, CompanyPoliciesCard } from '../../pages/policies/PolicyCenter';
+import { ProxyAttendanceModal } from '../attendance/ProxyAttendancePanel';
+import CompanyWorkforceDashboard from './CompanyWorkforceDashboard';
+import { DigitalIdCard, MobileQrModal } from './DigitalIdCard';
+import PunchInOutCard from './PunchInOutCard';
 
 function OrgAttendanceVisual({ employees }) {
   const present = employees.filter((e) => e.status === 'Present').length;
@@ -77,8 +82,20 @@ function OrgAttendanceVisual({ employees }) {
 export default function AdminDashboardView({
   persona,
   personaKey,
+  activeCompany,
+  companies = [],
+  canSwitchCompany = false,
+  onSwitchCompany,
+  isSwitchingCompany = false,
   currentEmployeeId,
   employees = [],
+  punchState,
+  punchLogs = [],
+  isPunching = false,
+  onTogglePunch,
+  onProxyPunch,
+  mobileVerified = false,
+  onVerifyMobileDevice,
   leaveRequests = [],
   hrRequests = [],
   reimbursements = [],
@@ -90,7 +107,6 @@ export default function AdminDashboardView({
   onResolveHrRequest,
   onUpdateReimbursementStatus,
   onOpenPolicy,
-  onToggleAcknowledgePolicy,
   onOpenAddPolicy,
   onEditPolicy,
   onDeletePolicy,
@@ -99,13 +115,98 @@ export default function AdminDashboardView({
   onOpenModal,
   onNavigate,
 }) {
-  const roleMeta = ROLE_META[personaKey] || ROLE_META.admin;
+  const company = activeCompany || COMPANY;
+  const roleMeta = ROLE_META[personaKey] || ROLE_META.hr_admin;
+  const isHrAdmin = personaKey === 'hr_admin';
+  const isManager = personaKey === 'manager';
+  const [showMobileQrModal, setShowMobileQrModal] = useState(false);
+  const [showProxyModal, setShowProxyModal] = useState(false);
   const pendingLeaves = leaveRequests.filter((l) => l.status === 'Pending');
   const openHrTickets = hrRequests.filter((r) => r.status !== 'Resolved');
   const pendingExpenses = reimbursements.filter((r) => r.status === 'Pending');
   const presentCount = employees.filter((e) => e.status === 'Present' || e.status === 'Late').length;
-  const totalPayroll = employees.reduce((sum, e) => sum + Number(e.salaryMonthly || 70000), 0);
   const firstName = persona.firstName || (persona.name || 'Admin').split(' ')[0];
+
+  const leaveClaimsCard = (
+    <div className="hrms-card">
+      <div className="card-head">
+        <h3>Leave &amp; Claim Approvals</h3>
+        <button type="button" className="card-link" onClick={() => onNavigate('leaves')}>
+          All Leaves
+        </button>
+      </div>
+      <div className="approval-queue admin-queue-scroll">
+        {pendingLeaves.map((lv) => (
+          <div key={lv.id} className="approval-item compact">
+            <div className="approval-info">
+              <strong>{lv.employee} · {lv.type} ({lv.days}d)</strong>
+              <span>{lv.from} &rarr; {lv.to}</span>
+            </div>
+            {onUpdateLeaveStatus && (
+              <div className="action-btn-group">
+                <button type="button" className="btn-xs btn-approve" onClick={() => onUpdateLeaveStatus(lv.id, 'Approved')}>
+                  <CheckCircle2 size={13} /> Accept
+                </button>
+                <button type="button" className="btn-xs btn-reject" onClick={() => onUpdateLeaveStatus(lv.id, 'Rejected')}>
+                  <XCircle size={13} /> Reject
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+        {pendingExpenses.map((ex) => (
+          <div key={ex.id} className="approval-item compact">
+            <div className="approval-info">
+              <strong>{ex.title} (₹{Number(ex.amount).toLocaleString('en-IN')})</strong>
+              <span>{ex.category} · {ex.purpose}</span>
+            </div>
+            {onUpdateReimbursementStatus && (
+              <div className="action-btn-group">
+                <button type="button" className="btn-xs btn-approve" onClick={() => onUpdateReimbursementStatus(ex.id, 'Approved')}>
+                  Accept
+                </button>
+                <button type="button" className="btn-xs btn-reject" onClick={() => onUpdateReimbursementStatus(ex.id, 'Rejected')}>
+                  Reject
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+        {pendingLeaves.length === 0 && pendingExpenses.length === 0 && (
+          <div className="admin-empty-box">All leaves &amp; travel claims approved!</div>
+        )}
+      </div>
+    </div>
+  );
+
+  const hrQueueCard = (
+    <div className="hrms-card">
+      <div className="card-head">
+        <h3>HR / Grievance / IT Queue</h3>
+        <button type="button" className="card-link" onClick={() => onNavigate('requests')}>
+          View All
+        </button>
+      </div>
+      <div className="approval-queue admin-queue-scroll">
+        {openHrTickets.map((t) => (
+          <div key={t.id} className="approval-item compact">
+            <div className="approval-info">
+              <strong>{t.id} · {t.category}</strong>
+              <span>{t.subject}</span>
+            </div>
+            {onResolveHrRequest && (
+              <button type="button" className="btn-approve-sm" onClick={() => onResolveHrRequest(t.id, 'Resolved')}>
+                Resolve
+              </button>
+            )}
+          </div>
+        ))}
+        {openHrTickets.length === 0 && (
+          <div className="admin-empty-box">All HR &amp; IT tickets resolved!</div>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="dashboard-container">
@@ -116,19 +217,46 @@ export default function AdminDashboardView({
             <Shield size={15} /> {roleMeta.label} Control Center
           </span>
           <h1 className="dash-greeting">Welcome, {firstName} ({roleMeta.shortLabel})</h1>
-          <p className="dash-subtitle">{roleMeta.description}</p>
+          <p className="dash-subtitle">
+            {isHrAdmin
+              ? `${company.name} · Single-company HR overview`
+              : personaKey === 'super_admin'
+              ? `Managing ${company.name} · Multi-company governance (${companies.length} companies)`
+              : `${company.name} · ${roleMeta.description}`}
+          </p>
         </div>
         <div className="dash-header-actions">
-          <button type="button" className="btn-primary" onClick={() => onNavigate('leaves')}>
-            <CalendarClock size={15} /> Leave Policy &amp; Holidays
-          </button>
+          {personaKey === 'super_admin' ? (
+            <button type="button" className="btn-primary" onClick={() => onNavigate('employees')}>
+              <Users size={15} /> Employee Directory
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => onNavigate('leaves')}>
+              <CalendarClock size={15} /> Leave Rules &amp; Holidays
+            </button>
+          )}
           <button type="button" className="btn-outline" onClick={() => onNavigate('role-workspace')}>
-            <Crown size={15} /> Role Governance
+            <Crown size={15} /> {isHrAdmin ? 'Company Settings & Access' : 'Role Governance'}
           </button>
+          {(isHrAdmin || isManager) && onProxyPunch && (
+            <button type="button" className="btn-outline" onClick={() => setShowProxyModal(true)}>
+              <UserCheck size={15} /> Proxy Attendance
+            </button>
+          )}
+          {isHrAdmin && (
+            <>
+              <button type="button" className="btn-outline" onClick={() => onNavigate('payroll')}>
+                Payroll
+              </button>
+              <button type="button" className="btn-outline" onClick={() => onOpenModal('policyEditor', null)}>
+                <ShieldCheck size={15} /> Add Rule / Policy
+              </button>
+            </>
+          )}
           {personaKey !== 'manager' && (
             <>
               <button type="button" className="btn-outline" onClick={() => onOpenModal('postAnnouncement')}>
-                <Megaphone size={15} /> Post Notice
+                <Megaphone size={15} /> Upload Notice
               </button>
               <button type="button" className="btn-outline" onClick={() => onOpenModal('addEmployee')}>
                 <UserPlus size={15} /> Add Employee
@@ -138,7 +266,106 @@ export default function AdminDashboardView({
         </div>
       </div>
 
-      {/* Signature 5 Admin KPI Cards */}
+      {canSwitchCompany && companies.length > 0 && (
+        <div className="admin-company-bar" aria-label="Super Admin Company Switcher">
+          <div className="admin-company-bar-label">
+            <Building2 size={15} className="txt-blue" />
+            <span>Switch Company ({companies.length}):</span>
+          </div>
+          <div className="admin-company-pills">
+            {companies.map((cmp) => (
+              <button
+                key={cmp.id}
+                type="button"
+                disabled={isSwitchingCompany}
+                className={`company-chip-btn ${company.id === cmp.id ? 'active' : ''}`}
+                onClick={() => onSwitchCompany?.(cmp.id)}
+              >
+                <strong>{cmp.shortName || cmp.name}</strong>
+                {typeof cmp.employeeCount === 'number' && (
+                  <span className="company-chip-count">{cmp.employeeCount} staff</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="card-link" onClick={() => onNavigate('role-workspace')}>
+            Manage Companies
+          </button>
+        </div>
+      )}
+
+      {isHrAdmin ? (
+        <>
+          <section className="dash-row-3 admin-personal-row" aria-label="HR Admin ID, Punch and Approvals">
+            <DigitalIdCard
+              persona={persona}
+              activeCompany={company}
+              mobileVerified={mobileVerified}
+              onNavigate={onNavigate}
+              onOpenQrModal={() => setShowMobileQrModal(true)}
+            />
+            <PunchInOutCard
+              punchState={punchState}
+              punchLogs={punchLogs}
+              isPunching={isPunching}
+              onTogglePunch={onTogglePunch}
+              onNavigate={onNavigate}
+            />
+            {leaveClaimsCard}
+          </section>
+
+          <CompanyWorkforceDashboard
+            employees={employees}
+            onboardingRecords={onboardingRecords}
+            offboardingRequests={offboardingRequests}
+            onNavigate={onNavigate}
+          />
+        </>
+      ) : personaKey === 'super_admin' ? (
+      /* Super Admin KPI Cards (Multi-Company, Staff, Attendance & Departments) */
+      <section className="kpi-grid" aria-label="Organization Metrics">
+        <div className="kpi-card kpi-indigo" onClick={() => onNavigate('role-workspace')} role="button" tabIndex={0}>
+          <div className="kpi-icon-box indigo"><Building2 size={18} /></div>
+          <div className="kpi-content">
+            <span className="kpi-label">Managed Companies</span>
+            <strong className="kpi-value">{companies.length || 1}</strong>
+            <span className="kpi-meta">Active: {company.shortName || company.name}</span>
+          </div>
+          <ArrowUpRight size={15} className="kpi-arrow" />
+        </div>
+
+        <div className="kpi-card kpi-blue" onClick={() => onNavigate('employees')} role="button" tabIndex={0}>
+          <div className="kpi-icon-box blue"><Users size={18} /></div>
+          <div className="kpi-content">
+            <span className="kpi-label">Total Staff</span>
+            <strong className="kpi-value">{employees.length}</strong>
+            <span className="kpi-meta">{presentCount} checked in today</span>
+          </div>
+          <ArrowUpRight size={15} className="kpi-arrow" />
+        </div>
+
+        <div className="kpi-card kpi-green" onClick={() => onNavigate('attendance', 'view-all')} role="button" tabIndex={0}>
+          <div className="kpi-icon-box green"><UserCheck size={18} /></div>
+          <div className="kpi-content">
+            <span className="kpi-label">Attendance Today</span>
+            <strong className="kpi-value">{employees.length ? Math.round((presentCount / employees.length) * 100) : 0}%</strong>
+            <span className="kpi-meta">{presentCount} checked in · {employees.length - presentCount} away</span>
+          </div>
+          <ArrowUpRight size={15} className="kpi-arrow" />
+        </div>
+
+        <div className="kpi-card kpi-purple" onClick={() => onNavigate('org-chart')} role="button" tabIndex={0}>
+          <div className="kpi-icon-box purple"><ShieldCheck size={18} /></div>
+          <div className="kpi-content">
+            <span className="kpi-label">Departments</span>
+            <strong className="kpi-value">{new Set(employees.map((e) => e.department).filter(Boolean)).size}</strong>
+            <span className="kpi-meta">{announcements.length} active notices</span>
+          </div>
+          <ArrowUpRight size={15} className="kpi-arrow" />
+        </div>
+      </section>
+      ) : (
+      /* Manager KPI Cards */
       <section className="kpi-grid" aria-label="Organization Metrics">
         <div className="kpi-card kpi-blue" onClick={() => onNavigate('employees')} role="button" tabIndex={0}>
           <div className="kpi-icon-box blue"><Users size={18} /></div>
@@ -175,130 +402,176 @@ export default function AdminDashboardView({
           <div className="kpi-content">
             <span className="kpi-label">Onboarding / Exits</span>
             <strong className="kpi-value">{onboardingRecords.length} / {offboardingRequests.length}</strong>
-            <span className="kpi-meta">4-Level exit workflow</span>
-          </div>
-          <ArrowUpRight size={15} className="kpi-arrow" />
-        </div>
-
-        <div className="kpi-card kpi-indigo" onClick={() => onNavigate('payroll')} role="button" tabIndex={0}>
-          <div className="kpi-icon-box indigo"><Wallet size={18} /></div>
-          <div className="kpi-content">
-            <span className="kpi-label">Monthly Payroll</span>
-            <strong className="kpi-value">₹ {(totalPayroll / 100000).toFixed(2)}L</strong>
-            <span className="kpi-meta">Unified Tax &amp; Slips</span>
+            <span className="kpi-meta">2-Level exit workflow</span>
           </div>
           <ArrowUpRight size={15} className="kpi-arrow" />
         </div>
       </section>
+      )}
 
       {/* Visual Breakdown & Action Queues */}
-      <section className="dash-row-3">
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>Workforce Attendance Breakdown</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('attendance', 'view-all')}>
-              View All
-            </button>
+      {isManager && (
+        <section className="dash-row-3 admin-personal-row" aria-label="Manager ID, Punch and Team Breakdown">
+          <DigitalIdCard
+            persona={persona}
+            activeCompany={company}
+            mobileVerified={mobileVerified}
+            onNavigate={onNavigate}
+            onOpenQrModal={() => setShowMobileQrModal(true)}
+          />
+          <PunchInOutCard
+            punchState={punchState}
+            punchLogs={punchLogs}
+            isPunching={isPunching}
+            onTogglePunch={onTogglePunch}
+            onNavigate={onNavigate}
+          />
+          <div className="hrms-card">
+            <div className="card-head">
+              <h3>Workforce Attendance Breakdown</h3>
+              <button type="button" className="card-link" onClick={() => onNavigate('attendance', 'view-all')}>
+                View All
+              </button>
+            </div>
+            <OrgAttendanceVisual employees={employees} />
           </div>
-          <OrgAttendanceVisual employees={employees} />
-        </div>
+        </section>
+      )}
 
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>Leave &amp; Claim Approvals</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('leaves')}>
-              All Leaves
-            </button>
+      <section className={`dash-row-3 ${isHrAdmin || isManager ? 'cwd-queues' : ''}`}>
+        {personaKey === 'super_admin' && (
+          <div className="hrms-card">
+            <div className="card-head">
+              <h3>Workforce Attendance Breakdown</h3>
+              <button type="button" className="card-link" onClick={() => onNavigate('attendance', 'view-all')}>
+                View All
+              </button>
+            </div>
+            <OrgAttendanceVisual employees={employees} />
           </div>
-          <div className="approval-queue">
-            {pendingLeaves.map((lv) => (
-              <div key={lv.id} className="approval-item compact">
-                <div className="approval-info">
-                  <strong>{lv.employee} · {lv.type} ({lv.days}d)</strong>
-                  <span>{lv.from} &rarr; {lv.to}</span>
-                </div>
-                <div className="action-btn-group">
-                  <button type="button" className="btn-xs btn-approve" onClick={() => onUpdateLeaveStatus(lv.id, 'Approved')}>
-                    <CheckCircle2 size={13} /> Accept
-                  </button>
-                  <button type="button" className="btn-xs btn-reject" onClick={() => onUpdateLeaveStatus(lv.id, 'Rejected')}>
-                    <XCircle size={13} /> Reject
-                  </button>
-                </div>
-              </div>
-            ))}
-            {pendingExpenses.map((ex) => (
-              <div key={ex.id} className="approval-item compact">
-                <div className="approval-info">
-                  <strong>{ex.title} (₹{Number(ex.amount).toLocaleString('en-IN')})</strong>
-                  <span>{ex.category} · {ex.purpose}</span>
-                </div>
-                <div className="action-btn-group">
-                  <button type="button" className="btn-xs btn-approve" onClick={() => onUpdateReimbursementStatus(ex.id, 'Approved')}>
-                    Accept
-                  </button>
-                  <button type="button" className="btn-xs btn-reject" onClick={() => onUpdateReimbursementStatus(ex.id, 'Rejected')}>
-                    Reject
-                  </button>
-                </div>
-              </div>
-            ))}
-            {pendingLeaves.length === 0 && pendingExpenses.length === 0 && (
-              <div className="admin-empty-box">All leaves &amp; travel claims approved!</div>
-            )}
-          </div>
-        </div>
+        )}
 
-        <div className="hrms-card">
-          <div className="card-head">
-            <h3>HR / Grievance / IT Queue</h3>
-            <button type="button" className="card-link" onClick={() => onNavigate('requests')}>
-              View All
-            </button>
-          </div>
-          <div className="approval-queue">
-            {openHrTickets.map((t) => (
-              <div key={t.id} className="approval-item compact">
-                <div className="approval-info">
-                  <strong>{t.id} · {t.category}</strong>
-                  <span>{t.subject}</span>
-                </div>
-                <button type="button" className="btn-approve-sm" onClick={() => onResolveHrRequest(t.id, 'Resolved')}>
-                  Resolve
+        {personaKey === 'super_admin' ? (
+          <>
+            <div className="hrms-card">
+              <div className="card-head">
+                <h3>Company Workforce Summary</h3>
+                <button type="button" className="card-link" onClick={() => onNavigate('employees')}>
+                  Directory
                 </button>
               </div>
-            ))}
-            {openHrTickets.length === 0 && (
-              <div className="admin-empty-box">All HR &amp; IT tickets resolved!</div>
-            )}
-          </div>
-        </div>
+              <div className="approval-queue">
+                {companies.map((cmp) => (
+                  <div key={cmp.id} className="approval-item compact">
+                    <div className="approval-info">
+                      <strong>{cmp.name} ({cmp.code})</strong>
+                      <span>{cmp.location || 'India'} · {cmp.employeeCount ?? (company.id === cmp.id ? employees.length : 0)} Staff</span>
+                    </div>
+                    {cmp.id === company.id ? (
+                      <span className="pill-green">Active</span>
+                    ) : (
+                      <button type="button" className="btn-xs btn-outline" onClick={() => onSwitchCompany?.(cmp.id)}>
+                        Switch
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <NoticeBoardCard
+              announcements={announcements}
+              policies={[]}
+              personaKey={personaKey}
+              onOpenAnnouncements={() => onOpenModal('announcements')}
+              onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
+            />
+          </>
+        ) : isHrAdmin ? (
+          <>
+            {hrQueueCard}
+            <NoticeBoardCard
+              announcements={announcements}
+              policies={policies}
+              personaKey={personaKey}
+              onOpenPolicy={onOpenPolicy}
+              onOpenAnnouncements={() => onOpenModal('announcements')}
+              onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
+            />
+          </>
+        ) : (
+          <>
+            {leaveClaimsCard}
+            {hrQueueCard}
+          </>
+        )}
       </section>
 
-      <section className="admin-notice-policy-row">
-        <NoticeBoardCard
-          announcements={announcements}
-          personaKey={personaKey}
-          onOpenAnnouncements={() => onOpenModal('announcements')}
-          onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
-        />
+      {isHrAdmin ? (
+        <section className="dash-row-policies">
+          <CompanyPoliciesCard
+            policies={policies}
+            personaKey={personaKey}
+            currentEmployeeId={currentEmployeeId}
+            totalEmployeesCount={employees.length}
+            onOpenPolicy={onOpenPolicy}
+            onOpenAddPolicy={onOpenAddPolicy}
+            onEditPolicy={onEditPolicy}
+            onDeletePolicy={onDeletePolicy}
+            onOpenAckList={onOpenAckList}
+            onQuickUploadPdf={onQuickUploadPdf}
+            onViewAll={() => onNavigate('policies')}
+            limit={7}
+          />
+        </section>
+      ) : personaKey !== 'super_admin' && (
+        <section className="admin-notice-policy-row">
+          <NoticeBoardCard
+            announcements={announcements}
+            policies={policies}
+            personaKey={personaKey}
+            onOpenPolicy={onOpenPolicy}
+            onOpenAnnouncements={() => onOpenModal('announcements')}
+            onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
+          />
 
-        <CompanyPoliciesCard
-          policies={policies}
+          <CompanyPoliciesCard
+            policies={policies}
+            personaKey={personaKey}
+            currentEmployeeId={currentEmployeeId}
+            totalEmployeesCount={employees.length}
+            onOpenPolicy={onOpenPolicy}
+            onOpenAddPolicy={onOpenAddPolicy}
+            onEditPolicy={onEditPolicy}
+            onDeletePolicy={onDeletePolicy}
+            onOpenAckList={onOpenAckList}
+            onQuickUploadPdf={onQuickUploadPdf}
+            onViewAll={() => onNavigate('policies')}
+            limit={7}
+          />
+        </section>
+      )}
+
+      {(isHrAdmin || isManager) && (
+        <MobileQrModal
+          open={showMobileQrModal}
+          persona={persona}
+          activeCompany={company}
+          onClose={() => setShowMobileQrModal(false)}
+          onVerifyMobileDevice={onVerifyMobileDevice}
+        />
+      )}
+
+      {(isHrAdmin || isManager) && onProxyPunch && (
+        <ProxyAttendanceModal
+          open={showProxyModal}
           personaKey={personaKey}
           currentEmployeeId={currentEmployeeId}
-          totalEmployeesCount={employees.length}
-          onOpenPolicy={onOpenPolicy}
-          onToggleAcknowledge={onToggleAcknowledgePolicy}
-          onOpenAddPolicy={onOpenAddPolicy}
-          onEditPolicy={onEditPolicy}
-          onDeletePolicy={onDeletePolicy}
-          onOpenAckList={onOpenAckList}
-          onQuickUploadPdf={onQuickUploadPdf}
-          onViewAll={() => onNavigate('policies')}
-          limit={5}
+          employees={employees}
+          onClose={() => setShowProxyModal(false)}
+          onSubmit={onProxyPunch}
         />
-      </section>
+      )}
     </div>
   );
 }

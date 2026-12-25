@@ -14,6 +14,7 @@ import {
   Trash2,
   Eye,
   CheckCircle2,
+  Clock,
   Users,
   Megaphone,
   ArrowRight,
@@ -44,54 +45,151 @@ export function getPolicyCategoryClass(category = '') {
   return 'cat-conduct';
 }
 
+const DEFAULT_NOTICE_TICKERS = [
+  { id: 'tk-smoke', emoji: '🚭', text: 'No smoking', imageUrl: '/notices/no-smoking.jpg', tone: 'safety', matchTitle: 'No Smoking' },
+  { id: 'tk-tobacco', emoji: '🚫', text: 'No tobacco gutka or paan', imageUrl: '/notices/no-tobacco.jpg', tone: 'safety', matchTitle: 'No Smoking' },
+  { id: 'tk-spit', emoji: '🚯', text: 'No spitting', imageUrl: '/notices/no-spitting.jpg', tone: 'safety', matchTitle: 'No Smoking' },
+  { id: 'tk-alcohol', emoji: '⛔', text: 'No alcohol or drugs', imageUrl: '/notices/no-alcohol-drugs.jpg', tone: 'safety', matchTitle: 'Code of Conduct' },
+  { id: 'tk-id', emoji: '🪪', text: 'Wear your ID card', imageUrl: '/notices/wear-id-card.jpg', tone: 'conduct', matchTitle: 'Dress Code' },
+  { id: 'tk-time', emoji: '⏰', text: 'Be on time', imageUrl: '/notices/be-on-time.jpg', tone: 'leave', matchTitle: 'Attendance and Leave' },
+  { id: 'tk-att', emoji: '✅', text: 'Mark attendance daily', imageUrl: '/notices/attendance-daily.jpg', tone: 'leave', matchTitle: 'Attendance and Leave' },
+  { id: 'tk-dress', emoji: '👔', text: 'Follow dress code', imageUrl: '/notices/dress-code.jpg', tone: 'conduct', matchTitle: 'Dress Code' },
+  { id: 'tk-harass', emoji: '🛡️', text: 'No harassment or discrimination', imageUrl: '/notices/no-harassment.jpg', tone: 'harassment', matchTitle: 'Anti Harassment' },
+  { id: 'tk-clean', emoji: '🧹', text: 'Keep office clean', imageUrl: '/notices/keep-office-clean.jpg', tone: 'conduct', matchTitle: 'Code of Conduct' },
+  { id: 'tk-save', emoji: '💡', text: 'Save electricity and water', imageUrl: '/notices/save-electricity-water.jpg', tone: 'leave', matchTitle: 'Code of Conduct' },
+  { id: 'tk-data', emoji: '🔐', text: 'Keep office data and passwords private', imageUrl: '/notices/data-privacy.jpg', tone: 'it', matchTitle: 'IT and Data Security' },
+];
+
+const SEED_POLICY_TITLES = new Set([
+  'no smoking',
+  'work from home',
+  'it and data security',
+  'attendance and leave',
+  'code of conduct',
+  'anti harassment',
+  'dress code',
+]);
+
+const ICON_EMOJI_MAP = {
+  safety: '🚭',
+  dress: '👔',
+  leave: '⏰',
+  conduct: '🤝',
+  harassment: '🛡️',
+  it: '🔐',
+  wfh: '🏡',
+};
+
 export function NoticeBoardCard({
   announcements = [],
+  policies = [],
   personaKey,
+  onOpenPolicy,
   onOpenAnnouncements,
   onOpenPostAnnouncement,
 }) {
+  const isAdmin = isAdminRole(personaKey);
+
+  const extraPolicyTickers = (policies || [])
+    .filter((p) => p?.title && !SEED_POLICY_TITLES.has(p.title.toLowerCase()))
+    .map((p) => ({
+      id: `tk-pol-${p.id}`,
+      emoji: ICON_EMOJI_MAP[p.iconKey] || '📌',
+      text: p.title,
+      tone: p.category?.toLowerCase() || 'conduct',
+      policy: p,
+    }));
+
+  const uploadedNoticeTickers = (announcements || [])
+    .filter((a) => Boolean(a?.imageUrl))
+    .map((a) => ({
+      id: `tk-ann-${a.id}`,
+      emoji: '📣',
+      text: a.title,
+      imageUrl: a.imageUrl,
+      tone: 'conduct',
+      isAnnouncement: true,
+    }));
+
+  const tickerItems = [
+    ...uploadedNoticeTickers,
+    ...DEFAULT_NOTICE_TICKERS.map((t) => ({
+      ...t,
+      policy: (policies || []).find((p) => p.title?.toLowerCase() === t.matchTitle.toLowerCase()) || null,
+    })),
+    ...extraPolicyTickers,
+  ];
+
+  const handleTickerClick = (item) => {
+    if (item.policy && onOpenPolicy) {
+      onOpenPolicy(item.policy);
+    } else {
+      onOpenAnnouncements?.();
+    }
+  };
+
   return (
-    <div className="hrms-card">
+    <div className="hrms-card notice-board-card">
       <div className="card-head">
         <h3>
           <Megaphone size={16} className="txt-blue" /> Notice Board
         </h3>
         <div className="card-head-actions">
-          {isAdminRole(personaKey) && onOpenPostAnnouncement && (
+          {isAdmin && onOpenPostAnnouncement && (
             <button
               type="button"
               className="btn-outline btn-xs"
               onClick={onOpenPostAnnouncement}
             >
-              <Plus size={12} /> Post
+              <Upload size={12} /> Upload Notice
             </button>
           )}
           <button type="button" className="card-link" onClick={onOpenAnnouncements}>
-            View All
+            View All ({announcements.length})
           </button>
         </div>
       </div>
 
-      <div className="notice-list">
-        {announcements.length === 0 ? (
-          <div className="admin-empty-box">No announcements posted yet.</div>
-        ) : (
-          announcements.slice(0, 2).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="notice-item"
-              onClick={onOpenAnnouncements}
-            >
-              <div className="notice-item-top">
-                <span className="pill-blue-soft">{item.tag}</span>
-                <span className="notice-date">{item.date}</span>
-              </div>
-              <div className="notice-title">{item.title}</div>
-              <p className="notice-snippet">{item.body}</p>
-            </button>
-          ))
-        )}
+      {/* Slow Left-to-Right Scrolling Workplace Poster Images */}
+      <div
+        className="notice-marquee-box notice-poster-marquee"
+        aria-label="Scrolling workplace policy notice posters"
+        title="Hover to pause · Click any notice poster to view policy"
+      >
+        <div className="notice-marquee-track">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="notice-marquee-group" aria-hidden={dup === 1}>
+              {tickerItems.map((item) => (
+                <button
+                  key={`${dup}-${item.id}`}
+                  type="button"
+                  tabIndex={dup === 1 ? -1 : 0}
+                  className={`notice-poster-card tone-${item.tone}`}
+                  onClick={() => handleTickerClick(item)}
+                >
+                  <div className="notice-poster-img-wrap">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.text}
+                        className="notice-poster-img"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="notice-poster-fallback" aria-hidden="true">
+                        {item.emoji}
+                      </span>
+                    )}
+                  </div>
+                  <div className="notice-poster-caption">
+                    <span className="notice-ticker-emoji" aria-hidden="true">{item.emoji}</span>
+                    <span>{item.text}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -103,7 +201,6 @@ export function CompanyPoliciesCard({
   currentEmployeeId = 'EMP1001',
   totalEmployeesCount = 6,
   onOpenPolicy,
-  onToggleAcknowledge,
   onOpenAddPolicy,
   onEditPolicy,
   onDeletePolicy,
@@ -123,20 +220,24 @@ export function CompanyPoliciesCard({
       <div className="card-head">
         <div className="policy-board-title-group">
           <h3>
-            <ShieldCheck size={17} className="txt-blue" /> Company Policies
+            <ShieldCheck size={17} className="txt-blue" /> Company Rules &amp; Policies
           </h3>
-          {!isAdmin && unacknowledgedCount > 0 && (
-            <span className="pill-amber">{unacknowledgedCount} Pending Read</span>
+          {!isAdmin && policies.length > 0 && (
+            unacknowledgedCount > 0 ? (
+              <span className="pill-amber">{unacknowledgedCount} Pending Read</span>
+            ) : (
+              <span className="pill-green">All Read ✓</span>
+            )
           )}
           {isAdmin && (
-            <span className="pill-blue-soft">{policies.length} Active Policies</span>
+            <span className="pill-blue-soft">{policies.length} Active Rules</span>
           )}
         </div>
 
         <div className="card-head-actions">
           {isAdmin && onOpenAddPolicy && (
             <button type="button" className="btn-primary btn-xs-pad" onClick={onOpenAddPolicy}>
-              <Plus size={13} /> Add Policy
+              <Plus size={13} /> Add Rule / Policy
             </button>
           )}
           <button type="button" className="card-link" onClick={onViewAll}>
@@ -189,14 +290,17 @@ export function CompanyPoliciesCard({
                   </button>
 
                   {!isAdmin ? (
-                    <button
-                      type="button"
-                      className={`ack-btn ${isAck ? 'acknowledged' : ''}`}
-                      onClick={() => onToggleAcknowledge(pol.id)}
+                    <span
+                      className={`ack-status ${isAck ? 'is-read' : 'not-read'}`}
+                      title={
+                        isAck
+                          ? 'Read & verified — you confirmed that you read this policy'
+                          : 'Status only — click View Details to read and verify'
+                      }
                     >
-                      <CheckCircle2 size={12} />
-                      <span>{isAck ? 'Acknowledged' : 'Mark as Read'}</span>
-                    </button>
+                      {isAck ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                      {isAck ? 'Read' : 'Not Read'}
+                    </span>
                   ) : (
                     <>
                       <button

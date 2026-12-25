@@ -10,20 +10,23 @@ import {
   ApplyLeaveModal,
   DocumentPreviewModal,
   GlobalSearchModal,
-  PayslipModal,
+  NewUserOnboardingModal,
   PolicyAckModal,
   PolicyEditorModal,
   PolicyModal,
   PostAnnouncementModal,
   RaiseRequestModal,
+  TemporaryPasswordModal,
 } from './components/modals';
-import { DEMO_USERS, isAdminRole } from './data/demoAccounts';
-import { PAYSLIP_DATA } from './data/mockHrmsData';
+import { ALLOWED_ROLE_KEYS, DEMO_USERS, getAllowedRoles, getPersona, isAdminRole } from './data/demoAccounts';
+import { formatJoinDate, resolveJoinDate } from './utils/profileDetails';
 import { useHrmsPortal } from './hooks/useHrmsPortal';
 import RoleGovernancePage from './pages/admin/RoleGovernancePage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import LoginView from './pages/auth/LoginView';
-import { PayrollView, ReimbursementsView } from './pages/finance/FinancePages';
+import SetPasswordView from './pages/auth/SetPasswordView';
+import { ReimbursementsView } from './pages/finance/FinancePages';
+import PayrollPage from './pages/finance/PayrollPage';
 import LeaveTrackerPage from './pages/leaves/LeaveTrackerPage';
 import {
   CelebrationsView,
@@ -34,10 +37,23 @@ import { EmployeeDirectoryView } from './pages/people/EmployeeDirectoryPage';
 import OrgChartView from './pages/people/OrgChartView';
 import { PoliciesView } from './pages/policies/PoliciesPage';
 import { DocumentsView, PersonalInfoView } from './pages/profile/ProfileAndDocsPages';
+import { getPersonalDocuments } from './utils/profileDetails';
+import DatabasePage from './pages/database/DatabasePage';
 import OnboardingPage from './pages/workforce/OnboardingPage';
 import OffboardingPage from './pages/workforce/OffboardingPage';
 import { ReportsAndSettingsView } from './pages/workspace/ReportsAndSettingsPage';
 import { HelpDeskView, RequestsView } from './pages/workspace/RequestsAndHelpdeskPage';
+
+const SUPER_ADMIN_HIDDEN_MENUS = new Set([
+  'leaves',
+  'payroll',
+  'reimbursements',
+  'requests',
+  'onboarding',
+  'offboarding',
+  'policies',
+  'helpdesk',
+]);
 
 export default function App() {
   const portal = useHrmsPortal();
@@ -68,9 +84,8 @@ export default function App() {
     return (
       <>
         <LoginView
-          dbStatus={portal.dbStatus}
           onLogin={portal.login}
-          onSsoLogin={portal.ssoLogin}
+          onDemoLogin={portal.demoLogin}
           onRegister={portal.register}
         />
         {portal.toast && (
@@ -83,19 +98,58 @@ export default function App() {
     );
   }
 
-  const demoBase = DEMO_USERS[portal.persona] || DEMO_USERS.employee;
-  const activePersonaObj =
-    portal.persona === portal.authUser.role
-      ? {
-          ...demoBase,
-          ...portal.authUser,
-          id: portal.authUser.employeeId || demoBase.id,
-          firstName: (portal.authUser.name || demoBase.firstName).split(' ')[0],
-        }
-      : demoBase;
+  if (portal.authUser.mustChangePassword) {
+    return (
+      <SetPasswordView user={portal.authUser} onChangePassword={portal.changePassword} onLogout={portal.logout} />
+    );
+  }
 
-  const currentProfile = portal.profiles[portal.persona] || portal.profiles.employee || {};
-  const personalDocuments = currentProfile.documents || [];
+  const personaBase = getPersona(portal.authUser);
+  const currentEmpId = portal.authUser?.employeeId;
+  const currentEmployeeRecord = (portal.employees || []).find((e) => e.id === currentEmpId);
+  const rawJoinDate = resolveJoinDate({
+    profile: portal.profile,
+    employee: currentEmployeeRecord,
+    authUser: portal.authUser,
+    persona: personaBase,
+  });
+  const joinDateDisplay = formatJoinDate(rawJoinDate);
+
+  // The gender saved in Profile decides which avatar is shown.
+  const activePersonaObj = {
+    ...personaBase,
+    gender: portal.profile.gender || personaBase.gender,
+    emergencyNumber:
+      portal.profile.emergencyNumber ||
+      (portal.profile.emergencyPhone
+        ? `+91 ${String(portal.profile.emergencyPhone).replace(/\D/g, '').slice(-10)}`
+        : '') ||
+      personaBase.emergencyNumber,
+    bloodGroup: portal.profile.bloodGroup || personaBase.bloodGroup,
+    workLocation: portal.profile.workLocation || personaBase.workLocation,
+    dateOfJoining: joinDateDisplay,
+    dojDisplay: joinDateDisplay,
+    joiningDate: joinDateDisplay,
+  };
+
+  const isPreseededDemoUser =
+    portal.demoMode && Object.values(DEMO_USERS).some((u) => u.employeeId === portal.authUser.employeeId);
+  const hasSavedEmergency = Boolean(
+    (portal.profile.emergencyNumber && portal.profile.emergencyNumber !== 'Not entered') ||
+    portal.profile.emergencyPhone
+  );
+  const hasSavedBloodGroup = Boolean(
+    portal.profile.bloodGroup && portal.profile.bloodGroup !== 'Not entered'
+  );
+  const needsNewUserVerification =
+    !isPreseededDemoUser &&
+    (!portal.verifiedContact?.verifiedAt || !hasSavedEmergency || !hasSavedBloodGroup);
+
+  const currentProfile = portal.profile;
+  const personalDocuments = getPersonalDocuments(currentProfile);
+
+  const allowedRoles = getAllowedRoles(portal.authUser.role);
+  const resetData = portal.demoMode && portal.authUser.role === 'super_admin' ? portal.resetPortalData : undefined;
 
   const sidebarBadges = {
     pendingLeaves: portal.leaveRequests.filter((l) => l.status === 'Pending').length,
@@ -103,69 +157,103 @@ export default function App() {
     openTickets: portal.hrRequests.filter((r) => r.status !== 'Resolved').length,
   };
 
+  const renderEmployeeDashboard = () => (
+    <DashboardView
+      persona={activePersonaObj}
+      personaKey={portal.persona}
+      activeCompany={portal.activeCompany}
+      currentEmployeeId={portal.currentEmployeeId}
+      employees={portal.employees}
+      punchState={portal.punchState}
+      punchLogs={portal.punchLogs}
+      isPunching={portal.isPunching}
+      onTogglePunch={portal.togglePunch}
+      onNavigate={portal.selectMenu}
+      leaveBalances={portal.leaveBalances}
+      leaveRequests={portal.leaveRequests}
+      regularizations={portal.regularizations}
+      holidays={portal.holidays}
+      celebrations={portal.celebrations}
+      onWish={portal.wishCelebration}
+      announcements={portal.announcements}
+      policies={portal.policies}
+      mobileVerified={portal.mobileVerified}
+      onVerifyMobileDevice={portal.verifyMobileDevice}
+      onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
+      onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
+      onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
+      onDeletePolicy={portal.deletePolicy}
+      onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
+      onQuickUploadPdf={portal.uploadPolicyPdf}
+      onOpenModal={portal.openModal}
+    />
+  );
+
+  const renderAdminDashboard = () => (
+    <AdminDashboardView
+      persona={activePersonaObj}
+      personaKey={portal.persona}
+      activeCompany={portal.activeCompany}
+      companies={portal.companies}
+      canSwitchCompany={portal.canSwitchCompany}
+      onSwitchCompany={portal.switchCompany}
+      isSwitchingCompany={portal.isSwitchingCompany}
+      currentEmployeeId={portal.currentEmployeeId}
+      employees={portal.employees}
+      punchState={portal.punchState}
+      punchLogs={portal.punchLogs}
+      isPunching={portal.isPunching}
+      onTogglePunch={portal.togglePunch}
+      onProxyPunch={portal.proxyPunch}
+      mobileVerified={portal.mobileVerified}
+      onVerifyMobileDevice={portal.verifyMobileDevice}
+      leaveRequests={portal.leaveRequests}
+      hrRequests={portal.hrRequests}
+      reimbursements={portal.reimbursements}
+      onboardingRecords={portal.onboardingRecords}
+      offboardingRequests={portal.offboardingRequests}
+      announcements={portal.announcements}
+      policies={portal.policies}
+      onUpdateLeaveStatus={portal.updateLeaveStatus}
+      onResolveHrRequest={portal.resolveHrRequest}
+      onUpdateReimbursementStatus={portal.updateReimbursementStatus}
+      onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
+      onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
+      onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
+      onDeletePolicy={portal.deletePolicy}
+      onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
+      onQuickUploadPdf={portal.uploadPolicyPdf}
+      onOpenModal={portal.openModal}
+      onNavigate={portal.selectMenu}
+    />
+  );
+
   const renderMainContent = () => {
+    if (portal.persona === 'super_admin' && SUPER_ADMIN_HIDDEN_MENUS.has(portal.activeMenu)) {
+      return renderAdminDashboard();
+    }
     switch (portal.activeMenu) {
       case 'home':
-        return portal.persona === 'employee' ? (
-          <DashboardView
-            persona={activePersonaObj}
-            personaKey={portal.persona}
-            currentEmployeeId={portal.currentEmployeeId}
-            employees={portal.employees}
-            punchState={portal.punchState}
-            onTogglePunch={portal.togglePunch}
-            onNavigate={portal.selectMenu}
-            leaveBalances={portal.leaveBalances}
-            holidays={portal.holidays}
-            celebrations={portal.celebrations}
-            onWish={portal.wishCelebration}
-            announcements={portal.announcements}
-            policies={portal.policies}
-            mobileVerified={portal.mobileVerified}
-            onVerifyMobileDevice={portal.verifyMobileDevice}
-            onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
-            onToggleAcknowledgePolicy={portal.acknowledgePolicy}
-            onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
-            onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
-            onDeletePolicy={portal.deletePolicy}
-            onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
-            onQuickUploadPdf={portal.uploadPolicyPdf}
-            onOpenModal={portal.openModal}
-          />
-        ) : (
-          <AdminDashboardView
-            persona={activePersonaObj}
-            personaKey={portal.persona}
-            currentEmployeeId={portal.currentEmployeeId}
-            employees={portal.employees}
-            leaveRequests={portal.leaveRequests}
-            hrRequests={portal.hrRequests}
-            reimbursements={portal.reimbursements}
-            onboardingRecords={portal.onboardingRecords}
-            offboardingRequests={portal.offboardingRequests}
-            announcements={portal.announcements}
-            policies={portal.policies}
-            onUpdateLeaveStatus={portal.updateLeaveStatus}
-            onResolveHrRequest={portal.resolveHrRequest}
-            onUpdateReimbursementStatus={portal.updateReimbursementStatus}
-            onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
-            onToggleAcknowledgePolicy={portal.acknowledgePolicy}
-            onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
-            onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
-            onDeletePolicy={portal.deletePolicy}
-            onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
-            onQuickUploadPdf={portal.uploadPolicyPdf}
-            onOpenModal={portal.openModal}
-            onNavigate={portal.selectMenu}
-          />
-        );
+        return portal.persona === 'employee' ? renderEmployeeDashboard() : renderAdminDashboard();
 
       case 'role-workspace':
         return (
           <RoleGovernancePage
             personaKey={portal.persona}
+            activeCompany={portal.activeCompany}
+            companies={portal.companies}
+            canSwitchCompany={portal.canSwitchCompany}
+            onSwitchCompany={portal.switchCompany}
+            onCreateCompany={portal.createCompany}
+            onUpdateCompany={portal.updateCompany}
+            isSwitchingCompany={portal.isSwitchingCompany}
             users={portal.users}
             onUpdateUserRole={portal.updateUserRole}
+            onIssueLogin={portal.issueLogin}
+            onSetLoginActive={portal.setLoginActive}
+            onOpenAddEmployee={() => portal.openModal('addEmployee', null)}
+            onOpenPostAnnouncement={() => portal.openModal('postAnnouncement')}
+            onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
             employees={portal.employees}
             leaveRequests={portal.leaveRequests}
             reimbursements={portal.reimbursements}
@@ -179,7 +267,9 @@ export default function App() {
             onResolveHrRequest={portal.resolveHrRequest}
             onApproveOffboarding={portal.approveOffboarding}
             onNavigate={portal.selectMenu}
-            onResetPortalData={portal.resetPortalData}
+            onResetPortalData={resetData}
+            allowedRoles={allowedRoles}
+            currentUserId={portal.authUser.id}
             dbStatus={portal.dbStatus}
           />
         );
@@ -189,6 +279,7 @@ export default function App() {
           <OrgChartView
             persona={activePersonaObj}
             personaKey={portal.persona}
+            activeCompany={portal.activeCompany}
             employees={portal.employees}
             punchState={portal.punchState}
             onNavigate={portal.selectMenu}
@@ -201,9 +292,24 @@ export default function App() {
           <AttendancePage
             activeSub={portal.activeSub}
             personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
+            personaName={activePersonaObj.name}
+            personaCity={
+              portal.employees.find((e) => e.id === portal.currentEmployeeId)?.city ||
+              activePersonaObj.city ||
+              activePersonaObj.workLocation ||
+              ''
+            }
+            activeCompany={portal.activeCompany}
+            employees={portal.employees}
+            holidays={portal.holidays}
+            leaveRequests={portal.leaveRequests}
             punchState={portal.punchState}
             punchLogs={portal.punchLogs}
+            teamPunches={portal.teamPunches}
+            isPunching={portal.isPunching}
             onTogglePunch={portal.togglePunch}
+            onProxyPunch={portal.proxyPunch}
             attendanceConfig={portal.attendanceConfig}
             onSaveAttendanceConfig={portal.saveAttendanceConfig}
             onSendAttendanceCommand={portal.sendAttendanceCommand}
@@ -236,15 +342,20 @@ export default function App() {
             onApplyProxyLeave={portal.applyProxyLeave}
             onUpdateLeaveStatus={portal.updateLeaveStatus}
             onDeleteLeaveRequest={portal.deleteLeaveRequest}
+            currentEmployeeId={portal.currentEmployeeId}
+            onWithdrawLeave={portal.withdrawLeave}
           />
         );
 
       case 'payroll':
         return (
-          <PayrollView
-            persona={activePersonaObj}
+          <PayrollPage
+            initialTab={portal.activeSub}
+            activeCompany={portal.activeCompany}
+            canManage={isAdminRole(portal.authUser.role) && isAdminRole(portal.persona)}
+            ownEmployeeId={portal.currentEmployeeId}
+            employees={portal.employees}
             mobileVerified={portal.mobileVerified}
-            onOpenPayslip={() => portal.openModal('payslip')}
             onShowToast={portal.showToast}
           />
         );
@@ -270,7 +381,9 @@ export default function App() {
         );
 
       case 'onboarding':
-        return (
+        return portal.persona === 'employee' ? (
+          renderEmployeeDashboard()
+        ) : (
           <OnboardingPage
             personaKey={portal.persona}
             personaName={activePersonaObj.name}
@@ -298,11 +411,11 @@ export default function App() {
         return (
           <PoliciesView
             personaKey={portal.persona}
+            activeCompany={portal.activeCompany}
             currentEmployeeId={portal.currentEmployeeId}
             employees={portal.employees}
             policies={portal.policies}
             onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
-            onToggleAcknowledgePolicy={portal.acknowledgePolicy}
             onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
             onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
             onDeletePolicy={portal.deletePolicy}
@@ -328,7 +441,16 @@ export default function App() {
         return (
           <EmployeeDirectoryView
             employees={portal.employees}
-            onOpenAddEmployee={() => portal.openModal('addEmployee')}
+            users={portal.users}
+            personaKey={portal.persona}
+            currentEmployeeId={portal.currentEmployeeId}
+            activeCompany={portal.activeCompany}
+            onOpenAddEmployee={() => portal.openModal('addEmployee', null)}
+            onOpenEditEmployee={(emp) => portal.openModal('addEmployee', emp)}
+            onDeleteEmployee={portal.deleteEmployee}
+            onIssueLogin={portal.issueLogin}
+            onSetLoginActive={portal.setLoginActive}
+            onUpdateUserRole={portal.updateUserRole}
           />
         );
 
@@ -336,6 +458,7 @@ export default function App() {
         return (
           <DigitalIdView
             persona={activePersonaObj}
+            activeCompany={portal.activeCompany}
             mobileVerified={portal.mobileVerified}
             onVerifyMobileDevice={portal.verifyMobileDevice}
             onShowToast={portal.showToast}
@@ -358,8 +481,12 @@ export default function App() {
         return (
           <PersonalInfoView
             persona={activePersonaObj}
+            profile={currentProfile}
+            verifiedContact={portal.verifiedContact}
+            onSendContactCode={portal.sendContactCode}
+            onVerifyContactCode={portal.verifyContactCode}
             activeSub={portal.activeSub}
-            onSaveProfile={(data) => portal.saveProfile(portal.persona, data)}
+            onSaveProfile={(data) => portal.saveProfile({ ...currentProfile, ...data })}
             onOpenDoc={(doc) => portal.openModal('docPreview', doc)}
             onShowToast={portal.showToast}
           />
@@ -370,19 +497,25 @@ export default function App() {
           <DocumentsView
             personalDocuments={personalDocuments}
             onSavePersonalDocuments={(docs) =>
-              portal.saveProfile(portal.persona, { ...currentProfile, documents: docs })
+              portal.saveProfile({ ...currentProfile, personalDocuments: docs })
             }
             onOpenDoc={(doc) => portal.openModal('docPreview', doc)}
             onShowToast={portal.showToast}
           />
         );
 
+      case 'database':
+        return portal.persona === 'super_admin' ? <DatabasePage onShowToast={portal.showToast} /> : null;
+
       case 'settings':
         return (
           <ReportsAndSettingsView
             mode="settings"
             dbStatus={portal.dbStatus}
-            onResetDb={portal.resetPortalData}
+            onResetDb={resetData}
+            authUser={portal.authUser}
+            onLogout={portal.logout}
+            onShowToast={portal.showToast}
             onChangePassword={(currentPassword, newPassword) =>
               portal.changePassword({ currentPassword, newPassword })
             }
@@ -402,6 +535,7 @@ export default function App() {
     <div className="hrms-shell">
       <Sidebar
         personaKey={portal.persona}
+        activeCompany={portal.activeCompany}
         badges={sidebarBadges}
         activeMenu={portal.activeMenu}
         onSelectMenu={portal.selectMenu}
@@ -417,7 +551,14 @@ export default function App() {
           activeMenu={portal.activeMenu}
           notifications={portal.notifications}
           onMarkAllRead={portal.markAllNotificationsRead}
-          onSwitchPersona={portal.switchPersona}
+          companies={portal.companies}
+          activeCompany={portal.activeCompany}
+          activeCompanyId={portal.activeCompanyId}
+          canSwitchCompany={portal.canSwitchCompany}
+          onSwitchCompany={portal.switchCompany}
+          isSwitchingCompany={portal.isSwitchingCompany}
+          allowedRoles={portal.demoMode ? ALLOWED_ROLE_KEYS : allowedRoles}
+          onSwitchPersona={portal.demoMode ? portal.switchDemoAccount : portal.switchPersona}
           onToggleSidebar={() => {
             if (window.innerWidth <= 960) {
               setMobileMenuOpen((v) => !v);
@@ -437,6 +578,7 @@ export default function App() {
       {/* Portal Modals */}
       <GlobalSearchModal
         open={portal.modals.active === 'globalSearch'}
+        personaKey={portal.persona}
         onClose={portal.closeModal}
         onNavigate={(id, sub) => {
           portal.selectMenu(id, sub || '');
@@ -451,6 +593,9 @@ export default function App() {
         open={portal.modals.active === 'announcements'}
         onClose={portal.closeModal}
         announcements={portal.announcements}
+        canManage={isAdminRole(portal.persona)}
+        onDeleteAnnouncement={portal.deleteAnnouncement}
+        onOpenPostAnnouncement={() => portal.openModal('postAnnouncement')}
       />
 
       <PostAnnouncementModal
@@ -461,9 +606,25 @@ export default function App() {
 
       <AddEmployeeModal
         open={portal.modals.active === 'addEmployee'}
+        employee={portal.modals.data}
+        managers={portal.employees.filter(
+          (e) =>
+            portal.users.some((u) => u.employeeId === e.id && u.role !== 'employee') ||
+            /manager|director|head/i.test(e.designation || '')
+        )}
         onClose={portal.closeModal}
-        onSubmit={portal.addEmployee}
+        onSubmit={async (payload) => {
+          if (portal.modals.data?.id) {
+            await portal.updateEmployee(portal.modals.data.id, payload);
+          } else {
+            await portal.addEmployee(payload);
+          }
+        }}
       />
+
+      {portal.modals.active === 'temporaryPassword' && (
+        <TemporaryPasswordModal login={portal.modals.data} onClose={portal.closeModal} />
+      )}
 
       <ApplyLeaveModal
         open={portal.modals.active === 'applyLeave'}
@@ -479,16 +640,10 @@ export default function App() {
         onClose={portal.closeModal}
       />
 
-      <PayslipModal
-        payslip={portal.modals.active === 'payslip' ? { ...PAYSLIP_DATA, paidDays: 31, lopDays: 0, netSalary: PAYSLIP_DATA.netPay } : null}
-        persona={activePersonaObj}
-        onClose={portal.closeModal}
-        onDownloadToast={(msg) => portal.showToast(msg, 'info')}
-      />
-
       <DocumentPreviewModal
         doc={portal.modals.active === 'docPreview' ? portal.modals.data : null}
         persona={activePersonaObj}
+        activeCompany={portal.activeCompany}
         onClose={portal.closeModal}
         onDownloadToast={(msg) => portal.showToast(msg, 'info')}
       />
@@ -529,6 +684,17 @@ export default function App() {
           }
         />
       )}
+
+      <NewUserOnboardingModal
+        open={needsNewUserVerification}
+        user={portal.authUser}
+        profile={currentProfile}
+        verifiedContact={portal.verifiedContact}
+        onSendCode={portal.sendContactCode}
+        onVerifyCode={portal.verifyContactCode}
+        onSaveProfile={(data) => portal.saveProfile({ ...currentProfile, ...data })}
+        onLogout={portal.logout}
+      />
 
       {portal.toast && (
         <div className="hrms-toast">

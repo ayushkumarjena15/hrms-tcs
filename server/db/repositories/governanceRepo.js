@@ -24,7 +24,7 @@ export function applyAttendanceRuleCommand(currentConfig, commandText) {
     next.policyNote = 'Attendance regularization is DISABLED for this company configuration.';
   } else if (lower.includes('enable') || lower.includes('turn on') || lower.includes('activate')) {
     next.regularizationEnabled = true;
-    next.policyNote = 'Attendance regularization ENABLED by company administrator.';
+    next.policyNote = 'Attendance regularization ENABLED by HR administrator.';
   }
 
   if (lower.includes('disable single')) next.allowSingle = false;
@@ -54,11 +54,12 @@ export function applyAttendanceRuleCommand(currentConfig, commandText) {
 }
 
 export function createGovernanceRepository(driver) {
-  async function addAnnouncement({ title, tag, body }) {
+  async function addAnnouncement({ companyId = 'cmp-trusent', title, tag, body, imageUrl = '' }) {
     const id = `ann-${Date.now()}`;
     await driver.run(
-      `INSERT INTO announcements (id, title, tag, body, notice_date) VALUES ($1, $2, $3, $4, $5)`,
-      [id, title, tag || 'Notice', body, formatTodayDisplay()]
+      `INSERT INTO announcements (id, company_id, title, tag, body, image_url, notice_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, companyId, title, tag || 'Notice', body, imageUrl || '', formatTodayDisplay()]
     );
     const row = await driver.get('SELECT * FROM announcements WHERE id = $1', [id]);
     return mapAnnouncementRow(row);
@@ -69,13 +70,14 @@ export function createGovernanceRepository(driver) {
     return { deletedId: id };
   }
 
-  async function addHoliday({ name, date, month, city, type, govtClause, icon }) {
+  async function addHoliday({ companyId = 'cmp-trusent', name, date, month, city, type, govtClause, icon }) {
     const id = `h-${Date.now()}`;
     await driver.run(
-      `INSERT INTO holidays (id, name, holiday_date, month_label, city, holiday_type, govt_clause, icon_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `INSERT INTO holidays (id, company_id, name, holiday_date, month_label, city, holiday_type, govt_clause, icon_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         id,
+        companyId,
         name,
         date,
         month || 'December',
@@ -94,13 +96,14 @@ export function createGovernanceRepository(driver) {
     return { deletedId: id };
   }
 
-  async function addPolicy({ title, category, iconKey, isNew, summary, pdfName, points }) {
+  async function addPolicy({ companyId = 'cmp-trusent', title, category, iconKey, isNew, summary, pdfName, points }) {
     const id = `pol-${Date.now()}`;
     await driver.run(
-      `INSERT INTO policies (id, title, category, icon_key, is_new, updated_label, summary, pdf_name, points, acknowledged_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO policies (id, company_id, title, category, icon_key, is_new, updated_label, summary, pdf_name, points, acknowledged_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         id,
+        companyId,
         title,
         category || 'Conduct',
         iconKey || 'conduct',
@@ -177,23 +180,30 @@ export function createGovernanceRepository(driver) {
     return { deletedId: id };
   }
 
-  async function markAllNotificationsRead() {
-    await driver.run('UPDATE notifications SET unread = $1', [false]);
-    const rows = await driver.all('SELECT * FROM notifications ORDER BY created_at DESC, id ASC');
+  async function markAllNotificationsRead(companyId = 'cmp-trusent') {
+    await driver.run('UPDATE notifications SET unread = $1 WHERE company_id = $2', [false, companyId]);
+    const rows = await driver.all('SELECT * FROM notifications WHERE company_id = $1 ORDER BY created_at DESC, id ASC', [
+      companyId,
+    ]);
     return rows.map(mapNotificationRow);
   }
 
-  async function getSetting(key) {
-    const row = await driver.get('SELECT value FROM app_settings WHERE key = $1', [key]);
+  async function getSetting(key, companyId = 'cmp-trusent') {
+    const scopedKey = `${companyId}:${key}`;
+    let row = await driver.get('SELECT value FROM app_settings WHERE key = $1', [scopedKey]);
+    if (!row && companyId === 'cmp-trusent') {
+      row = await driver.get('SELECT value FROM app_settings WHERE key = $1', [key]);
+    }
     return row ? parseJsonSafe(row.value, {}) : null;
   }
 
-  async function saveSetting(key, value) {
+  async function saveSetting(key, value, companyId = 'cmp-trusent') {
+    const scopedKey = `${companyId}:${key}`;
     await driver.run(
-      `INSERT INTO app_settings (key, value, updated_at)
-       VALUES ($1, $2, CURRENT_TIMESTAMP)
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
-      [key, JSON.stringify(value || {})]
+      `INSERT INTO app_settings (key, company_id, value, updated_at)
+       VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+       ON CONFLICT (key) DO UPDATE SET company_id = EXCLUDED.company_id, value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+      [scopedKey, companyId, JSON.stringify(value || {})]
     );
     return value;
   }

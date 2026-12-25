@@ -13,6 +13,7 @@ import {
   Users,
   Settings,
   Crown,
+  Database,
 } from 'lucide-react';
 import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
 import { COMPANY } from '../../data/mockHrmsData';
@@ -20,6 +21,7 @@ import { HrmsBadgeIcon } from './BrandAssets';
 
 export default function Sidebar({
   personaKey = 'employee',
+  activeCompany,
   badges = {},
   activeMenu,
   onSelectMenu,
@@ -27,9 +29,12 @@ export default function Sidebar({
   mobileOpen,
   onCloseMobile,
 }) {
+  const company = activeCompany || COMPANY;
   const isAdmin = isAdminRole(personaKey);
   const isManager = personaKey === 'manager';
   const roleLabel = ROLE_META[personaKey]?.shortLabel || 'Employee';
+
+  const isSuperAdmin = personaKey === 'super_admin';
 
   const navItems = [
     { id: 'home', label: isAdmin ? `${roleLabel} Overview` : 'Dashboard', icon: LayoutDashboard },
@@ -37,15 +42,20 @@ export default function Sidebar({
       ? [{ id: 'role-workspace', label: 'Role Governance', icon: Crown }]
       : []),
     { id: 'attendance', label: 'Attendance', icon: Clock },
-    { id: 'leaves', label: 'Leave Tracker', icon: CalendarRange, badgeKey: 'pendingLeaves' },
-    { id: 'payroll', label: 'Payroll', icon: Wallet },
-    { id: 'reimbursements', label: 'Reimbursements', icon: Receipt, badgeKey: 'pendingExpenses' },
-    { id: 'requests', label: 'HR Requests', icon: ClipboardList, badgeKey: 'openTickets' },
-    { id: 'onboarding', label: 'Onboarding', icon: UserCheck },
-    { id: 'offboarding', label: 'Offboarding', icon: LogOut },
-    { id: 'policies', label: 'Company Policy', icon: ShieldCheck },
-    { id: 'helpdesk', label: 'Help Desk', icon: Headphones },
+    ...(!isSuperAdmin
+      ? [
+          { id: 'leaves', label: 'Leave Tracker', icon: CalendarRange, badgeKey: 'pendingLeaves' },
+          { id: 'payroll', label: 'Payroll', icon: Wallet },
+          { id: 'reimbursements', label: 'Reimbursements', icon: Receipt, badgeKey: 'pendingExpenses' },
+          { id: 'requests', label: 'HR Requests', icon: ClipboardList, badgeKey: 'openTickets' },
+          ...(personaKey !== 'employee' ? [{ id: 'onboarding', label: 'Onboarding', icon: UserCheck }] : []),
+          { id: 'offboarding', label: 'Offboarding', icon: LogOut },
+          { id: 'policies', label: 'Company Policy', icon: ShieldCheck },
+          { id: 'helpdesk', label: 'Help Desk', icon: Headphones },
+        ]
+      : []),
     ...(isAdmin ? [{ id: 'employees', label: 'Employee Directory', icon: Users }] : []),
+    ...(personaKey === 'super_admin' ? [{ id: 'database', label: 'Database', icon: Database }] : []),
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -73,7 +83,7 @@ export default function Sidebar({
           </div>
           {!collapsed && (
             <div className="brand-text">
-              <span className="brand-title">{COMPANY.name}</span>
+              <span className="brand-title">{company.name}</span>
               <span className="brand-subtitle">{isAdmin ? `${roleLabel} Console` : 'HRMS Portal'}</span>
             </div>
           )}
@@ -110,7 +120,7 @@ export default function Sidebar({
 
         {!collapsed && (
           <div className="sidebar-footer">
-            <div>© 2026 {COMPANY.legalName}</div>
+            <div>© 2026 {company.legalName}</div>
             <div>View-Only Web · Mobile App Verified</div>
           </div>
         )}

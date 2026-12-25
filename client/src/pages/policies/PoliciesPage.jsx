@@ -6,11 +6,11 @@ import { COMPANY } from '../../data/mockHrmsData';
 
 export function PoliciesView({
   personaKey,
+  activeCompany,
   currentEmployeeId = 'EMP1001',
   employees = [],
   policies = [],
   onOpenPolicy,
-  onToggleAcknowledgePolicy,
   onOpenAddPolicy,
   onEditPolicy,
   onDeletePolicy,
@@ -18,6 +18,7 @@ export function PoliciesView({
   onQuickUploadPdf,
   onOpenPostAnnouncement,
 }) {
+  const company = activeCompany || COMPANY;
   const [catFilter, setCatFilter] = useState('All');
   const [query, setQuery] = useState('');
   const categories = ['All', 'Safety', 'Conduct', 'Leave', 'IT'];
@@ -38,7 +39,7 @@ export function PoliciesView({
       <div className="module-header">
         <div>
           <h2>{isAdminRole(personaKey) ? 'Company Policies & Announcements' : 'Company Policies'}</h2>
-          <p>Official workplace guidelines, view-only PDFs, and acknowledgment compliance for {COMPANY.name}.</p>
+          <p>Official workplace guidelines, view-only PDFs, and acknowledgment compliance for {company.name}.</p>
         </div>
         <div className="module-actions-row">
           {isAdminRole(personaKey) && onOpenPostAnnouncement && (
@@ -84,7 +85,6 @@ export function PoliciesView({
         currentEmployeeId={currentEmployeeId}
         totalEmployeesCount={employees.length}
         onOpenPolicy={onOpenPolicy}
-        onToggleAcknowledge={onToggleAcknowledgePolicy}
         onOpenAddPolicy={onOpenAddPolicy}
         onEditPolicy={onEditPolicy}
         onDeletePolicy={onDeletePolicy}

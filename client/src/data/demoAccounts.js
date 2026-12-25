@@ -1,30 +1,18 @@
+import { DEMO_MODE } from '../config';
+
 export const ROLE_META = {
   super_admin: {
     key: 'super_admin',
     label: 'Super Admin',
     shortLabel: 'Super Admin',
-    description: 'Group governance, RBAC user roles, L4 final sign-off, and DB oversight',
+    description: 'Multi-company governance, company switching, RBAC user roles, and DB oversight',
     badgeClass: 'pill-purple',
-  },
-  admin: {
-    key: 'admin',
-    label: 'Company Admin',
-    shortLabel: 'Company Admin',
-    description: 'Company-wide leave rules, holidays, attendance command engine & proxy leaves',
-    badgeClass: 'pill-blue-soft',
-  },
-  ops_admin: {
-    key: 'ops_admin',
-    label: 'Operations Admin',
-    shortLabel: 'Ops Admin',
-    description: 'Facility shifts, IT/laptop requests, ID badges & L2 offboarding clearance',
-    badgeClass: 'pill-amber',
   },
   hr_admin: {
     key: 'hr_admin',
     label: 'HR Admin',
     shortLabel: 'HR Admin',
-    description: 'Onboarding mail & docs, statutory PF/UAN, grievances, policies & L3 exits',
+    description: 'Leave rules, holidays, attendance config, onboarding, IT/HR tickets, policies & L2 exits',
     badgeClass: 'pill-green-soft',
   },
   manager: {
@@ -38,13 +26,20 @@ export const ROLE_META = {
     key: 'employee',
     label: 'Employee (ESS)',
     shortLabel: 'Employee',
-    description: 'Self-service attendance, mobile Digital ID, leaves, payroll, onboarding & exit',
+    description: 'Self-service attendance, mobile Digital ID, leaves, payroll & exit',
     badgeClass: 'pill-slate',
   },
 };
 
-export const ADMIN_ROLE_KEYS = ['super_admin', 'admin', 'ops_admin', 'hr_admin'];
-export const APPROVER_ROLE_KEYS = ['super_admin', 'admin', 'ops_admin', 'hr_admin', 'manager'];
+export const ALLOWED_ROLE_KEYS = ['employee', 'manager', 'hr_admin', 'super_admin'];
+export const ADMIN_ROLE_KEYS = ['super_admin', 'hr_admin'];
+export const APPROVER_ROLE_KEYS = ['super_admin', 'hr_admin', 'manager'];
+
+export function sanitizeRole(role) {
+  if (ALLOWED_ROLE_KEYS.includes(role)) return role;
+  if (role === 'admin' || role === 'ops_admin') return 'hr_admin';
+  return 'employee';
+}
 
 export function isAdminRole(role) {
   return ADMIN_ROLE_KEYS.includes(role);
@@ -68,6 +63,7 @@ export const DEMO_USERS = {
     email: 'ayush.jena@company.com',
     workLocation: 'Gurugram Office · Tower B',
     validTill: 'Dec 2028',
+    dateOfJoining: '2025-06-13',
     avatarText: 'AK',
     avatarUrl: '/ayush-avatar.jpg?v=2',
     avatarCutoutUrl: '/ayush-avatar-waving.png?v=2',
@@ -95,6 +91,7 @@ export const DEMO_USERS = {
     email: 'arvind.m@company.com',
     workLocation: 'Gurugram Office · Tower B',
     validTill: 'Dec 2028',
+    dateOfJoining: '2025-06-13',
     gender: 'Male',
     avatarText: 'AM',
     avatarBg: '#dbeafe',
@@ -118,6 +115,7 @@ export const DEMO_USERS = {
     email: 'hr@company.com',
     workLocation: 'Gurugram HQ',
     validTill: 'Dec 2028',
+    dateOfJoining: '2023-01-04',
     gender: 'Female',
     avatarText: 'NT',
     avatarBg: '#fce7f3',
@@ -127,56 +125,6 @@ export const DEMO_USERS = {
     emergencyNumber: '+91 98111 45678',
     bloodGroup: 'B+',
     bank: { accountNumber: '916010077220011' },
-  },
-  ops_admin: {
-    id: 'usr-6',
-    empCode: 'OPSADMIN',
-    employeeId: 'OPSADMIN',
-    firstName: 'Rajesh',
-    name: 'Rajesh Nair',
-    designation: 'Operations Administrator',
-    department: 'Operations & Facilities',
-    role: 'ops_admin',
-    roleMode: 'Ops Admin Mode',
-    email: 'ops@company.com',
-    workLocation: 'Gurugram Plant Unit',
-    validTill: 'Dec 2028',
-    gender: 'Male',
-    avatarText: 'RN',
-    avatarBg: '#fef3c7',
-    avatarHair: '#1f2937',
-    avatarSkin: '#dfa47a',
-    avatarShirt: '#b45309',
-    emergencyNumber: '+91 98222 65432',
-    bloodGroup: 'O+',
-    bank: { accountNumber: '916010055330044' },
-  },
-  admin: {
-    id: 'usr-2',
-    empCode: 'ADMIN',
-    employeeId: 'ADMIN',
-    firstName: 'Ayush',
-    name: 'Ayush Kumar Jena',
-    designation: 'Company Administrator',
-    department: 'Corporate Administration',
-    role: 'admin',
-    roleMode: 'Admin Mode',
-    email: 'admin@company.com',
-    workLocation: 'Gurugram HQ',
-    validTill: 'Dec 2028',
-    avatarText: 'AD',
-    avatarUrl: '/ayush-avatar.jpg?v=2',
-    avatarCutoutUrl: '/ayush-avatar-waving.png?v=2',
-    avatarBodyUrl: '/ayush-waving-body.png?v=2',
-    avatarHandUrl: '/ayush-waving-hand.png?v=2',
-    avatarCuffUrl: '/ayush-waving-cuff.png?v=2',
-    avatarBg: '#ede9fe',
-    avatarHair: '#1e293b',
-    avatarSkin: '#eab78e',
-    avatarShirt: '#1d4ed8',
-    emergencyNumber: '+91 97762 76836',
-    bloodGroup: 'O+',
-    bank: { accountNumber: '916010016933078' },
   },
   super_admin: {
     id: 'usr-7',
@@ -191,6 +139,7 @@ export const DEMO_USERS = {
     email: 'superadmin@company.com',
     workLocation: 'Gurugram Corporate HQ',
     validTill: 'Dec 2030',
+    dateOfJoining: '2020-01-01',
     gender: 'Male',
     avatarText: 'SA',
     avatarBg: '#e0e7ff',
@@ -203,17 +152,30 @@ export const DEMO_USERS = {
   },
 };
 
-export const DEMO_LOGIN_ACCOUNTS = [
-  { label: 'Employee', badge: 'EMP1001', email: 'ayush.jena@company.com', password: 'password123', role: 'employee' },
-  { label: 'Manager', badge: 'MGR', email: 'arvind.m@company.com', password: 'manager123', role: 'manager' },
-  { label: 'HR Admin', badge: 'HR', email: 'hr@company.com', password: 'hradmin123', role: 'hr_admin' },
-  { label: 'Ops Admin', badge: 'OPS', email: 'ops@company.com', password: 'opsadmin123', role: 'ops_admin' },
-  { label: 'Company Admin', badge: 'ADMIN', email: 'admin@company.com', password: 'admin123', role: 'admin' },
-  { label: 'Super Admin', badge: 'SUPER', email: 'superadmin@company.com', password: 'super123', role: 'super_admin' },
-];
+/** Views a role may open: its own and the ones below it. */
+export function getAllowedRoles(role) {
+  return ALLOWED_ROLE_KEYS.slice(0, ALLOWED_ROLE_KEYS.indexOf(sanitizeRole(role)) + 1);
+}
 
-export const SSO_PROVIDERS = [
-  { id: 'google', name: 'Google Workspace SSO', shortName: 'Google SSO', domainHint: 'ayush.jena@company.com', color: '#2563eb' },
-  { id: 'microsoft', name: 'Microsoft 365 SSO', shortName: 'Microsoft 365', domainHint: 'admin@company.com', color: '#0f172a' },
-  { id: 'okta', name: 'Okta Enterprise SSO', shortName: 'Okta SSO', domainHint: 'superadmin@company.com', color: '#4f46e5' },
-];
+/** Display details for the signed-in person. Sample details are used only for the demo accounts. */
+export function getPersona(user) {
+  const sample = DEMO_MODE && Object.values(DEMO_USERS).find((u) => u.employeeId === user.employeeId);
+  const words = (user.name || 'Employee').trim().split(/\s+/);
+  return {
+    avatarText: words.slice(0, 2).map((w) => w[0].toUpperCase()).join(''),
+    avatarBg: '#dbeafe',
+    avatarHair: '#1e293b',
+    avatarSkin: '#e8b48b',
+    avatarShirt: '#1e40af',
+    workLocation: 'Not entered',
+    validTill: 'Not entered',
+    dateOfJoining: 'Not entered',
+    emergencyNumber: 'Not entered',
+    bloodGroup: 'Not entered',
+    bank: {},
+    ...sample,
+    ...user,
+    id: user.employeeId,
+    firstName: words[0],
+  };
+}

@@ -39,13 +39,22 @@ export function HrmsBadgeIcon({ variant = 'light', size = 34 }) {
   );
 }
 
+/** Waving avatar shown for every profile whose gender is Female. */
+const GIRL_AVATAR = {
+  avatarCutoutUrl: '/girl-avatar-waving.svg',
+  avatarBodyUrl: '/girl-waving-body.svg',
+  avatarHandUrl: '/girl-waving-hand.svg',
+  avatarCuffUrl: '/girl-waving-cuff.svg',
+};
+
 /**
  * Real 3D animated-style employee portrait avatar with optional live ID card motion & holographic shimmer.
  */
-export function EmployeeAvatar({ persona, size = 48, animated = false, shape = 'circle', popOut = false }) {
+export function EmployeeAvatar({ persona: basePersona, size = 48, animated = false, shape = 'circle', popOut = false }) {
   const [imgFailed, setImgFailed] = useState(false);
   const [rigFailed, setRigFailed] = useState(false);
-  const isFemale = persona?.gender === 'Female';
+  const isFemale = basePersona?.gender === 'Female';
+  const persona = isFemale ? { ...basePersona, ...GIRL_AVATAR } : basePersona;
   const radius = shape === 'rounded' ? '10px' : '50%';
   const hasWavingRig = Boolean(persona?.avatarBodyUrl && persona?.avatarHandUrl && persona?.avatarCuffUrl);
 
@@ -249,6 +258,6 @@ export function QrCodeGraphic({ size = 56, code = 'EMP1001' }) {
 export function HolidayIcon({ type = 'national', size = 22 }) {
   if (type === 'diwali') return <Sparkles size={size} className="txt-amber" />;
   if (type === 'christmas') return <TreePine size={size} className="txt-green" />;
-  if (type === 'newyear') return <CalendarDays size={size} className="txt-blue" />;
+  if (type === 'newyear' || type === 'professional') return <CalendarDays size={size} className="txt-blue" />;
   return <Flag size={size} className="txt-blue" />;
 }

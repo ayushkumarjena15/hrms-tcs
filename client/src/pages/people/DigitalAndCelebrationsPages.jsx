@@ -12,13 +12,16 @@ import {
 } from 'lucide-react';
 import { EmployeeAvatar, HrmsBadgeIcon, QrCodeSvg } from '../../components/layout/BrandAssets';
 import { COMPANY, EMPLOYEE_PROFILE } from '../../data/mockHrmsData';
+import { holidayType, holidayWeekday } from '../../utils/holidays';
 
 export function DigitalIdView({
   persona,
+  activeCompany,
   mobileVerified = false,
   onVerifyMobileDevice,
   onShowToast,
 }) {
+  const company = activeCompany || COMPANY;
   const empId = persona.employeeId || persona.id || EMPLOYEE_PROFILE.empId;
 
   return (
@@ -26,7 +29,7 @@ export function DigitalIdView({
       <div className="module-header">
         <div>
           <h2>Digital Employee ID Card &amp; Mobile App</h2>
-          <p>Official digital verification card for {COMPANY.legalName} — View-Only on Web.</p>
+          <p>Official digital verification card for {company.legalName} — View-Only on Web.</p>
         </div>
         <div className="module-actions-row">
           <button
@@ -54,7 +57,7 @@ export function DigitalIdView({
           <div className="id-top-strip">
             <HrmsBadgeIcon variant="dark" size={34} />
             <div className="id-company">
-              <span className="id-comp-name">{COMPANY.name}</span>
+              <span className="id-comp-name">{company.name}</span>
               <span className="id-comp-sub">
                 {mobileVerified ? 'Verified Mobile App Credential' : 'Scan QR for Mobile App Sync'}
               </span>
@@ -67,8 +70,16 @@ export function DigitalIdView({
               </div>
               <div className="id-bio-fields">
                 <div className="id-emp-name">{persona.name}</div>
-                <div className="id-field-lbl">Employee ID</div>
-                <div className="id-field-val">{empId}</div>
+                <div className="id-field-pair">
+                  <div>
+                    <div className="id-field-lbl">Employee ID</div>
+                    <div className="id-field-val">{empId}</div>
+                  </div>
+                  <div>
+                    <div className="id-field-lbl">Join Date</div>
+                    <div className="id-field-val">{persona.dateOfJoining || persona.dojDisplay || persona.joiningDate || 'Not entered'}</div>
+                  </div>
+                </div>
                 <div className="id-field-lbl">Designation</div>
                 <div className="id-field-val">{persona.designation}</div>
                 <div className="id-field-lbl">Department</div>
@@ -109,7 +120,7 @@ export function DigitalIdView({
             </div>
             <div>
               <span>Office Address</span>
-              <strong>{COMPANY.officeAddress}</strong>
+              <strong>{company.officeAddress}</strong>
             </div>
             <div>
               <span>Emergency Number (Dedicated)</span>
@@ -122,6 +133,10 @@ export function DigitalIdView({
             <div>
               <span>Reporting Manager</span>
               <strong>{EMPLOYEE_PROFILE.reportingManager}</strong>
+            </div>
+            <div>
+              <span>Join Date</span>
+              <strong>{persona.dateOfJoining || persona.dojDisplay || persona.joiningDate || 'Not entered'}</strong>
             </div>
             <div>
               <span>Mobile Application Sync</span>
@@ -199,7 +214,7 @@ export function HolidayCalendarView({ holidays = [] }) {
       <div className="module-header">
         <div>
           <h2>Holiday Calendar (2026–2027)</h2>
-          <p>Fixed and Optional location-wise company holidays with Central/State classification.</p>
+          <p>Official holidays by location, optional holidays, and professional days when the office stays open.</p>
         </div>
       </div>
       <div className="hrms-card">
@@ -212,9 +227,9 @@ export function HolidayCalendarView({ holidays = [] }) {
               {holidays.map((h) => (
                 <tr key={h.id}>
                   <td><strong>{h.name}</strong></td>
-                  <td>{h.date}</td>
+                  <td>{h.date}<small className="muted-xs"> {holidayWeekday(h)}</small></td>
                   <td><span className="pill-blue-soft">{h.city || 'All Cities'}</span></td>
-                  <td><span className={h.type === 'Optional' ? 'pill-amber' : 'pill-green'}>{h.type}</span></td>
+                  <td><span className={holidayType(h).pill}>{holidayType(h).label}</span></td>
                   <td>{h.govtClause}</td>
                 </tr>
               ))}

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Database, RefreshCw } from 'lucide-react';
+import PasswordChecklist, { isPasswordReady } from '../auth/PasswordChecklist';
+import PasswordInput from '../auth/PasswordInput';
 
 export function ReportsAndSettingsView({
   mode,
@@ -18,6 +20,11 @@ export function ReportsAndSettingsView({
   );
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [pwBusy, setPwBusy] = useState(false);
+  const passwords = {
+    password: pwForm.newPassword,
+    confirmPassword: pwForm.confirmPassword,
+    currentPassword: pwForm.currentPassword,
+  };
 
   useEffect(() => {
     if (notificationPrefs) {
@@ -163,14 +170,12 @@ export function ReportsAndSettingsView({
                 className="modal-form settings-pw-form"
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (pwForm.newPassword !== pwForm.confirmPassword) {
-                    onShowToast('New passwords do not match');
-                    return;
-                  }
                   setPwBusy(true);
                   try {
                     await onChangePassword(pwForm.currentPassword, pwForm.newPassword);
                     setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                  } catch (err) {
+                    onShowToast(err.message, 'info');
                   } finally {
                     setPwBusy(false);
                   }
@@ -179,36 +184,33 @@ export function ReportsAndSettingsView({
                 <div className="three-col-grid">
                   <label>
                     Current Password
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={pwForm.currentPassword}
                       onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
-                      required
                     />
                   </label>
                   <label>
-                    New Password (min 6 chars)
-                    <input
-                      type="password"
-                      minLength={6}
+                    New Password
+                    <PasswordInput
                       value={pwForm.newPassword}
                       onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
-                      required
                     />
                   </label>
                   <label>
                     Confirm New Password
-                    <input
-                      type="password"
-                      minLength={6}
+                    <PasswordInput
                       value={pwForm.confirmPassword}
                       onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
-                      required
                     />
                   </label>
                 </div>
+                <PasswordChecklist {...passwords} />
                 <div>
-                  <button type="submit" className="btn-primary btn-sm-pad" disabled={pwBusy}>
+                  <button
+                    type="submit"
+                    className="btn-primary btn-sm-pad"
+                    disabled={pwBusy || !isPasswordReady(passwords)}
+                  >
                     {pwBusy ? 'Updating Password...' : 'Update Password'}
                   </button>
                 </div>

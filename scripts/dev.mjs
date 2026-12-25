@@ -1,8 +1,22 @@
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureLocalEnv } from './setup.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ensureLocalEnv();
+
+// --live uses the real database from server/.env.live, without demo accounts.
+if (process.argv.includes('--live')) {
+  if (!fs.existsSync(path.join(rootDir, 'server', '.env.live'))) {
+    console.error('Run "npm run connect-supabase" first.');
+    process.exit(1);
+  }
+  process.env.DOTENV_CONFIG_PATH = '.env.live';
+  process.env.VITE_DEMO_MODE = 'false';
+}
+
 const isWin = process.platform === 'win32';
 const npmBin = isWin ? 'npm.cmd' : 'npm';
 

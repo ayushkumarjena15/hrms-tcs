@@ -1,0 +1,298 @@
+import React from 'react';
+import SecureDocumentGuard from '../../components/common/SecureDocumentGuard';
+import { HrmsBadgeIcon } from '../../components/layout/BrandAssets';
+import { COMPANY } from '../../data/mockHrmsData';
+import { EARNING_HEADS, taxYearLabel } from '../../utils/payrollTax';
+
+export const rupees = (value) => `${value < 0 ? '−' : ''}₹${Math.abs(Math.round(value || 0)).toLocaleString('en-IN')}`;
+const plain = (value) => `${value < 0 ? '−' : ''}${Math.abs(Math.round(value || 0)).toLocaleString('en-IN')}`;
+const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : 'Not entered');
+
+function SheetHeader({ title, subtitle, activeCompany }) {
+  const company = activeCompany || COMPANY;
+  return (
+    <div className="pay-sheet-head">
+      <div>
+        <HrmsBadgeIcon size={42} />
+        <strong>{company.legalName}</strong>
+      </div>
+      <div>
+        <h3>{title}</h3>
+        <span>{subtitle}</span>
+      </div>
+    </div>
+  );
+}
+
+function Details({ items }) {
+  return (
+    <dl className="pay-details">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Section({ title }) {
+  return (
+    <tr className="pay-section">
+      <th colSpan="5" scope="colgroup">{title}</th>
+    </tr>
+  );
+}
+
+/** One line of the slip with a value only in the Total column. */
+function Line({ label, value, strong }) {
+  return (
+    <tr className={strong ? 'pay-total' : undefined}>
+      <td colSpan="4">{label}</td>
+      <td>{plain(value)}</td>
+    </tr>
+  );
+}
+
+export function TaxSlipSheet({ result, employee, activeCompany, declaration, salary, taxYear, periodLabel, mobileVerified }) {
+  const r = result.selected;
+  const other = result.regime === 'new' ? 'old' : 'new';
+  const difference = result.regimes[other].total - r.total;
+
+  return (
+    <>
+      <div className="four-col-grid">
+        <div className="hrms-card pay-kpi"><span>Annual gross salary</span><strong>{rupees(result.annualGross)}</strong></div>
+        <div className="hrms-card pay-kpi"><span>Taxable income</span><strong>{rupees(r.taxableIncome)}</strong></div>
+        <div className="hrms-card pay-kpi"><span>Tax for the year</span><strong>{rupees(r.total)}</strong></div>
+        <div className="hrms-card pay-kpi"><span>TDS in {periodLabel}</span><strong>{rupees(result.current.tds)}</strong></div>
+      </div>
+
+      <SecureDocumentGuard title={`${periodLabel} Tax Slip`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
+        <div className="pay-sheet">
+          <SheetHeader title="Tax Slip" subtitle="Income Tax Computation Statement" activeCompany={activeCompany} />
+          <Details
+            items={[
+              ['Employee code', employee.id],
+              ['PAN', declaration.pan || 'Not entered'],
+              ['Employee name', employee.name],
+              ['Date of joining', formatDate(salary.joiningDate)],
+              ['Tax regime', result.regime === 'new' ? 'New' : 'Old'],
+              ['Tax year', `${taxYearLabel(taxYear)} (April to March)`],
+              ['Designation', employee.designation],
+              ['Period', periodLabel],
+            ]}
+          />
+
+          <div className="table-scroll-wrap">
+            <table className="pay-table">
+              <thead>
+                <tr>
+                  <th>Heads of income</th>
+                  <th>Monthly (A)</th>
+                  <th>Actual to date (B)</th>
+                  <th>Projected (C)</th>
+                  <th>Total (B+C)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <Section title="Income from salary" />
+                {result.heads.map((h) => (
+                  <tr key={h.key}>
+                    <td>{h.label}</td>
+                    <td>{plain(h.monthly)}</td>
+                    <td>{plain(h.ytd)}</td>
+                    <td>{plain(h.projected)}</td>
+                    <td>{plain(h.total)}</td>
+                  </tr>
+                ))}
+                <Line label="Salary from this employer" value={result.ownGross} />
+                <Line
+                  label={`Salary from previous employer${result.previousGross && declaration.previousEmployer?.name ? ` (${declaration.previousEmployer.name})` : ''}`}
+                  value={result.previousGross}
+                />
+                <Line label="Perquisites" value={result.perquisites} />
+                <Line label="Total annual gross salary" value={result.annualGross} strong />
+
+                <Section title="Less: exemptions (Sec 10)" />
+                <Line label="Total exemptions" value={r.exemptions} strong />
+
+                <Section title="Less: deductions (Sec 16)" />
+                <Line label="Standard deduction" value={r.standardDeduction} />
+                <Line label="Professional tax" value={r.ownPt} />
+                <Line label="Professional tax deducted by previous employer" value={r.previousPt} />
+                <Line label="Total deductions" value={r.sec16} strong />
+                <Line label="Net salary income" value={r.netSalary} strong />
+
+                <Section title="Add or less: other income" />
+                <Line label="Income from other sources" value={r.otherIncome} />
+                <Line label="Income or loss from house property" value={r.houseProperty} />
+                <Line label="Gross total income" value={r.grossTotal} strong />
+
+                <Section title="Less: deductions (Chapter VI-A)" />
+                <Line label="Total deductions under Chapter VI-A" value={r.viaTotal} strong />
+                <Line label="Total taxable income (nearest ₹10)" value={r.taxableIncome} strong />
+
+                <Section title="Tax" />
+                <Line label="Tax on total income" value={r.tax} />
+                <Line label="Less: rebate (Sec 87A) and marginal relief" value={r.rebate} />
+                <Line label="Surcharge" value={r.surcharge} />
+                <Line label="Health and education cess at 4%" value={r.cess} />
+                <Line label="Total tax payable" value={r.total} strong />
+                <Line label={`TDS to ${periodLabel}`} value={result.tdsTillDate} />
+                <Line label="TDS by previous employer" value={result.previousTds} />
+                <Line label={result.netTax < 0 ? 'Excess tax deducted' : 'Net tax still payable'} value={Math.abs(result.netTax)} strong />
+                <Line label={`TDS in ${periodLabel} (included above)`} value={result.current.tds} />
+                <Line label="Remaining months" value={result.remainingMonths} />
+                <Line label="Tax per remaining month" value={result.taxPerMonth} strong />
+              </tbody>
+            </table>
+          </div>
+
+          {result.regime === 'old' && result.hraRows.length > 0 && (
+            <>
+              <h4>HRA exemption</h4>
+              <div className="table-scroll-wrap">
+                <table className="pay-table">
+                  <thead>
+                    <tr>
+                      <th>Month</th><th>Rent paid</th><th>HRA received</th><th>Basic</th>
+                      <th>{result.hraRows[0].metro ? '50%' : '40%'} of Basic</th><th>Rent less 10% of Basic</th><th>Exempt (lowest)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.hraRows.map((h) => (
+                      <tr key={h.month}>
+                        <td>{h.label}</td><td>{plain(h.rent)}</td><td>{plain(h.hra)}</td><td>{plain(h.basic)}</td>
+                        <td>{plain(h.cityLimit)}</td><td>{plain(h.rentLimit)}</td><td>{plain(h.exempt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {result.regime === 'old' && result.viaRows.length > 0 && (
+            <>
+              <h4>Deductions under Chapter VI-A</h4>
+              <div className="table-scroll-wrap">
+                <table className="pay-table pay-table-text">
+                  <thead><tr><th>Section</th><th>Description</th><th>Contribution</th><th>Deductible</th></tr></thead>
+                  <tbody>
+                    {result.viaRows.map((v) => (
+                      <tr key={v.label}><td>{v.code}</td><td>{v.label}</td><td>{plain(v.amount)}</td><td>{plain(v.allowed)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </SecureDocumentGuard>
+
+      <p className="pay-foot">
+        {difference < 0
+          ? `The ${other} regime would cost ${rupees(-difference)} less for the year. `
+          : `The ${result.regime} regime is ${difference === 0 ? 'equal to' : 'cheaper than'} the ${other} regime with the saved details. `}
+        {result.calculatedTdsMonths > 0 &&
+          `TDS for ${result.calculatedTdsMonths} month(s) to date is calculated because HR has not entered the amount deducted.`}
+      </p>
+    </>
+  );
+}
+
+export function PayslipSheet({ result, employee, activeCompany, declaration, periodLabel, mobileVerified }) {
+  const m = result.current;
+  if (!m.employed) return <div className="admin-empty-box">No payslip: {employee.name} joined after {periodLabel}.</div>;
+  const deductions = [
+    ['Provident Fund (employee share)', m.pf],
+    ['Professional tax', m.professionalTax],
+    ['Income tax (TDS)', m.tds],
+  ];
+  return (
+    <SecureDocumentGuard title={`${periodLabel} Payslip`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
+      <div className="pay-sheet">
+        <SheetHeader title={m.projected ? 'Projected payslip' : 'Payslip'} subtitle={periodLabel} activeCompany={activeCompany} />
+        <Details
+          items={[
+            ['Employee code', employee.id],
+            ['Employee name', employee.name],
+            ['Designation', employee.designation],
+            ['Department', employee.department],
+            ['PAN', declaration.pan || 'Not entered'],
+            ['Tax regime', result.regime === 'new' ? 'New' : 'Old'],
+          ]}
+        />
+        <div className="ps-tables">
+          <div>
+            <h4>Earnings</h4>
+            {EARNING_HEADS.map((h) => (
+              <div key={h.key} className="ps-row"><span>{h.label}</span><strong>{rupees(m[h.key])}</strong></div>
+            ))}
+            <div className="ps-row total"><span>Gross earnings</span><strong>{rupees(m.gross)}</strong></div>
+          </div>
+          <div>
+            <h4>Deductions</h4>
+            {deductions.map(([label, value]) => (
+              <div key={label} className="ps-row"><span>{label}</span><strong>{rupees(value)}</strong></div>
+            ))}
+            <div className="ps-row total"><span>Total deductions</span><strong>{rupees(m.gross - m.net)}</strong></div>
+          </div>
+        </div>
+        <div className="ps-net-banner"><span>Net pay</span><strong>{rupees(m.net)}</strong></div>
+      </div>
+    </SecureDocumentGuard>
+  );
+}
+
+export function YearSheet({ result, employee, activeCompany, declaration, taxYear, mobileVerified }) {
+  const columns = [
+    ...EARNING_HEADS.map((h) => [h.key, h.label]),
+    ['gross', 'Gross'], ['pf', 'PF'], ['professionalTax', 'Prof. tax'], ['tds', 'TDS'], ['net', 'Net pay'],
+  ];
+  const previous = declaration.previousEmployer || {};
+  const showPrevious = result.previousGross > 0 || result.previousTds > 0;
+  const total = (key) => result.months.reduce((t, m) => t + m[key], 0);
+  const previousValues = { gross: result.previousGross, pf: previous.pf, professionalTax: previous.professionalTax, tds: result.previousTds };
+
+  return (
+    <SecureDocumentGuard title={`${taxYearLabel(taxYear)} Earnings`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
+      <div className="pay-sheet">
+        <SheetHeader title="Yearly earnings" subtitle={`April ${taxYear} to March ${taxYear + 1}`} activeCompany={activeCompany} />
+        <div className="table-scroll-wrap">
+          <table className="pay-table">
+            <thead><tr><th>Month</th>{columns.map(([key, label]) => <th key={key}>{label}</th>)}</tr></thead>
+            <tbody>
+              {showPrevious && (
+                <tr className="pay-previous">
+                  <td>{previous.name || 'Previous employer'} <span className="pill-purple">Previous</span></td>
+                  {columns.map(([key]) => <td key={key}>{previousValues[key] == null ? '—' : plain(previousValues[key])}</td>)}
+                </tr>
+              )}
+              {result.months.map((m) => (
+                <tr key={m.month} className={m.projected ? 'pay-projected' : undefined}>
+                  <td>
+                    {m.label}{' '}
+                    <span className={!m.employed ? 'pill-muted' : m.projected ? 'pill-amber' : 'pill-green'}>
+                      {!m.employed ? 'Not joined' : m.projected ? 'Projected' : 'To date'}
+                    </span>
+                  </td>
+                  {columns.map(([key]) => <td key={key}>{m.employed ? plain(m[key]) : '—'}</td>)}
+                </tr>
+              ))}
+              <tr className="pay-total">
+                <td>Total for the year</td>
+                {columns.map(([key]) => (
+                  <td key={key}>{plain(total(key) + (showPrevious && key !== 'net' ? Number(previousValues[key] || 0) : 0))}</td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {showPrevious && <p className="pay-foot">Net pay is for this employer only.</p>}
+      </div>
+    </SecureDocumentGuard>
+  );
+}

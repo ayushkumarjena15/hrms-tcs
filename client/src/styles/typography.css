@@ -1,0 +1,191 @@
+/*
+ * Site typography. Every font is self-hosted and has one job:
+ *   --font-ui       Inter              default, navigation, tables, attendance, payroll
+ *   --font-heading  Plus Jakarta Sans  headings, brand names, login and onboarding
+ *   --font-data     IBM Plex Sans      key figures, amounts, codes and small labels
+ *   --font-reading  Public Sans        policies, notices, help text and forms
+ *   --font-accent   Source Serif 4     short intro lines only
+ * Loaded after hrms.css, so matching selectors here win.
+ */
+:root {
+  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-heading: 'Plus Jakarta Sans Variable', var(--font-ui);
+  --font-data: 'IBM Plex Sans Variable', var(--font-ui);
+  --font-reading: 'Public Sans Variable', var(--font-ui);
+  --font-accent: 'Source Serif 4 Variable', Georgia, serif;
+}
+
+body {
+  font-family: var(--font-ui);
+  line-height: 1.45;
+}
+
+/* Headings and brand */
+h1,
+h2,
+h3,
+h4,
+.brand-title,
+.id-comp-name,
+.id-emp-name,
+.org-node-name,
+.lgn-submit {
+  font-family: var(--font-heading);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: 0;
+  word-spacing: 0.08em;
+  text-wrap: balance;
+}
+
+.dash-greeting {
+  font-size: 21px;
+}
+
+.module-header h2 {
+  font-size: 21px;
+}
+
+.card-head h3 {
+  font-size: 15px;
+}
+
+/* Key figures, amounts, codes */
+.kpi-value,
+.big-stat,
+.hero-stats-row strong,
+.sheet-kpi-box strong,
+.att-total-box strong,
+.att-cap-count,
+.att-chip-val,
+.leave-stat-top strong,
+.leave-code,
+.leave-row-code,
+.leave-row-left,
+.ps-row,
+.ps-net-banner,
+.punch-clock-strip strong,
+.punch-3day-hrs,
+.cwd-bar-plot strong,
+.cwd-legend strong,
+.org-id-txt,
+.id-field-val,
+.prorata-result-box,
+kbd,
+code {
+  font-family: var(--font-data);
+}
+
+.kpi-value {
+  font-size: 21px;
+  font-weight: 600;
+}
+
+/* Small labels stay legible in Plex */
+.hrms-table th,
+.status-badge,
+[class*='pill-green'],
+[class*='pill-amber'],
+[class*='pill-red'],
+[class*='pill-muted'],
+[class*='pill-slate'],
+[class*='pill-purple'],
+[class*='pill-sky'],
+[class*='pill-blue'],
+.policy-pdf-chip,
+.policy-new-tag,
+.sr-tag,
+.pf-file-badge,
+.org-dept-tag {
+  font-family: var(--font-data);
+}
+
+/* Reading text and forms */
+form,
+.modal-form,
+.inline-admin-form,
+.pf-field,
+.ann-card,
+.policy-row-summary,
+.policy-modal-body,
+.policy-points,
+.doc-preview-mock,
+.onb-mail-box {
+  font-family: var(--font-reading);
+}
+
+.policy-points,
+.ann-card p,
+/* Accent: one short line per view */
+.dash-subtitle,
+.lgn-brand p,
+.policy-summary {
+  font-family: var(--font-accent);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.payroll-hero h3 {
+  font-family: var(--font-data);
+}
+
+/* Company name wraps instead of being cut off in the sidebar */
+.brand-title {
+  white-space: normal;
+  font-size: 13.5px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+/* Keeps long file names on one line in the dashboard card */
+.dash-row-3 .doc-title,
+.dash-row-3 .doc-date {
+  font-size: 11.5px;
+}
+
+/* Captions and fields that had no size or style of their own */
+.muted-xs {
+  font-size: 12.5px;
+}
+
+.muted-sm {
+  font-size: 13px;
+}
+
+.onb-section label {
+  font-family: var(--font-reading);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.onb-section .form-2col input,
+.onb-section .form-2col select {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1px solid #d9e2ef;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .kpi-value {
+    font-size: 17px;
+  }
+
+  .subtab-bar {
+    max-width: 100%;
+  }
+
+  .subtab-bar button {
+    white-space: normal;
+  }
+}

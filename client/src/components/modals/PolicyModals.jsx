@@ -22,11 +22,31 @@ export function PolicyModal({
   onDownloadToast,
   onClose,
 }) {
+  const [confirmed, setConfirmed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setConfirmed(false);
+    setSubmitting(false);
+  }, [policy?.id]);
+
   if (!policy) return null;
   const ackList = policy.acknowledgedBy || [];
+  const mustConfirm = !isAdminRole(personaKey) && Boolean(onToggleAcknowledge);
   const isAck = ackList.includes(currentEmployeeId);
   const catCls = getPolicyCategoryClass(policy.category);
   const ackEmployees = employees.filter((e) => ackList.includes(e.id));
+
+  const handleVerifyRead = async () => {
+    if (!confirmed || submitting) return;
+    setSubmitting(true);
+    try {
+      await onToggleAcknowledge(policy.id, true);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -107,21 +127,48 @@ export function PolicyModal({
           )}
         </div>
 
+        {mustConfirm && isAck && (
+          <p className="policy-confirm is-read">
+            <CheckCircle2 size={16} />
+            <span>
+              <strong>Verified Read:</strong> You confirmed that you have read, understood, and are acquainted with this policy.
+            </span>
+          </p>
+        )}
+        {mustConfirm && !isAck && (
+          <div className="policy-verify-box">
+            <div className="policy-verify-head">
+              <ShieldCheck size={15} className="txt-amber" />
+              <strong>Policy Reading Verification</strong>
+            </div>
+            <p className="policy-verify-note">
+              Please review the policy details above carefully before verifying.
+            </p>
+            <label className="policy-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              <span>
+                I guarantee and verify that I have read the <strong>{policy.title}</strong> policy in full, am acquainted with its rules, and agree to follow them.
+              </span>
+            </label>
+          </div>
+        )}
+
         <div className="modal-actions">
           <button type="button" className="btn-outline" onClick={onClose}>
             Close
           </button>
-          {personaKey !== 'admin' && onToggleAcknowledge && (
+          {mustConfirm && !isAck && (
             <button
               type="button"
-              className={isAck ? 'btn-outline' : 'btn-primary'}
-              onClick={() => {
-                if (!isAck) onToggleAcknowledge(policy.id);
-                onClose();
-              }}
+              className="btn-primary"
+              disabled={!confirmed || submitting}
+              onClick={handleVerifyRead}
             >
-              <CheckCircle2 size={14} />
-              {isAck ? 'Acknowledged ✓' : 'Mark as Read & Acknowledge'}
+              <CheckCircle2 size={14} /> {submitting ? 'Verifying...' : 'Verify & Confirm Read'}
             </button>
           )}
         </div>

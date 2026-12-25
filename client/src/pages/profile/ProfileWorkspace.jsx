@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Save,
   ShieldCheck,
@@ -17,7 +17,17 @@ import {
   X,
 } from 'lucide-react';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
-import { EMPLOYEE_DOCUMENTS, PERSONAL_DOCUMENTS } from '../../data/mockHrmsData';
+import { EMPLOYEE_DOCUMENTS } from '../../data/mockHrmsData';
+import {
+  formatDocumentSize,
+  formatUploadDateLabel,
+  getContactDetails,
+  getGeneralDetails,
+  getPersonalDocuments,
+  inferDocumentFileType,
+} from '../../utils/profileDetails';
+import ContactVerification from './ContactVerification';
+import ProfileProgress from './ProfileProgress';
 
 const OFFICIAL_TYPE_OPTIONS = [
   'All Types',
@@ -26,6 +36,14 @@ const OFFICIAL_TYPE_OPTIONS = [
   'Payroll',
   'Tax',
   'Transfer Letter',
+];
+
+const INDIAN_STATES = [
+  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
+  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
+  'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
+  'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
 ];
 
 const GRADUATION_OPTIONS = ['UG', 'PG', 'HSC / 12th', 'SSC / 10th', 'Diploma'];
@@ -50,10 +68,10 @@ export function DocumentsSectionPanel({
   onSaveDocs,
   onSaveDocuments,
 }) {
+  const fileInputRef = useRef(null);
   const [docTab, setDocTab] = useState('personal');
-  const [personalDocs, setPersonalDocs] = useState(documents || PERSONAL_DOCUMENTS);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [newDoc, setNewDoc] = useState({ title: '', category: 'KYC', fileType: 'PDF' });
+  const [personalDocs, setPersonalDocs] = useState(documents || []);
+  const [pendingUpload, setPendingUpload] = useState(null);
   const [officialTypeDraft, setOfficialTypeDraft] = useState('All Types');
   const [appliedOfficialType, setAppliedOfficialType] = useState('All Types');
 
@@ -68,26 +86,72 @@ export function DocumentsSectionPanel({
       ? EMPLOYEE_DOCUMENTS
       : EMPLOYEE_DOCUMENTS.filter((d) => d.category === appliedOfficialType);
 
-  const handleUploadSubmit = (e) => {
+  const openSystemFilePicker = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFilePicked = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const fileType = inferDocumentFileType(file.name, file.type);
+    const size = formatDocumentSize(file.size);
+    const draft = {
+      title: '',
+      category: 'KYC',
+      fileType,
+      fileName: file.name,
+      size,
+      dataUrl: '',
+    };
+    setPendingUpload(draft);
+
+    // Embed compact image/PDF previews cleanly under the API JSON size limit
+    const canEmbed = file.size <= 400 * 1024 && /^(image\/|application\/pdf$)/i.test(file.type || '');
+    if (canEmbed && typeof FileReader !== 'undefined') {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setPendingUpload((prev) =>
+            prev && prev.fileName === file.name && prev.size === size
+              ? { ...prev, dataUrl: reader.result }
+              : prev
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleUploadSubmit = async (e) => {
     e.preventDefault();
-    if (!newDoc.title.trim()) return;
-    const colorMap = { PDF: '#2563eb', IMG: '#ef4444', ZIP: '#eab308' };
+    if (!pendingUpload || !pendingUpload.title.trim()) return;
+    const colorMap = { PDF: '#2563eb', IMG: '#ef4444', ZIP: '#eab308', DOC: '#0f766e', FILE: '#475569' };
     const created = {
       id: `pdoc-${Date.now()}`,
-      date: '01 DEC, 2026',
-      title: newDoc.title.trim(),
-      fileType: newDoc.fileType,
-      category: newDoc.category,
-      size: '340 KB',
-      type: newDoc.fileType,
-      color: colorMap[newDoc.fileType] || '#2563eb',
+      date: formatUploadDateLabel(),
+      title: pendingUpload.title.trim(),
+      fileName: pendingUpload.fileName,
+      fileType: pendingUpload.fileType,
+      category: pendingUpload.category,
+      size: pendingUpload.size,
+      type: pendingUpload.fileType,
+      ...(pendingUpload.dataUrl ? { dataUrl: pendingUpload.dataUrl } : {}),
+      color: colorMap[pendingUpload.fileType] || '#2563eb',
     };
     const nextDocs = [created, ...personalDocs];
     setPersonalDocs(nextDocs);
-    onSaveDocuments?.(nextDocs);
-    setNewDoc({ title: '', category: 'KYC', fileType: 'PDF' });
-    setUploadOpen(false);
+    await onSaveDocuments?.(nextDocs);
+    setPendingUpload(null);
     onShowToast(`Uploaded "${created.title}" to Personal Documents`);
+  };
+
+  const handleDeletePersonalDoc = async (docId) => {
+    const nextDocs = personalDocs.filter((d) => d.id !== docId);
+    setPersonalDocs(nextDocs);
+    await onSaveDocuments?.(nextDocs);
+    onShowToast('Removed document from Personal Documents', 'info');
   };
 
   return (
@@ -136,62 +200,37 @@ export function DocumentsSectionPanel({
       {docTab === 'personal' && (
         <div className="pf-doc-body">
           <div className="pf-doc-upload-bar">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.zip,.doc,.docx,.xls,.xlsx"
+              hidden
+              onChange={handleFilePicked}
+            />
             <button
               type="button"
-              className="btn-outline btn-sm"
-              onClick={() => setUploadOpen((v) => !v)}
+              className="btn-primary btn-sm"
+              onClick={openSystemFilePicker}
             >
-              <Upload size={13} /> Upload Docs
+              <Upload size={13} /> Upload Document
             </button>
           </div>
 
-          {uploadOpen && (
-            <form className="pf-inline-form" onSubmit={handleUploadSubmit}>
-              <input
-                type="text"
-                placeholder="Document file name (e.g. Passport_Front.pdf)"
-                value={newDoc.title}
-                onChange={(e) => setNewDoc({ ...newDoc, title: e.target.value })}
-                required
-              />
-              <select
-                value={newDoc.category}
-                onChange={(e) => setNewDoc({ ...newDoc, category: e.target.value })}
-              >
-                <option value="KYC">KYC</option>
-                <option value="Identity">Identity</option>
-                <option value="Education">Education</option>
-                <option value="Others">Others</option>
-              </select>
-              <select
-                value={newDoc.fileType}
-                onChange={(e) => setNewDoc({ ...newDoc, fileType: e.target.value })}
-              >
-                <option value="PDF">PDF</option>
-                <option value="IMG">IMG</option>
-                <option value="ZIP">ZIP</option>
-              </select>
-              <button type="submit" className="btn-primary btn-sm-pad">Add File</button>
-              <button type="button" className="btn-outline btn-sm" onClick={() => setUploadOpen(false)}>
-                <X size={13} />
-              </button>
-            </form>
-          )}
-
           {personalDocs.length === 0 ? (
-            <div className="pf-empty-state">No personal documents uploaded yet. Click &quot;Upload Docs&quot; to add one.</div>
+            <div className="pf-empty-state">No personal documents uploaded yet. Click &quot;Upload Document&quot; to choose a file and give it a title.</div>
           ) : (
             <div className="pf-personal-doc-list">
               {personalDocs.map((doc) => (
               <div key={doc.id} className="pf-personal-doc-item">
                 <div className="pf-doc-date-lbl">{doc.date}</div>
                 <div className="pf-doc-row">
-                  <div className={`pf-file-badge ${doc.fileType.toLowerCase()}`}>
-                    {doc.fileType}
+                  <div className={`pf-file-badge ${(doc.fileType || 'pdf').toLowerCase()}`}>
+                    {doc.fileType || 'PDF'}
                   </div>
                   <div className="pf-doc-info">
                     <div className="pf-doc-title">{doc.title}</div>
-                    <span className={`pf-doc-cat-pill ${doc.category.toLowerCase()}`}>
+                    {doc.fileName && <span className="pf-doc-filename">{doc.fileName} · {doc.size || 'File'}</span>}
+                    <span className={`pf-doc-cat-pill ${(doc.category || 'others').toLowerCase()}`}>
                       {doc.category}
                     </span>
                   </div>
@@ -204,10 +243,84 @@ export function DocumentsSectionPanel({
                     >
                       View Only
                     </button>
+                    <button
+                      type="button"
+                      className="btn-outline btn-xs btn-danger-ghost"
+                      title="Remove document"
+                      aria-label={`Remove ${doc.title}`}
+                      onClick={() => handleDeletePersonalDoc(doc.id)}
+                    >
+                      <Trash2 size={12} />
+                    </button>
                   </div>
                 </div>
               </div>
               ))}
+            </div>
+          )}
+
+          {pendingUpload && (
+            <div className="modal-backdrop" onClick={() => setPendingUpload(null)}>
+              <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+                <div className="modal-head">
+                  <div className="modal-title-wrap">
+                    <FileText size={18} className="txt-blue" />
+                    <h3>Give Document a Title</h3>
+                  </div>
+                  <button type="button" className="icon-btn-sm" onClick={() => setPendingUpload(null)}>
+                    <X size={16} />
+                  </button>
+                </div>
+                <form onSubmit={handleUploadSubmit} className="modal-form">
+                  <div className="pf-upload-file-chip">
+                    <span className={`pf-file-badge ${pendingUpload.fileType.toLowerCase()}`}>
+                      {pendingUpload.fileType}
+                    </span>
+                    <div className="pf-upload-file-meta">
+                      <strong>{pendingUpload.fileName}</strong>
+                      <span>{pendingUpload.size} · Selected from your device</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-outline btn-xs"
+                      onClick={openSystemFilePicker}
+                    >
+                      Change File
+                    </button>
+                  </div>
+                  <label>
+                    Document Title
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="e.g., Aadhaar Card, Degree Certificate, Passport"
+                      value={pendingUpload.title}
+                      onChange={(e) => setPendingUpload({ ...pendingUpload, title: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Category
+                    <select
+                      value={pendingUpload.category}
+                      onChange={(e) => setPendingUpload({ ...pendingUpload, category: e.target.value })}
+                    >
+                      <option value="KYC">KYC</option>
+                      <option value="Identity">Identity</option>
+                      <option value="Education">Education</option>
+                      <option value="Others">Others</option>
+                    </select>
+                  </label>
+                  <div className="modal-actions">
+                    <button type="button" className="btn-outline" onClick={() => setPendingUpload(null)}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn-primary">
+                      <Upload size={14} /> Save Document
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           )}
         </div>
@@ -272,6 +385,9 @@ export function DocumentsSectionPanel({
 
 export default function ProfileWorkspace({
   persona,
+  verifiedContact,
+  onSendContactCode,
+  onVerifyContactCode,
   activeSub,
   onSaveProfile,
   onOpenDoc,
@@ -281,30 +397,8 @@ export default function ProfileWorkspace({
   const [profileSubTab, setProfileSubTab] = useState('general');
   const [showAadhaar, setShowAadhaar] = useState(false);
 
-  const [generalForm, setGeneralForm] = useState({
-    name: persona.name || '',
-    mobileDigits: persona.mobileDigits || '9876543210',
-    gender: persona.gender || 'Male',
-    personalEmail: persona.personalEmail || '',
-    email: persona.email || '',
-    dobDisplay: persona.dobDisplay || '14-05-1998',
-    fatherName: persona.fatherName || '',
-    bloodGroup: persona.bloodGroup || 'O+',
-    aadhaarNumber: persona.aadhaarNumber || '541289014829',
-    pan: persona.bank?.pan || 'ABCPJ7412K',
-    uan: persona.bank?.uan || '101458293012',
-    esicNumber: persona.esicNumber || '—',
-    pfNumber: persona.pfNumber || 'GNGGN3622193000001042',
-    differentlyAbled: Boolean(persona.differentlyAbled),
-  });
-
-  const [commForm, setCommForm] = useState({
-    emergencyPhone: persona.emergencyPhone || '9811022334',
-    emergencyContactName: persona.emergencyContactName || 'Ramesh Kumar Jena',
-    sameAsPresent: false,
-    presentAddress: { ...(persona.presentAddress || {}) },
-    permanentAddress: { ...(persona.permanentAddress || {}) },
-  });
+  const [generalForm, setGeneralForm] = useState(() => getGeneralDetails(persona));
+  const [commForm, setCommForm] = useState(() => getContactDetails(persona));
 
   const [educationList, setEducationList] = useState(persona.education || []);
   const [eduFormOpen, setEduFormOpen] = useState(false);
@@ -342,33 +436,18 @@ export default function ProfileWorkspace({
   }, [activeSub]);
 
   useEffect(() => {
-    setGeneralForm({
-      name: persona.name || '',
-      mobileDigits: persona.mobileDigits || '9876543210',
-      gender: persona.gender || 'Male',
-      personalEmail: persona.personalEmail || '',
-      email: persona.email || '',
-      dobDisplay: persona.dobDisplay || '14-05-1998',
-      fatherName: persona.fatherName || '',
-      bloodGroup: persona.bloodGroup || 'O+',
-      aadhaarNumber: persona.aadhaarNumber || '541289014829',
-      pan: persona.bank?.pan || 'ABCPJ7412K',
-      uan: persona.bank?.uan || '101458293012',
-      esicNumber: persona.esicNumber || '—',
-      pfNumber: persona.pfNumber || 'GNGGN3622193000001042',
-      differentlyAbled: Boolean(persona.differentlyAbled),
-    });
-    setCommForm({
-      emergencyPhone: persona.emergencyPhone || '9811022334',
-      emergencyContactName: persona.emergencyContactName || 'Ramesh Kumar Jena',
-      sameAsPresent: false,
-      presentAddress: { ...(persona.presentAddress || {}) },
-      permanentAddress: { ...(persona.permanentAddress || {}) },
-    });
+    setGeneralForm(getGeneralDetails(persona));
+    setCommForm(getContactDetails(persona));
     setEducationList(persona.education || []);
     setBankList(persona.bankAccounts || []);
     setFamilyList(persona.family || []);
   }, [persona]);
+
+  const openSection = (id) => {
+    const isProfileTab = ['general', 'communication', 'education'].includes(id);
+    setSectionTab(isProfileTab ? 'profile' : id);
+    if (isProfileTab) setProfileSubTab(id);
+  };
 
   const handleSaveProfileSection = () => {
     const formattedPhone = generalForm.mobileDigits.startsWith('+')
@@ -394,6 +473,7 @@ export default function ProfileWorkspace({
       pfNumber: generalForm.pfNumber,
       differentlyAbled: generalForm.differentlyAbled,
       emergencyPhone: commForm.emergencyPhone,
+      emergencyNumber: commForm.emergencyPhone && `+91 ${commForm.emergencyPhone}`,
       emergencyContactName: commForm.emergencyContactName,
       presentAddress: commForm.presentAddress,
       permanentAddress: commForm.sameAsPresent ? commForm.presentAddress : commForm.permanentAddress,
@@ -537,6 +617,8 @@ export default function ProfileWorkspace({
         </div>
       </div>
 
+      <ProfileProgress person={persona} verifiedContact={verifiedContact} onOpenSection={openSection} />
+
       {/* SECTION 1: MY PROFILE (General | Communication | Education Details) */}
       {sectionTab === 'profile' && (
         <div className="hrms-card pf-panel-card">
@@ -607,24 +689,6 @@ export default function ProfileWorkspace({
                 <div className="pf-field">
                   <div className="pf-label-row">
                     <label>
-                      Mobile No. <span className="req">*</span>
-                    </label>
-                  </div>
-                  <div className="pf-phone-input">
-                    <span className="pf-phone-prefix">+ 91 ▾</span>
-                    <input
-                      type="text"
-                      value={generalForm.mobileDigits}
-                      onChange={(e) =>
-                        setGeneralForm({ ...generalForm, mobileDigits: e.target.value })
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="pf-field">
-                  <div className="pf-label-row">
-                    <label>
                       Gender <span className="req">*</span>
                     </label>
                   </div>
@@ -632,10 +696,30 @@ export default function ProfileWorkspace({
                     value={generalForm.gender}
                     onChange={(e) => setGeneralForm({ ...generalForm, gender: e.target.value })}
                   >
+                    <option value="">-- select an option --</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
                   </select>
+                </div>
+
+                <div className="pf-field">
+                  <div className="pf-label-row">
+                    <label>
+                      Mobile No. <span className="req">*</span>
+                    </label>
+                  </div>
+                  <div className="pf-phone-input">
+                    <span className="pf-phone-prefix">+ 91</span>
+                    <input
+                      type="tel"
+                      placeholder="10-digit mobile number"
+                      value={generalForm.mobileDigits}
+                      onChange={(e) =>
+                        setGeneralForm({ ...generalForm, mobileDigits: e.target.value })
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div className="pf-field">
@@ -652,6 +736,15 @@ export default function ProfileWorkspace({
                     }
                   />
                 </div>
+
+                <ContactVerification
+                  mobile={generalForm.mobileDigits}
+                  email={generalForm.personalEmail}
+                  verifiedContact={verifiedContact}
+                  onSendCode={onSendContactCode}
+                  onVerifyCode={onVerifyContactCode}
+                  onVerified={handleSaveProfileSection}
+                />
 
                 <div className="pf-field">
                   <div className="pf-label-row">
@@ -927,14 +1020,13 @@ export default function ProfileWorkspace({
                     <div className="pf-field">
                       <div className="pf-label-row"><label>State Name <span className="req">*</span></label></div>
                       <select
-                        value={commForm.presentAddress.state || 'Haryana'}
+                        value={commForm.presentAddress.state || ''}
                         onChange={(e) => handlePresentAddrChange('state', e.target.value)}
                       >
-                        <option value="Haryana">Haryana</option>
-                        <option value="Odisha">Odisha</option>
-                        <option value="Karnataka">Karnataka</option>
-                        <option value="Maharashtra">Maharashtra</option>
-                        <option value="Delhi">Delhi</option>
+                        <option value="">-- select --</option>
+                        {INDIAN_STATES.map((state) => (
+                          <option key={state} value={state}>{state}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1036,7 +1128,7 @@ export default function ProfileWorkspace({
                       <div className="pf-label-row"><label>State Name <span className="req">*</span></label></div>
                       <select
                         disabled={commForm.sameAsPresent}
-                        value={commForm.permanentAddress.state || 'Odisha'}
+                        value={commForm.permanentAddress.state || ''}
                         onChange={(e) =>
                           setCommForm({
                             ...commForm,
@@ -1044,11 +1136,10 @@ export default function ProfileWorkspace({
                           })
                         }
                       >
-                        <option value="Odisha">Odisha</option>
-                        <option value="Haryana">Haryana</option>
-                        <option value="Karnataka">Karnataka</option>
-                        <option value="Maharashtra">Maharashtra</option>
-                        <option value="Delhi">Delhi</option>
+                        <option value="">-- select --</option>
+                        {INDIAN_STATES.map((state) => (
+                          <option key={state} value={state}>{state}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1489,7 +1580,7 @@ export default function ProfileWorkspace({
       {/* SECTION 4: DOCUMENTS (Personal Documents | Official Documents) */}
       {sectionTab === 'documents' && (
         <DocumentsSectionPanel
-          documents={persona.personalDocuments}
+          documents={getPersonalDocuments(persona)}
           onOpenDoc={onOpenDoc}
           onShowToast={onShowToast}
           onSaveDocuments={(nextDocs) => onSaveProfile({ personalDocuments: nextDocs })}

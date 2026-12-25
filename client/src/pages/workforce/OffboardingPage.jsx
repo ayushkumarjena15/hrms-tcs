@@ -26,10 +26,7 @@ export default function OffboardingPage({
   });
   const [approvalNotes, setApprovalNotes] = useState({});
 
-  const canActOnLevel = (levelRoleKey) =>
-    personaKey === 'super_admin' ||
-    personaKey === 'admin' ||
-    personaKey === levelRoleKey;
+  const canActOnLevel = (levelRoleKey) => Boolean(onApproveOffboarding) && personaKey === levelRoleKey;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -46,9 +43,9 @@ export default function OffboardingPage({
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>Offboarding &amp; Resignation — 4-Level Approval Process</h2>
+          <h2>Offboarding &amp; Resignation — 2-Level Approval Process</h2>
           <p>
-            Step-by-step post-resignation exit journey across L1 Manager &rarr; L2 Operations Admin &rarr; L3 HR Admin &rarr; L4 Super Admin / Finance.
+            Step-by-step post-resignation exit journey across L1 Reporting Manager &rarr; L2 HR Admin.
           </p>
         </div>
         <button
@@ -60,13 +57,13 @@ export default function OffboardingPage({
         </button>
       </div>
 
-      {/* Clear 5-Step Process & 4-Level Approval Explainer */}
+      {/* Clear 4-Step Process & 2-Level Approval Explainer */}
       <div className="hrms-card">
         <div className="card-head">
           <h3>
-            <ClipboardList size={16} className="txt-blue" /> Post-Resignation Process &amp; Required 4 Levels of Approval
+            <ClipboardList size={16} className="txt-blue" /> Post-Resignation Process &amp; Required 2 Levels of Approval
           </h3>
-          <span className="pill-purple">4 Sequential Approval Levels Required</span>
+          <span className="pill-purple">2 Approval Levels Required</span>
         </div>
         <div className="offboarding-steps-row">
           {OFFBOARDING_PROCESS_STEPS.map((st) => (
@@ -126,7 +123,7 @@ export default function OffboardingPage({
               Cancel
             </button>
             <button type="submit" className="btn-primary btn-xs-pad">
-              Initiate 4-Level Exit Workflow
+              Initiate 2-Level Exit Workflow
             </button>
           </div>
         </form>
@@ -161,7 +158,7 @@ export default function OffboardingPage({
             <strong>Handover Plan:</strong> {req.handoverNotes || 'Pending handover documentation'}
           </p>
 
-          {/* 4-Level Approval Chain */}
+          {/* Approval chain */}
           <div className="approval-levels-grid">
             {(req.approvals || []).map((lvl) => {
               const allowed = canActOnLevel(lvl.roleKey) && lvl.status === 'Pending';
@@ -238,6 +235,7 @@ export default function OffboardingPage({
                   <input
                     type="checkbox"
                     checked={Boolean(item.done)}
+                    disabled={personaKey === 'employee'}
                     onChange={() => onToggleChecklist?.(req.id, item.id)}
                   />
                   <span className={item.done ? 'txt-line-through' : ''}>{item.label}</span>

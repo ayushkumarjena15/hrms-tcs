@@ -1,3 +1,5 @@
+import { OFFICIAL_HOLIDAYS } from './officialHolidays';
+
 export const COMPANY = {
   name: 'Trusent Consulting Pvt Ltd',
   legalName: 'Trusent Consulting Pvt Ltd',
@@ -17,7 +19,7 @@ export const COMPANY = {
   values: [
     { title: 'Integrity First', desc: 'Honest communication, clear audit trails, and zero hidden policies.' },
     { title: 'People Care', desc: 'Safe workplaces, wellness support, and balanced leave governance.' },
-    { title: 'Operational Rigour', desc: 'Prompt approvals across L1-L4 workflows with verifiable SLAs.' },
+    { title: 'Operational Rigour', desc: 'Prompt approvals across L1-L2 workflows with verifiable SLAs.' },
     { title: 'Security by Design', desc: 'View-only sensitive documents, mobile-verified IDs, and DPDP compliance.' },
   ],
 };
@@ -126,7 +128,7 @@ export const ATTENDANCE_CALENDAR_OCT = [
   { day: 17, status: 'weekoff', inTime: '—', outTime: '—', hours: '—', note: 'Weekly Off' },
   { day: 18, status: 'weekoff', inTime: '—', outTime: '—', hours: '—', note: 'Weekly Off' },
   { day: 19, status: 'present', inTime: '09:10 AM', outTime: '06:16 PM', hours: '9h 06m', note: 'Gurugram HQ · On Time' },
-  { day: 20, status: 'holiday', inTime: '—', outTime: '—', hours: '—', note: 'Diwali (Deepavali · Fixed Holiday)' },
+  { day: 20, status: 'holiday', inTime: '—', outTime: '—', hours: '—', note: 'Dussehra (Vijaya Dashami · Fixed Holiday)' },
   { day: 21, status: 'late', inTime: '10:25 AM', outTime: '07:05 PM', hours: '8h 40m', note: 'Late Mark (Traffic Delay)' },
   { day: 22, status: 'present', inTime: '09:15 AM', outTime: '06:22 PM', hours: '9h 07m', note: 'Gurugram HQ · On Time' },
   { day: 23, status: 'present', inTime: '09:12 AM', outTime: '06:19 PM', hours: '9h 07m', note: 'Bengaluru Client Visit' },
@@ -244,7 +246,7 @@ export const ATTENDANCE_LOG_ROWS = [
     day: 'Tuesday',
     city: 'All Cities',
     location: 'Pan-India Closed Holiday',
-    holiday: 'Diwali (Deepavali)',
+    holiday: 'Dussehra (Vijaya Dashami)',
     holidayType: 'Fixed',
     in: '—',
     out: '—',
@@ -298,48 +300,12 @@ export const ATTENDANCE_LOG_ROWS = [
 
 export const LEAVE_BALANCES = [
   { id: 'cl', type: 'Casual Leave', code: 'CL', used: 6.0, total: 12.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
-  { id: 'el', type: 'Earned Leave', code: 'EL', used: 4.0, total: 15.0, carryForward: 5.0, lapsed: 0.0, color: '#16a34a' },
-  { id: 'sl', type: 'Sick Leave', code: 'SL', used: 2.5, total: 10.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
   { id: 'ml', type: 'Paternity / Special Leave', code: 'PL', used: 0.0, total: 15.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+  { id: 'sl', type: 'Sick Leave', code: 'SL', used: 2.5, total: 10.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+  { id: 'oth', type: 'Other', code: 'OTH', used: 0.0, total: 5.0, carryForward: 0.0, lapsed: 0.0, color: '#0d9488' },
 ];
 
 export const INITIAL_LEAVE_RULES = [
-  {
-    id: 'rule-el-emp',
-    code: 'EL',
-    leaveType: 'Earned Leave',
-    accrualFrequency: 'Monthly',
-    annualQuota: 15,
-    accrualBasis: 'Pro-rata from Date of Joining',
-    sickLeaveRule: 'N/A for Earned Leave',
-    maxAccumulation: 30,
-    autoLapse: true,
-    carryForwardLimit: 15,
-    encashmentLimit: 15,
-    labourCategory: 'Employee',
-    employmentType: 'Full-Time Employee',
-    hierarchyTier: 'Manager & Engineering',
-    govtClause: 'State Government',
-    stateName: 'Haryana',
-  },
-  {
-    id: 'rule-el-wrk',
-    code: 'EL-W',
-    leaveType: 'Earned Leave (Factories / Workers)',
-    accrualFrequency: 'Half Yearly',
-    annualQuota: 18,
-    accrualBasis: '1 day per 20 working days (Factories Act Sec 79)',
-    sickLeaveRule: 'ESI Medical Leave covered separately',
-    maxAccumulation: 30,
-    autoLapse: true,
-    carryForwardLimit: 30,
-    encashmentLimit: 30,
-    labourCategory: 'Worker',
-    employmentType: 'Contract / Worker',
-    hierarchyTier: 'Operations & Plant Staff',
-    govtClause: 'Central Government',
-    stateName: 'Central Labour Act',
-  },
   {
     id: 'rule-cl',
     code: 'CL',
@@ -349,6 +315,24 @@ export const INITIAL_LEAVE_RULES = [
     accrualBasis: 'Credited Jan 1st (pro-rata mid-year joiners)',
     sickLeaveRule: 'Cannot combine with Sick Leave without approval',
     maxAccumulation: 12,
+    autoLapse: true,
+    carryForwardLimit: 0,
+    encashmentLimit: 0,
+    labourCategory: 'Employee',
+    employmentType: 'Full-Time Employee',
+    hierarchyTier: 'All Staff',
+    govtClause: 'State Government',
+    stateName: 'Haryana',
+  },
+  {
+    id: 'rule-pl',
+    code: 'PL',
+    leaveType: 'Paternity / Special Leave',
+    accrualFrequency: 'Yearly',
+    annualQuota: 15,
+    accrualBasis: 'Credited Jan 1st (pro-rata mid-year joiners)',
+    sickLeaveRule: 'Available within 6 months of childbirth, adoption, or special family event',
+    maxAccumulation: 15,
     autoLapse: true,
     carryForwardLimit: 0,
     encashmentLimit: 0,
@@ -376,18 +360,37 @@ export const INITIAL_LEAVE_RULES = [
     govtClause: 'State Government',
     stateName: 'Karnataka',
   },
+  {
+    id: 'rule-oth',
+    code: 'OTH',
+    leaveType: 'Other',
+    accrualFrequency: 'Yearly',
+    annualQuota: 5,
+    accrualBasis: 'Credited upfront Jan 1st / Manager + HR approved',
+    sickLeaveRule: 'Covers Bereavement, Marriage, Jury/Exam, or Special Circumstances',
+    maxAccumulation: 5,
+    autoLapse: true,
+    carryForwardLimit: 0,
+    encashmentLimit: 0,
+    labourCategory: 'Employee',
+    employmentType: 'Full-Time Employee',
+    hierarchyTier: 'All Staff',
+    govtClause: 'Corporate Special Leave Policy',
+    stateName: 'All Locations',
+  },
 ];
 
 export const SEED_HOLIDAYS = [
-  { id: 'h-1', name: 'Diwali (Deepavali)', date: '20 Oct 2026', month: 'October', city: 'All Cities', type: 'Fixed', govtClause: 'Central / National', icon: 'diwali' },
+  { id: 'h-1', name: 'Diwali (Deepavali)', date: '08 Nov 2026', month: 'November', city: 'All Cities', type: 'Fixed', govtClause: 'Central / National', icon: 'diwali' },
   { id: 'h-2', name: 'Gandhi Jayanti', date: '02 Oct 2026', month: 'October', city: 'All Cities', type: 'Fixed', govtClause: 'Central Government', icon: 'national' },
   { id: 'h-3', name: 'Kannada Rajyotsava', date: '01 Nov 2026', month: 'November', city: 'Bengaluru', type: 'Fixed', govtClause: 'Karnataka State Act', icon: 'national' },
   { id: 'h-4', name: 'Guru Nanak Jayanti', date: '24 Nov 2026', month: 'November', city: 'Gurugram', type: 'Optional', govtClause: 'Haryana State Option', icon: 'diwali' },
   { id: 'h-5', name: 'Christmas Day', date: '25 Dec 2026', month: 'December', city: 'All Cities', type: 'Fixed', govtClause: 'Central / State', icon: 'christmas' },
   { id: 'h-6', name: 'New Year Day', date: '01 Jan 2027', month: 'January', city: 'All Cities', type: 'Optional', govtClause: 'Corporate Optional', icon: 'newyear' },
-  { id: 'h-7', name: 'Makar Sankranti / Pongal', date: '14 Jan 2027', month: 'January', city: 'Bengaluru', type: 'Optional', govtClause: 'Karnataka State Option', icon: 'diwali' },
+  { id: 'h-7', name: 'Makara Sankranti', date: '15 Jan 2027', month: 'January', city: 'Bengaluru', type: 'Optional', govtClause: 'Karnataka State Option', icon: 'diwali' },
   { id: 'h-8', name: 'Republic Day', date: '26 Jan 2027', month: 'January', city: 'All Cities', type: 'Fixed', govtClause: 'Central Government', icon: 'national' },
-  { id: 'h-9', name: 'Ganesh Chaturthi', date: '04 Sep 2026', month: 'September', city: 'Mumbai', type: 'Fixed', govtClause: 'Maharashtra State Act', icon: 'diwali' },
+  { id: 'h-9', name: 'Ganesh Chaturthi', date: '14 Sep 2026', month: 'September', city: 'Mumbai', type: 'Fixed', govtClause: 'Maharashtra State Act', icon: 'diwali' },
+  ...OFFICIAL_HOLIDAYS.filter((h) => !['01 Jan 2027', '26 Jan 2027'].includes(h.date) && !(h.date === '15 Jan 2027' && h.city === 'Bengaluru')),
 ];
 
 export const UPCOMING_HOLIDAYS = SEED_HOLIDAYS;
@@ -422,7 +425,7 @@ export const INITIAL_LEAVE_REQUESTS = [
   {
     id: 'LR-1018',
     employee: 'Siddharth Roy',
-    type: 'Earned Leave',
+    type: 'Other',
     from: '23 Nov 2026',
     to: '25 Nov 2026',
     days: 3,
@@ -470,80 +473,6 @@ export const INITIAL_HR_REQUESTS = [
     status: 'Resolved',
     createdAt: '22 Oct 2026',
     priority: 'Normal',
-  },
-];
-
-export const PAYSLIP_DATA = {
-  month: 'October 2026',
-  payDate: '31 Oct 2026',
-  ctcAnnual: 1224000,
-  netPay: 85390,
-  earnings: [
-    { label: 'Basic Salary', amount: 46000 },
-    { label: 'House Rent Allowance (HRA)', amount: 23000 },
-    { label: 'Special & Flexible Allowance', amount: 27000 },
-    { label: 'Statutory Bonus & Conveyance', amount: 6000 },
-  ],
-  deductions: [
-    { label: 'Provident Fund (EPF)', amount: 5520 },
-    { label: 'Professional Tax (PT)', amount: 200 },
-    { label: 'Income Tax (TDS)', amount: 10890 },
-  ],
-  history: [
-    { month: 'October 2026', net: 85390, gross: 102000, status: 'Credited · View Only' },
-    { month: 'September 2026', net: 85390, gross: 102000, status: 'Credited · View Only' },
-    { month: 'August 2026', net: 84890, gross: 102000, status: 'Credited · View Only' },
-  ],
-};
-
-export const TAXATION_CATEGORIES = [
-  {
-    id: 'salaried-below-60',
-    label: 'Salaried Resident (Below 60 Years)',
-    standardDeductionNew: 75000,
-    standardDeductionOld: 50000,
-    exemptionOld: 250000,
-    exemptionNew: 400000,
-    rebateCapNew: 1200000,
-    rebateCapOld: 500000,
-    cessRate: 0.04,
-    notes: 'New Regime (FY 2025-26/2026-27): ₹75,000 standard deduction only, zero 80C/80D/HRA declarations permitted.',
-  },
-  {
-    id: 'senior-60-80',
-    label: 'Senior Citizen (60 to 80 Years)',
-    standardDeductionNew: 75000,
-    standardDeductionOld: 50000,
-    exemptionOld: 300000,
-    exemptionNew: 400000,
-    rebateCapNew: 1200000,
-    rebateCapOld: 500000,
-    cessRate: 0.04,
-    notes: 'Higher ₹3,00,000 basic exemption under Old Regime + Section 80TTB interest benefit.',
-  },
-  {
-    id: 'super-senior-80',
-    label: 'Super Senior Citizen (80+ Years)',
-    standardDeductionNew: 75000,
-    standardDeductionOld: 50000,
-    exemptionOld: 500000,
-    exemptionNew: 400000,
-    rebateCapNew: 1200000,
-    rebateCapOld: 500000,
-    cessRate: 0.04,
-    notes: 'Zero Old Regime tax up to ₹5,00,000 taxable income.',
-  },
-  {
-    id: 'industrial-worker',
-    label: 'Contract / Plant Worker (ESIC & Labour Act)',
-    standardDeductionNew: 75000,
-    standardDeductionOld: 50000,
-    exemptionOld: 250000,
-    exemptionNew: 400000,
-    rebateCapNew: 1200000,
-    rebateCapOld: 500000,
-    cessRate: 0.04,
-    notes: 'Includes statutory EPF (12%) & ESIC (0.75% employee) computation in gross-to-net sheet.',
   },
 ];
 
@@ -619,9 +548,7 @@ export const INITIAL_OFFBOARDING_REQUESTS = [
     handoverNotes: 'Design system Figma tokens & handoff docs shared with UI team.',
     approvals: [
       { level: 1, roleKey: 'manager', title: 'Level 1 · Reporting Manager', approver: 'Arvind Mohanty', status: 'Approved', note: 'KT plan verified' },
-      { level: 2, roleKey: 'ops_admin', title: 'Level 2 · Operations Admin (Assets & Access)', approver: 'Rajesh Nair', status: 'Pending', note: '' },
-      { level: 3, roleKey: 'hr_admin', title: 'Level 3 · HR Admin (Exit Interview & F&F)', approver: 'Neha Tiwari', status: 'Pending', note: '' },
-      { level: 4, roleKey: 'super_admin', title: 'Level 4 · Super Admin / Finance Sign-off', approver: 'Vikramaditya Mehta', status: 'Pending', note: '' },
+      { level: 2, roleKey: 'hr_admin', title: 'Level 2 · HR Admin (Assets, Exit Interview & F&F)', approver: 'Neha Tiwari', status: 'Pending', note: '' },
     ],
     checklist: [
       { id: 'chk-1', label: 'Knowledge Transfer & Handover Doc Submitted', done: true },
@@ -629,7 +556,7 @@ export const INITIAL_OFFBOARDING_REQUESTS = [
       { id: 'chk-3', label: 'Full & Final Settlement / Leave Encashment Verified', done: false },
       { id: 'chk-4', label: 'Exit Interview Completed', done: false },
     ],
-    status: 'Pending L2 Operations Admin',
+    status: 'Pending L2 HR Admin',
   },
 ];
 
@@ -650,22 +577,15 @@ export const OFFBOARDING_PROCESS_STEPS = [
   },
   {
     step: 3,
-    title: 'Level 2 · Operations Admin Asset & Badge Recovery',
-    owner: 'Operations Admin',
-    sla: 'T - 3 days before LWD',
-    detail: 'Recover laptop, charger, RFID access badge, and revoke VPN / cloud credentials.',
+    title: 'Level 2 · HR Admin Asset Recovery, Exit Interview & F&F',
+    owner: 'HR Admin',
+    sla: 'LWD',
+    detail: 'Recover laptop & RFID badge, complete exit survey, and calculate Earned Leave encashment per Labour Clause.',
   },
   {
     step: 4,
-    title: 'Level 3 · HR Admin Exit Interview & Leave Encashment',
+    title: 'Final Settlement & Relieving Letter',
     owner: 'HR Admin',
-    sla: 'LWD',
-    detail: 'Complete exit survey, calculate Earned Leave encashment per Labour Clause, and lock statutory forms.',
-  },
-  {
-    step: 5,
-    title: 'Level 4 · Super Admin / Finance Final Sign-Off & Relieving Letter',
-    owner: 'Super Admin',
     sla: 'LWD + 15 days',
     detail: 'Release Full & Final settlement slip, Experience Certificate, and Form 16 (View-Only on web; Mobile download).',
   },
@@ -684,7 +604,7 @@ export const HELPDESK_FAQS = [
     category: 'Attendance & Regularization',
     question: 'What if I miss a check-in punch or travel across multiple cities?',
     answer:
-      'Use Attendance → Regularize Punch (when enabled by Company Admin). You can filter attendance by One City or Multiple Cities and verify Multiple Check-ins using the selection checkboxes.',
+      'Use Attendance → Regularize Punch (when enabled by HR Admin). You can filter attendance by One City or Multiple Cities and verify Multiple Check-ins using the selection checkboxes.',
   },
   {
     id: 'faq-3',
@@ -705,7 +625,7 @@ export const HELPDESK_FAQS = [
     category: 'Offboarding & Resignation',
     question: 'How many levels of approval are needed after submitting a resignation?',
     answer:
-      'Offboarding follows a strict 4-level approval workflow: L1 Reporting Manager → L2 Operations Admin (Assets) → L3 HR Admin (Exit & EL Encashment) → L4 Super Admin / Finance Final Sign-off.',
+      'Two levels: L1 Reporting Manager, then L2 HR Admin (assets, exit interview, leave encashment and final settlement).',
   },
 ];
 
@@ -802,7 +722,7 @@ export const TEAM_DIRECTORY = [
     location: 'Gurugram Plant Unit',
     city: 'Gurugram',
     employmentType: 'Contract / Worker',
-    reportingManagerId: 'OPSADMIN',
+    reportingManagerId: 'EMP1006',
     email: 'mahesh.v@company.com',
     status: 'Present',
     checkIn: '08:55 AM',
@@ -1107,3 +1027,132 @@ export const OCTOBER_2026_DAYS = Object.fromEntries(
     },
   ])
 );
+
+export const SEED_COMPANIES = [
+  {
+    ...COMPANY,
+    id: 'cmp-trusent',
+    code: 'TRUSENT',
+    isActive: true,
+  },
+  {
+    id: 'cmp-nexora',
+    code: 'NEXORA',
+    name: 'Nexora FinTech Labs Pvt Ltd',
+    legalName: 'Nexora FinTech Labs Pvt Ltd',
+    shortName: 'Nexora',
+    tagline: 'Nexora FinTech Core Banking & Risk People Suite',
+    shift: 'FinTech Core Shift (09:30 AM – 06:30 PM)',
+    website: 'https://nexora.io/people',
+    officeAddress: 'Embassy TechVillage Tower 4, Outer Ring Road, Bengaluru 560103',
+    location: 'Bengaluru Bellandur · Pune Baner',
+    portalTitle: 'Nexora HRMS Portal',
+    isActive: true,
+  },
+  {
+    id: 'cmp-verve',
+    code: 'VERVE',
+    name: 'Verve BioSystems Pvt Ltd',
+    legalName: 'Verve BioSystems Pvt Ltd',
+    shortName: 'Verve Bio',
+    tagline: 'Verve BioSystems Genomics & Clinical Operations HRMS',
+    shift: 'Lab & Corporate Shift (09:00 AM – 05:30 PM)',
+    website: 'https://vervebio.com/hrms',
+    officeAddress: 'IKP Knowledge Park, Turkapally, Hyderabad, Telangana 500101',
+    location: 'Hyderabad Genome Valley · Ahmedabad',
+    portalTitle: 'Verve BioSystems HRMS Portal',
+    isActive: true,
+  },
+];
+
+export const OFFLINE_COMPANY_BUNDLES = {
+  'cmp-nexora': {
+    users: [
+      { id: 'usr-nex-hr', companyId: 'cmp-nexora', employeeId: 'NHR1001', email: 'hr.nexora@nexora.io', name: 'Meera Nair', role: 'hr_admin', designation: 'Head of People Operations', department: 'HR & Ops', isActive: true },
+      { id: 'usr-nex-mgr', companyId: 'cmp-nexora', employeeId: 'NEX1001', email: 'vikas.rao@nexora.io', name: 'Vikas Rao', role: 'manager', designation: 'Principal Engineering Manager', department: 'Payments Core', isActive: true },
+      { id: 'usr-nex-1', companyId: 'cmp-nexora', employeeId: 'NEX1002', email: 'ananya.sharma@nexora.io', name: 'Ananya Sharma', role: 'employee', designation: 'Senior Payments Engineer', department: 'Payments Core', isActive: true },
+    ],
+    employees: [
+      { id: 'NHR1001', companyId: 'cmp-nexora', name: 'Meera Nair', designation: 'Head of People Operations', department: 'HR & Ops', location: 'Bengaluru Bellandur', city: 'Bengaluru', employmentType: 'Full-Time Employee', reportingManagerId: null, email: 'hr.nexora@nexora.io', status: 'Present', checkIn: '09:18 AM', salaryMonthly: 132000 },
+      { id: 'NEX1001', companyId: 'cmp-nexora', name: 'Vikas Rao', designation: 'Principal Engineering Manager', department: 'Payments Core', location: 'Bengaluru Bellandur', city: 'Bengaluru', employmentType: 'Full-Time Employee', reportingManagerId: null, email: 'vikas.rao@nexora.io', status: 'Present', checkIn: '09:12 AM', salaryMonthly: 185000 },
+      { id: 'NEX1002', companyId: 'cmp-nexora', name: 'Ananya Sharma', designation: 'Senior Payments Engineer', department: 'Payments Core', location: 'Bengaluru Bellandur', city: 'Bengaluru', employmentType: 'Full-Time Employee', reportingManagerId: 'NEX1001', email: 'ananya.sharma@nexora.io', status: 'Present', checkIn: '09:25 AM', salaryMonthly: 118000 },
+      { id: 'NEX1003', companyId: 'cmp-nexora', name: 'Kabir Bedi', designation: 'Risk & Fraud Analyst', department: 'Risk & Compliance', location: 'Pune Baner', city: 'Pune', employmentType: 'Full-Time Employee', reportingManagerId: 'NEX1001', email: 'kabir.bedi@nexora.io', status: 'Late', checkIn: '10:14 AM', salaryMonthly: 94000 },
+      { id: 'NEX1004', companyId: 'cmp-nexora', name: 'Tara Sen', designation: 'Mobile Banking Lead', department: 'Mobile Banking', location: 'Bengaluru Bellandur', city: 'Bengaluru', employmentType: 'Full-Time Employee', reportingManagerId: 'NEX1001', email: 'tara.sen@nexora.io', status: 'On Leave', checkIn: '—', salaryMonthly: 129000 },
+    ],
+    leaveBalances: [
+      { id: 'cmp-nexora-cl', companyId: 'cmp-nexora', type: 'Casual Leave', code: 'CL', used: 3.0, total: 12.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+      { id: 'cmp-nexora-ml', companyId: 'cmp-nexora', type: 'Paternity / Special Leave', code: 'PL', used: 0.0, total: 15.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+      { id: 'cmp-nexora-sl', companyId: 'cmp-nexora', type: 'Sick Leave', code: 'SL', used: 1.0, total: 12.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+      { id: 'cmp-nexora-oth', companyId: 'cmp-nexora', type: 'Other', code: 'OTH', used: 0.0, total: 5.0, carryForward: 0.0, lapsed: 0.0, color: '#0d9488' },
+    ],
+    holidays: [
+      { id: 'nex-h-1', name: 'Kannada Rajyotsava', date: '01 Nov 2026', month: 'November', city: 'Bengaluru', type: 'Fixed', govtClause: 'Karnataka State Act', icon: 'national' },
+      { id: 'nex-h-2', name: 'Christmas Day', date: '25 Dec 2026', month: 'December', city: 'All Cities', type: 'Fixed', govtClause: 'Central / State', icon: 'christmas' },
+    ],
+    leaveRequests: [
+      { id: 'LR-2041', employeeId: 'NEX1002', employee: 'Ananya Sharma', type: 'Other', from: '22 Dec 2026', to: '24 Dec 2026', days: 3, reason: 'Year-end travel to Jaipur', approverChain: 'Vikas Rao (Manager) → Meera Nair (HR Admin)', isProxy: false, status: 'Pending', appliedOn: '15 Dec 2026' },
+      { id: 'LR-2042', employeeId: 'NEX1003', employee: 'Kabir Bedi', type: 'Casual Leave', from: '18 Dec 2026', to: '18 Dec 2026', days: 1, reason: 'Home registration formalities', approverChain: 'Vikas Rao (Manager)', isProxy: false, status: 'Pending', appliedOn: '14 Dec 2026' },
+    ],
+    hrRequests: [
+      { id: 'REQ-601', employeeId: 'NEX1002', category: 'Laptop / IT Asset', subject: 'Hardware Security Key (YubiKey) Replacement', details: 'Primary USB-C hardware MFA token damaged.', priority: 'High', status: 'Awaiting Approval', createdAt: '16 Dec 2026' },
+    ],
+    reimbursements: [
+      { id: 'RMB-501', employeeId: 'NEX1003', title: 'NPCI Compliance Summit Flight & Stay', category: 'Travel Request', purpose: 'Represented Nexora at RBI working group', travelCity: 'Mumbai', travelDates: '10 Dec - 11 Dec 2026', amount: 14800, date: '12 Dec 2026', status: 'Pending' },
+    ],
+    onboardingRecords: [
+      { id: 'ONB-201', employeeName: 'Rhea Deshpande', email: 'rhea.d@nexora.io', designation: 'Security Engineer', department: 'Risk & Compliance', city: 'Bengaluru', joiningDate: '05 Jan 2027', mailDraftSent: true, mailSubject: 'Welcome to Nexora FinTech Labs', mailBody: 'Complete KYC & hardware security onboarding.', documentsUploaded: true, digitalSigned: true, declarationAccepted: true, nominationStatus: 'Submitted', insuranceStatus: 'Active', uanNumber: '101995501234', pfNumber: 'KNBLR9912000001055', status: 'Completed' },
+    ],
+    offboardingRequests: [],
+    announcements: [
+      { id: 'ann-nex-1', title: 'PCI-DSS v4.0 Mandatory Security Briefing', date: '16 Dec 2026', tag: 'Security', body: 'All Payments Core and Risk engineers must complete the annual PCI-DSS compliance check by Friday.' },
+    ],
+    policies: [
+      { id: 'pol-nex-1', title: 'FinTech RBI & PCI-DSS Data Governance', category: 'IT', iconKey: 'it', isNew: true, updated: '12 Dec 2026', summary: 'Zero-trust key management and audit-logged production access rules.', pdfName: 'Nexora_PCI_DSS_Security_2026.pdf', acknowledgedBy: ['NHR1001', 'NEX1001', 'NEX1002'], points: ['Production payment gateways require hardware MFA sign-in.'] },
+    ],
+    notifications: [
+      { id: 'n-nex-1', title: '2 Pending leave requests awaiting approval', time: '1h ago', unread: true },
+    ],
+  },
+  'cmp-verve': {
+    users: [
+      { id: 'usr-vrv-hr', companyId: 'cmp-verve', employeeId: 'VHR1001', email: 'hr.verve@vervebio.com', name: 'Sunita Kulkarni', role: 'hr_admin', designation: 'Lead HR Business Partner', department: 'People Ops', isActive: true },
+      { id: 'usr-vrv-mgr', companyId: 'cmp-verve', employeeId: 'VRV1001', email: 'raghav.rao@vervebio.com', name: 'Dr. Raghavendra Rao', role: 'manager', designation: 'Director of Bioinformatics', department: 'Bioinformatics', isActive: true },
+      { id: 'usr-vrv-1', companyId: 'cmp-verve', employeeId: 'VRV1002', email: 'ishita.bose@vervebio.com', name: 'Ishita Bose', role: 'employee', designation: 'Research Scientist', department: 'Bioinformatics', isActive: true },
+    ],
+    employees: [
+      { id: 'VHR1001', companyId: 'cmp-verve', name: 'Sunita Kulkarni', designation: 'Lead HR Business Partner', department: 'People Ops', location: 'Hyderabad Genome Valley', city: 'Hyderabad', employmentType: 'Full-Time Employee', reportingManagerId: null, email: 'hr.verve@vervebio.com', status: 'Present', checkIn: '08:55 AM', salaryMonthly: 115000 },
+      { id: 'VRV1001', companyId: 'cmp-verve', name: 'Dr. Raghavendra Rao', designation: 'Director of Bioinformatics', department: 'Bioinformatics', location: 'Hyderabad Genome Valley', city: 'Hyderabad', employmentType: 'Full-Time Employee', reportingManagerId: null, email: 'raghav.rao@vervebio.com', status: 'Present', checkIn: '08:50 AM', salaryMonthly: 210000 },
+      { id: 'VRV1002', companyId: 'cmp-verve', name: 'Ishita Bose', designation: 'Research Scientist', department: 'Bioinformatics', location: 'Hyderabad Genome Valley', city: 'Hyderabad', employmentType: 'Full-Time Employee', reportingManagerId: 'VRV1001', email: 'ishita.bose@vervebio.com', status: 'Present', checkIn: '09:04 AM', salaryMonthly: 102000 },
+      { id: 'VRV1003', companyId: 'cmp-verve', name: 'Pratik Joshi', designation: 'Clinical QA Associate', department: 'Lab Ops', location: 'Ahmedabad Facility', city: 'Ahmedabad', employmentType: 'Full-Time Employee', reportingManagerId: 'VRV1001', email: 'pratik.joshi@vervebio.com', status: 'Present', checkIn: '08:58 AM', salaryMonthly: 84000 },
+    ],
+    leaveBalances: [
+      { id: 'cmp-verve-cl', companyId: 'cmp-verve', type: 'Casual Leave', code: 'CL', used: 2.0, total: 10.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+      { id: 'cmp-verve-ml', companyId: 'cmp-verve', type: 'Paternity / Special Leave', code: 'PL', used: 0.0, total: 15.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+      { id: 'cmp-verve-sl', companyId: 'cmp-verve', type: 'Sick Leave', code: 'SL', used: 1.5, total: 12.0, carryForward: 0.0, lapsed: 0.0, color: '#16a34a' },
+      { id: 'cmp-verve-oth', companyId: 'cmp-verve', type: 'Other', code: 'OTH', used: 0.0, total: 5.0, carryForward: 0.0, lapsed: 0.0, color: '#0d9488' },
+    ],
+    holidays: [
+      { id: 'vrv-h-1', name: 'Telangana Formation Day', date: '02 Jun 2026', month: 'June', city: 'Hyderabad', type: 'Fixed', govtClause: 'Telangana State Act', icon: 'national' },
+    ],
+    leaveRequests: [
+      { id: 'LR-3011', employeeId: 'VRV1002', employee: 'Ishita Bose', type: 'Other', from: '28 Dec 2026', to: '30 Dec 2026', days: 3, reason: 'Conference & family break', approverChain: 'Dr. Raghavendra Rao (Manager) → Sunita Kulkarni (HR Admin)', isProxy: false, status: 'Pending', appliedOn: '17 Dec 2026' },
+    ],
+    hrRequests: [
+      { id: 'REQ-701', employeeId: 'VRV1003', category: 'ID Card Replacement', subject: 'Cleanroom RFID Badge Re-issue (Zone B)', details: 'Need Zone B BSL-2 lab door clearance re-encoded.', priority: 'High', status: 'Awaiting Approval', createdAt: '15 Dec 2026' },
+    ],
+    reimbursements: [],
+    onboardingRecords: [
+      { id: 'ONB-301', employeeName: 'Nisha Menon', email: 'nisha.menon@vervebio.com', designation: 'Genomics Data Analyst', department: 'Bioinformatics', city: 'Hyderabad', joiningDate: '12 Jan 2027', mailDraftSent: true, mailSubject: 'Welcome to Verve BioSystems', mailBody: 'Upload immunization clearance & KYC.', documentsUploaded: false, digitalSigned: false, declarationAccepted: false, nominationStatus: 'Pending', insuranceStatus: 'Pending', uanNumber: '', pfNumber: '', status: 'Mail Sent · Awaiting Docs' },
+    ],
+    offboardingRequests: [],
+    announcements: [
+      { id: 'ann-vrv-1', title: 'ISO-13485 Biosafety Calibration Audit Schedule', date: '14 Dec 2026', tag: 'Compliance', body: 'External lab biosafety audit scheduled next Tuesday in Genome Valley Wet Lab 2.' },
+    ],
+    policies: [
+      { id: 'pol-vrv-1', title: 'Cleanroom Biosafety & PPE Conduct', category: 'Safety', iconKey: 'safety', isNew: true, updated: '10 Dec 2026', summary: 'Mandatory lab coat, safety eyewear, and no smoking inside wet-lab zones.', pdfName: 'Verve_Biosafety_SOP_2026.pdf', acknowledgedBy: ['VHR1001', 'VRV1001', 'VRV1002'], points: ['Always tap RFID badge when entering BSL-2 zones.'] },
+    ],
+    notifications: [
+      { id: 'n-vrv-1', title: 'ISO-13485 Biosafety Audit next week', time: '2h ago', unread: true },
+    ],
+  },
+};
