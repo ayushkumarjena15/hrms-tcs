@@ -303,7 +303,7 @@ export function clearAuthSession() {
   localStorage.removeItem(ACTIVE_COMPANY_KEY);
 }
 
-async function apiRequest(path, options = {}) {
+export async function apiRequest(path, options = {}) {
   const token = getAuthToken();
   const storedUser = getStoredUser();
   const activeCid = storedUser?.role === 'super_admin' ? getStoredActiveCompanyId() : '';

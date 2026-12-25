@@ -310,3 +310,19 @@ CREATE TABLE IF NOT EXISTS database_audit (
   before_data JSONB,
   after_data JSONB
 );
+
+-- Problems reported to the Super Admin. Times are milliseconds since 1970. screenshot is a small picture as a data URL.
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id SERIAL PRIMARY KEY,
+  company_id TEXT NOT NULL DEFAULT 'cmp-trusent',
+  employee_id TEXT NOT NULL,
+  raised_by TEXT NOT NULL,
+  raised_role TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  screenshot TEXT,
+  status TEXT NOT NULL DEFAULT 'Open',
+  reply TEXT NOT NULL DEFAULT '',
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);

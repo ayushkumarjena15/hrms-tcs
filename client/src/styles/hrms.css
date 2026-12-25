@@ -10709,3 +10709,148 @@ textarea {
     --fit: 0.82;
   }
 }
+
+/* Support tickets */
+.ticket-columns {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ticket-form h3 {
+  margin: 0;
+}
+
+.modal-form .ticket-drop {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px dashed #93c5fd;
+  border-radius: 10px;
+  background: #f8fbff;
+  cursor: pointer;
+}
+
+.ticket-drop:focus-within {
+  outline: 2px solid #1d4ed8;
+}
+
+.ticket-drop small {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.modal-form .ticket-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ticket-shot {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.ticket-shot img {
+  max-width: 100%;
+  max-height: 200px;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+}
+
+.ticket-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.ticket-list {
+  display: grid;
+  gap: 12px;
+}
+
+.ticket-card {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.ticket-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ticket-top > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.ticket-meta {
+  margin: 4px 0 8px;
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.ticket-text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ticket-reply {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f0fdf4;
+}
+
+.ticket-reply .ticket-text {
+  margin: 4px 0 0;
+}
+
+.ticket-answer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.ticket-answer-row {
+  display: flex;
+  gap: 8px;
+}
+
+.modal-form .ticket-answer-row select {
+  width: 160px;
+}
+
+.modal-box.ticket-picture {
+  width: min(1100px, 94vw);
+  max-width: none;
+}
+
+.ticket-picture img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .ticket-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

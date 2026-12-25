@@ -899,6 +899,7 @@ export function createSeedRepository(driver) {
         'punch_state',
         'employee_profiles',
         'contact_verifications',
+        'support_tickets',
         'employees',
         'users',
         'companies',

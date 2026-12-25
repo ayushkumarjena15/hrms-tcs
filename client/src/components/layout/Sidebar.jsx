@@ -10,6 +10,7 @@ import {
   LogOut,
   ShieldCheck,
   Headphones,
+  LifeBuoy,
   Users,
   Settings,
   Crown,
@@ -54,6 +55,7 @@ export default function Sidebar({
           { id: 'helpdesk', label: 'Help Desk', icon: Headphones },
         ]
       : []),
+    { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy, badgeKey: 'supportTickets' },
     ...(isAdmin ? [{ id: 'employees', label: 'Employee Directory', icon: Users }] : []),
     ...(personaKey === 'super_admin' ? [{ id: 'database', label: 'Database', icon: Database }] : []),
     { id: 'settings', label: 'Settings', icon: Settings },

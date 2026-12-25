@@ -30,4 +30,5 @@ export const INDEXES = [
   ['policies_company', 'policies (company_id)'],
   ['notifications_company', 'notifications (company_id)'],
   ['app_settings_company', 'app_settings (company_id)'],
+  ['support_tickets_employee', 'support_tickets (employee_id)'],
 ].map(([name, target]) => `CREATE INDEX IF NOT EXISTS idx_${name} ON ${target}`);

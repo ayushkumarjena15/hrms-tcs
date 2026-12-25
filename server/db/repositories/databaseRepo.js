@@ -14,6 +14,7 @@ const TABLE_RULES = {
     noInsert: 'Logins are created in Employee Directory, so that a password is set.',
   },
   contact_verifications: { hidden: ['code_hash'], noInsert: 'Verified contacts are created when an employee enters the code from the email.' },
+  support_tickets: { hidden: ['screenshot'], noInsert: 'Tickets are raised on the Support Tickets page.' },
   database_audit: { readOnly: true },
 };
 
