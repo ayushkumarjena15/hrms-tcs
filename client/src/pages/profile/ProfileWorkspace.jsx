@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import BirthDatePicker from '../../components/common/BirthDatePicker';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
 import { PICTURE_TYPES, readProfilePhoto } from '../../utils/pictures';
 import { EMPLOYEE_DOCUMENTS } from '../../data/mockHrmsData';
@@ -781,10 +782,9 @@ export default function ProfileWorkspace({
                       <small className="hint">(DD-MM-YYYY as per Aadhaar)</small>
                     </label>
                   </div>
-                  <input
-                    type="text"
+                  <BirthDatePicker
                     value={generalForm.dobDisplay}
-                    onChange={(e) => setGeneralForm({ ...generalForm, dobDisplay: e.target.value })}
+                    onChange={(dobDisplay) => setGeneralForm({ ...generalForm, dobDisplay })}
                   />
                 </div>
 
@@ -1521,11 +1521,10 @@ export default function ProfileWorkspace({
                 onChange={(e) => setFamilyDraft({ ...familyDraft, relation: e.target.value })}
                 required
               />
-              <input
-                type="text"
-                placeholder="DOB (e.g. 12 Aug 1999)"
+              <BirthDatePicker
+                placeholder="Date of birth"
                 value={familyDraft.dob}
-                onChange={(e) => setFamilyDraft({ ...familyDraft, dob: e.target.value })}
+                onChange={(dob) => setFamilyDraft({ ...familyDraft, dob })}
               />
               <input
                 type="text"

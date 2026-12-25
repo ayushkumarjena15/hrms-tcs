@@ -11043,3 +11043,134 @@ textarea {
     display: none;
   }
 }
+
+/* Date of birth: year, then month, then date */
+.dob-picker {
+  position: relative;
+}
+
+.pf-inline-form .dob-picker {
+  flex: 1;
+  min-width: 150px;
+}
+
+.dob-picker input {
+  width: 100%;
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+.dob-icon {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: #1d4ed8;
+  pointer-events: none;
+}
+
+.dob-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: min(290px, 100vw - 48px);
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid #d5dfec;
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(15, 35, 75, 0.18);
+}
+
+.dob-panel button {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dob-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.dob-panel-head button {
+  display: inline-flex;
+  padding: 5px;
+}
+
+.dob-panel-head .dob-clear {
+  margin-left: auto;
+  padding: 3px 8px;
+  font-size: 12px;
+  color: #1d4ed8;
+}
+
+.dob-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.dob-grid.year {
+  max-height: 216px;
+  overflow-y: auto;
+}
+
+.dob-grid.month {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.dob-grid.day {
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.dob-grid button {
+  height: 38px;
+  background: #f8fafc;
+}
+
+.dob-grid.day button {
+  height: 32px;
+}
+
+.dob-panel button:hover:not(:disabled) {
+  background: #dbeafe;
+}
+
+.dob-panel button:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: -2px;
+}
+
+.dob-grid button.selected {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.dob-grid button:disabled {
+  color: #b6c2d2;
+  cursor: not-allowed;
+}
+
+.dob-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* The open calendar must not be cut off by a card that scrolls its table */
+.hrms-card:has(.dob-panel) {
+  overflow: visible;
+}
