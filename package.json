@@ -9,6 +9,7 @@
     "dev:live": "node scripts/dev.mjs --live",
     "connect-supabase": "npm --prefix server run connect-supabase",
     "connect-email": "npm --prefix server run connect-email --",
+    "reset-admin": "npm --prefix server run reset-admin --",
     "server": "npm --prefix server run dev",
     "client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",

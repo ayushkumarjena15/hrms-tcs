@@ -59,6 +59,9 @@ The app closes its tables to Supabase's public API, so the publishable key canno
 4. Deploy. The API does not start without `DATABASE_URL` and `AUTH_SECRET`, or with demo mode on.
 5. The wrong-password limit is counted separately by each running server copy. Add a rate limit for `/api/auth/login` in the Vercel Firewall.
 
+### Lost Super Admin password
+`npm.cmd run reset-admin` makes a new temporary password for the app on this computer. `npm.cmd run reset-admin -- --live` does it for the live site.
+
 ### Email OTP (mobile number and email in Profile)
 Without a mailbox, demo mode shows the code on the screen and sends nothing. To send real emails from Gmail:
 

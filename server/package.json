@@ -13,6 +13,7 @@
     "db:init": "node db/initCli.js",
     "connect-supabase": "node db/connectSupabaseCli.js",
     "create-admin": "node db/createAdminCli.js",
+    "reset-admin": "node db/resetAdminCli.js",
     "connect-email": "node utils/connectEmailCli.js"
   },
   "dependencies": {

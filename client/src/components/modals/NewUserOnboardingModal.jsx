@@ -1,22 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Droplets, LogOut, Mail, PhoneCall, ShieldCheck } from 'lucide-react';
-import ContactVerification from '../../pages/profile/ContactVerification';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const onlyTenDigits = (val) => String(val || '').replace(/\D/g, '').slice(-10);
-const sameEmail = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 /**
  * First-login pop-up for new users to enter Emergency Number, Email, and Blood Group
- * and verify through the existing email OTP flow.
+ * before entering the portal (OTP verification disabled for login).
  */
 export function NewUserOnboardingModal({
   open = false,
   user,
   profile = {},
-  verifiedContact = null,
-  onSendCode,
-  onVerifyCode,
   onSaveProfile,
   onLogout,
 }) {
@@ -31,11 +26,9 @@ export function NewUserOnboardingModal({
     const rawEmergency =
       profile?.emergencyPhone ||
       (profile?.emergencyNumber && profile.emergencyNumber !== 'Not entered' ? profile.emergencyNumber : '') ||
-      verifiedContact?.mobile ||
       '';
     const rawEmail =
       (profile?.personalEmail && profile.personalEmail.includes('@') ? profile.personalEmail : '') ||
-      verifiedContact?.email ||
       user?.email ||
       '';
     const rawBlood =
@@ -47,27 +40,24 @@ export function NewUserOnboardingModal({
     setEmail(rawEmail);
     setBloodGroup(rawBlood);
     setError('');
-  }, [open, user?.employeeId, profile, verifiedContact]);
+  }, [open, user?.employeeId, profile]);
 
   if (!open) return null;
 
   const cleanTen = onlyTenDigits(emergencyDigits);
   const cleanEmail = String(email || '').trim();
-  const isContactVerified =
-    Boolean(verifiedContact) &&
-    verifiedContact.mobile === cleanTen &&
-    sameEmail(verifiedContact.email, cleanEmail);
 
-  const persistOnboardingProfile = async () => {
-    if (!bloodGroup) {
-      setError('Please select your blood group.');
-      return;
-    }
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     if (cleanTen.length !== 10) {
       setError('Please enter a valid 10-digit emergency number.');
       return;
     }
-    if (!cleanEmail) {
+    if (!bloodGroup) {
+      setError('Please select your blood group.');
+      return;
+    }
+    if (!cleanEmail || !cleanEmail.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -106,7 +96,7 @@ export function NewUserOnboardingModal({
             <div>
               <h3 id="new-user-onboarding-title">Complete Your Emergency &amp; Contact Details</h3>
               <p className="muted-xs" style={{ marginTop: 2 }}>
-                Welcome, <strong>{user?.name || 'Employee'}</strong> ({user?.employeeId}) · Verify via OTP to activate your Digital ID &amp; profile.
+                Welcome, <strong>{user?.name || 'Employee'}</strong> ({user?.employeeId}) · Enter your emergency contact, email, and blood group to activate your Digital ID &amp; profile.
               </p>
             </div>
           </div>
@@ -117,7 +107,7 @@ export function NewUserOnboardingModal({
           )}
         </div>
 
-        <div className="modal-form">
+        <form onSubmit={handleSubmit} className="modal-form">
           <div className="form-grid-2">
             <label>
               <span><PhoneCall size={12} style={{ verticalAlign: '-1px' }} /> Emergency Number *</span>
@@ -151,7 +141,7 @@ export function NewUserOnboardingModal({
           </div>
 
           <label>
-            <span><Mail size={12} style={{ verticalAlign: '-1px' }} /> Email Address (for OTP Verification) *</span>
+            <span><Mail size={12} style={{ verticalAlign: '-1px' }} /> Email Address *</span>
             <input
               type="email"
               placeholder="name@company.com"
@@ -161,38 +151,22 @@ export function NewUserOnboardingModal({
             />
           </label>
 
-          <ContactVerification
-            mobile={cleanTen}
-            email={cleanEmail}
-            verifiedContact={verifiedContact}
-            onSendCode={onSendCode}
-            onVerifyCode={onVerifyCode}
-            onVerified={persistOnboardingProfile}
-            contactLabel="Emergency number and email"
-            emailHint="Send a 6-digit OTP to this email to verify and save."
-            sendDisabled={!bloodGroup}
-            sendDisabledNote="Select your blood group first, then send OTP."
-          />
-
           {error && (
             <p className="pf-verify-error" role="alert">
               {error}
             </p>
           )}
 
-          {isContactVerified && (
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={persistOnboardingProfile}
-                disabled={saving || !bloodGroup || cleanTen.length !== 10 || !cleanEmail}
-              >
-                {saving ? 'Saving...' : 'Save & Continue to Portal'}
-              </button>
-            </div>
-          )}
-        </div>
+          <div className="modal-actions">
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={saving}
+            >
+              {saving ? 'Saving...' : 'Save & Continue to Portal'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

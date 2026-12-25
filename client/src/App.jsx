@@ -21,6 +21,7 @@ import {
 import { ALLOWED_ROLE_KEYS, DEMO_USERS, getAllowedRoles, getPersona, isAdminRole } from './data/demoAccounts';
 import { formatJoinDate, resolveJoinDate } from './utils/profileDetails';
 import { useHrmsPortal } from './hooks/useHrmsPortal';
+import { useTickets } from './hooks/useTickets';
 import RoleGovernancePage from './pages/admin/RoleGovernancePage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import LoginView from './pages/auth/LoginView';
@@ -42,6 +43,7 @@ import DatabasePage from './pages/database/DatabasePage';
 import OnboardingPage from './pages/workforce/OnboardingPage';
 import OffboardingPage from './pages/workforce/OffboardingPage';
 import { ReportsAndSettingsView } from './pages/workspace/ReportsAndSettingsPage';
+import TicketsPage from './pages/workspace/TicketsPage';
 import { HelpDeskView, RequestsView } from './pages/workspace/RequestsAndHelpdeskPage';
 
 const SUPER_ADMIN_HIDDEN_MENUS = new Set([
@@ -57,6 +59,10 @@ const SUPER_ADMIN_HIDDEN_MENUS = new Set([
 
 export default function App() {
   const portal = useHrmsPortal();
+  const support = useTickets(
+    Boolean(portal.authUser) && !portal.isHydrating && !portal.authUser?.mustChangePassword,
+    portal.authUser?.id
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -141,9 +147,14 @@ export default function App() {
   const hasSavedBloodGroup = Boolean(
     portal.profile.bloodGroup && portal.profile.bloodGroup !== 'Not entered'
   );
+  const hasSavedEmail = Boolean(
+    portal.profile.personalEmail &&
+    portal.profile.personalEmail !== 'Not entered' &&
+    portal.profile.personalEmail.includes('@')
+  );
   const needsNewUserVerification =
     !isPreseededDemoUser &&
-    (!portal.verifiedContact?.verifiedAt || !hasSavedEmergency || !hasSavedBloodGroup);
+    (!hasSavedEmergency || !hasSavedBloodGroup || !hasSavedEmail);
 
   const currentProfile = portal.profile;
   const personalDocuments = getPersonalDocuments(currentProfile);
@@ -155,6 +166,8 @@ export default function App() {
     pendingLeaves: portal.leaveRequests.filter((l) => l.status === 'Pending').length,
     pendingExpenses: portal.reimbursements.filter((r) => r.status === 'Pending').length,
     openTickets: portal.hrRequests.filter((r) => r.status !== 'Resolved').length,
+    supportTickets:
+      portal.authUser.role === 'super_admin' ? support.tickets.filter((t) => t.status !== 'Resolved').length : 0,
   };
 
   const renderEmployeeDashboard = () => (
@@ -437,6 +450,20 @@ export default function App() {
           />
         );
 
+      case 'tickets':
+        return (
+          <TicketsPage
+            isSuperAdmin={portal.authUser.role === 'super_admin'}
+            tickets={support.tickets}
+            error={support.error}
+            onRefresh={support.refresh}
+            onRaise={support.raise}
+            onUpdate={support.update}
+            onLoadScreenshot={support.loadScreenshot}
+            onShowToast={portal.showToast}
+          />
+        );
+
       case 'employees':
         return (
           <EmployeeDirectoryView
@@ -689,9 +716,6 @@ export default function App() {
         open={needsNewUserVerification}
         user={portal.authUser}
         profile={currentProfile}
-        verifiedContact={portal.verifiedContact}
-        onSendCode={portal.sendContactCode}
-        onVerifyCode={portal.verifyContactCode}
         onSaveProfile={(data) => portal.saveProfile({ ...currentProfile, ...data })}
         onLogout={portal.logout}
       />
