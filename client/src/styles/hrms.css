@@ -11194,3 +11194,23 @@ textarea {
   color: var(--text-muted);
   text-align: center;
 }
+
+/* "Do you want to save your changes?" stays above every other popup */
+.unsaved-backdrop {
+  z-index: 210;
+}
+
+.unsaved-backdrop p {
+  margin: 8px 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.unsaved-backdrop .modal-actions {
+  flex-wrap: wrap;
+}
+
+.unsaved-discard {
+  color: #b91c1c;
+}

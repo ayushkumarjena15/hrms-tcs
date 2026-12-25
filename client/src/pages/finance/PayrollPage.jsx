@@ -11,6 +11,7 @@ import {
 } from '../../utils/payrollTax';
 import { DeclarationForm, SalaryForm } from './PayrollForms';
 import { PayslipSheet, TaxSlipSheet, YearSheet, rupees } from './PayrollSheets';
+import { leaveSafely } from '../../utils/unsavedChanges';
 
 const TABS = [
   { id: 'tax-slip', label: 'Tax Slip', icon: FileSpreadsheet },
@@ -152,7 +153,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
         {canManage && (
           <label>
             Employee
-            <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+            <select value={employeeId} onChange={({ target }) => { const { value } = target; leaveSafely(() => setEmployeeId(value)); }}>
               {employees.map((e) => (
                 <option key={e.id} value={e.id}>{e.name} ({e.id})</option>
               ))}
@@ -161,7 +162,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
         )}
         <label>
           Tax year
-          <select value={taxYear} onChange={(e) => setTaxYear(Number(e.target.value))}>
+          <select value={taxYear} onChange={({ target }) => { const { value } = target; leaveSafely(() => setTaxYear(Number(value))); }}>
             {TAX_YEARS.map((y) => (
               <option key={y} value={y}>April {y} – March {y + 1}</option>
             ))}

@@ -1,4 +1,5 @@
 import { DEMO_MODE } from '../config';
+import { reportSave } from '../utils/unsavedChanges';
 import { DEMO_USERS } from '../data/demoAccounts';
 import {
   ANNOUNCEMENTS,
@@ -303,7 +304,24 @@ export function clearAuthSession() {
   localStorage.removeItem(ACTIVE_COMPANY_KEY);
 }
 
-export async function apiRequest(path, options = {}) {
+/** Sends a request, and tells the unsaved-changes check how each save ended. */
+export async function reportsSave(method = 'GET', send) {
+  if (method === 'GET') return send();
+  reportSave('saving');
+  try {
+    const result = await send();
+    reportSave('saved');
+    return result;
+  } catch (err) {
+    // Without a server, demo mode saves in the browser instead.
+    reportSave(err.isNetworkError ? 'saved' : 'failed');
+    throw err;
+  }
+}
+
+export const apiRequest = (path, options = {}) => reportsSave(options.method, () => sendRequest(path, options));
+
+async function sendRequest(path, options) {
   const token = getAuthToken();
   const storedUser = getStoredUser();
   const activeCid = storedUser?.role === 'super_admin' ? getStoredActiveCompanyId() : '';

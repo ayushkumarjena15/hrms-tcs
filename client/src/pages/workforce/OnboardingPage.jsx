@@ -226,7 +226,7 @@ export default function OnboardingPage({
                   {activeRecord.mailDraftSent ? 'Mail Draft Triggered' : 'Draft Pending'}
                 </span>
               </div>
-              <div className="onb-mail-box">
+              <div className="onb-mail-box" data-unsaved="Document Upload Welcome Mail">
                 <input
                   type="text"
                   value={mailSubjectDraft || activeRecord.mailSubject}
@@ -242,6 +242,7 @@ export default function OnboardingPage({
                   <button
                     type="button"
                     className="btn-primary btn-xs-pad"
+                    data-save
                     onClick={() =>
                       onUpdateOnboarding?.(activeRecord.id, {
                         mailDraftSent: true,

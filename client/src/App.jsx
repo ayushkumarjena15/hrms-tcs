@@ -43,6 +43,7 @@ import { getPersonalDocuments } from './utils/profileDetails';
 import DatabasePage from './pages/database/DatabasePage';
 import OnboardingPage from './pages/workforce/OnboardingPage';
 import OffboardingPage from './pages/workforce/OffboardingPage';
+import UnsavedChangesDialog from './components/common/UnsavedChangesDialog';
 import { ReportsAndSettingsView } from './pages/workspace/ReportsAndSettingsPage';
 import TicketsPage from './pages/workspace/TicketsPage';
 import { HelpDeskView, RequestsView } from './pages/workspace/RequestsAndHelpdeskPage';
@@ -559,6 +560,8 @@ export default function App() {
         return (
           <ReportsAndSettingsView
             mode="settings"
+            notificationPrefs={currentProfile.notificationPrefs}
+            onSaveNotificationPrefs={(notificationPrefs) => portal.saveProfile({ ...currentProfile, notificationPrefs })}
             dbStatus={portal.dbStatus}
             onResetDb={resetData}
             authUser={portal.authUser}
@@ -744,6 +747,8 @@ export default function App() {
       {showTutorial && (
         <Tutorial role={portal.persona} name={portal.authUser.name} onOpenPage={portal.selectMenu} onClose={closeTutorial} />
       )}
+
+      <UnsavedChangesDialog onShowToast={portal.showToast} />
 
       {portal.toast && (
         <div className="hrms-toast">

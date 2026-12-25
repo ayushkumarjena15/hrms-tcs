@@ -56,7 +56,7 @@ export default function SetPasswordView({ user, onChangePassword, onLogout }) {
               <span>{error}</span>
             </div>
           )}
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form className="auth-form" data-untracked onSubmit={handleSubmit}>
             {field('currentPassword', 'Temporary password from HR', 'current-password')}
             {field('newPassword', 'New password', 'new-password')}
             {field('confirmPassword', 'Confirm new password', 'new-password')}

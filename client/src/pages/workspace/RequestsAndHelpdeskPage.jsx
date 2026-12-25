@@ -299,7 +299,7 @@ export function HelpDeskView({
             ))}
           </div>
 
-          <form className="chatbot-input-bar" onSubmit={handleSend}>
+          <form className="chatbot-input-bar" data-untracked onSubmit={handleSend}>
             <input
               type="text"
               placeholder='Ask a question or give a command (e.g. "Check leave balance" or "Create laptop issue ticket")...'

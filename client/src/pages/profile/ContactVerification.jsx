@@ -74,7 +74,7 @@ export default function ContactVerification({
   // After a change to the number or email, the old code no longer belongs to what is on the screen.
   const waitingForCode = matches(sent);
   return (
-    <div className="pf-verify">
+    <div className="pf-verify" data-untracked>
       <Mail size={18} />
       <div className="pf-verify-body">
         <strong>{waitingForCode ? `Enter the 6-digit code ${sent.testCode ? 'for' : 'sent to'} ${sent.email}` : `${contactLabel} are not verified`}</strong>

@@ -28,6 +28,7 @@ import {
   getPersonalDocuments,
   inferDocumentFileType,
 } from '../../utils/profileDetails';
+import { noteSaving } from '../../utils/unsavedChanges';
 import ContactVerification from './ContactVerification';
 import ProfileProgress from './ProfileProgress';
 
@@ -273,7 +274,7 @@ export function DocumentsSectionPanel({
                     <X size={16} />
                   </button>
                 </div>
-                <form onSubmit={handleUploadSubmit} className="modal-form">
+                <form onSubmit={handleUploadSubmit} className="modal-form" data-changed>
                   <div className="pf-upload-file-chip">
                     <span className={`pf-file-badge ${pendingUpload.fileType.toLowerCase()}`}>
                       {pendingUpload.fileType}
@@ -448,6 +449,7 @@ export default function ProfileWorkspace({
     setFamilyList(persona.family || []);
   }, [savedDetails]);
 
+  const profileCardRef = useRef(null);
   const photoInputRef = useRef(null);
   const handlePhotoPicked = async (e) => {
     const file = e.target.files?.[0];
@@ -638,7 +640,7 @@ export default function ProfileWorkspace({
 
       {/* SECTION 1: MY PROFILE (General | Communication | Education Details) */}
       {sectionTab === 'profile' && (
-        <div className="hrms-card pf-panel-card">
+        <div className="hrms-card pf-panel-card" data-unsaved="My Profile" ref={profileCardRef}>
           <div className="pf-top-header">
             <div>
               <h3 className="pf-page-title">My Profile</h3>
@@ -650,6 +652,7 @@ export default function ProfileWorkspace({
             <button
               type="button"
               className="btn-primary btn-sm-pad"
+              data-save
               onClick={handleSaveProfileSection}
             >
               <Save size={14} /> Save
@@ -760,7 +763,10 @@ export default function ProfileWorkspace({
                   verifiedContact={verifiedContact}
                   onSendCode={onSendContactCode}
                   onVerifyCode={onVerifyContactCode}
-                  onVerified={handleSaveProfileSection}
+                  onVerified={() => {
+                    noteSaving(profileCardRef.current);
+                    return handleSaveProfileSection();
+                  }}
                 />
 
                 <div className="pf-field">

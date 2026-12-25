@@ -19,6 +19,7 @@ import {
 import { HolidayIcon } from '../../components/layout/BrandAssets';
 import { holidayType, holidayWeekday, isPastHoliday } from '../../utils/holidays';
 import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
+import { leaveSafely } from '../../utils/unsavedChanges';
 
 export default function LeaveTrackerPage({
   activeSub = '',
@@ -524,7 +525,10 @@ export default function LeaveTrackerPage({
                 <select
                   aria-label="Select leave category from dropdown"
                   value={selectedRuleId}
-                  onChange={(e) => setSelectedRuleId(e.target.value)}
+                  onChange={({ target }) => {
+                    const { value } = target;
+                    leaveSafely(() => setSelectedRuleId(value));
+                  }}
                   className="city-select"
                 >
                   {leaveRules.map((r) => (

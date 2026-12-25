@@ -1,4 +1,4 @@
-import { API_BASE, clearAuthSession, getAuthToken } from './hrmsApi';
+import { API_BASE, clearAuthSession, getAuthToken, reportsSave } from './hrmsApi';
 
 // Kept in memory only: reloading the page or signing out locks the database again.
 let databaseKey = '';
@@ -8,7 +8,9 @@ export function lockDatabase() {
   databaseKey = '';
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+const request = (path, options = {}) => reportsSave(options.method, () => sendRequest(path, options));
+
+async function sendRequest(path, { method = 'GET', body }) {
   let res;
   try {
     res = await fetch(`${API_BASE}/database${path}`, {

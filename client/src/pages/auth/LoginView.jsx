@@ -100,7 +100,7 @@ export default function LoginView({ onLogin, onDemoLogin, onRegister }) {
 
           {mode === 'login' ? (
             <>
-              <form className="auth-form" onSubmit={handleLoginSubmit}>
+              <form className="auth-form" data-untracked onSubmit={handleLoginSubmit}>
                 <label>
                   Employee code
                   <input
@@ -159,7 +159,7 @@ export default function LoginView({ onLogin, onDemoLogin, onRegister }) {
             </>
           ) : (
             <>
-              <form className="auth-form" onSubmit={handleRegisterSubmit}>
+              <form className="auth-form" data-untracked onSubmit={handleRegisterSubmit}>
                 <label>
                   Full name
                   <input

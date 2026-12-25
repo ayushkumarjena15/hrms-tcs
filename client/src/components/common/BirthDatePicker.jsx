@@ -19,6 +19,13 @@ export default function BirthDatePicker({ value = '', onChange, placeholder = 'S
   const savedYmd = parseDateToYmd(value);
   const [savedYear, savedMonth] = savedYmd ? savedYmd.split('-').map(Number) : [];
 
+  const pick = (date) => {
+    onChange(date);
+    // A picked date counts as a change by the person, like typing does.
+    inputRef.current.dispatchEvent(new Event('input', { bubbles: true }));
+    close();
+  };
+
   const close = () => {
     setStep(null);
     inputRef.current?.focus();
@@ -99,8 +106,7 @@ export default function BirthDatePicker({ value = '', onChange, placeholder = 'S
             selected: ymd === savedYmd,
             disabled: ymd > todayYmd,
             onPick: () => {
-              onChange(ymd.split('-').reverse().join('-'));
-              close();
+              pick(ymd.split('-').reverse().join('-'));
             },
           });
           return i === 0 && leadingEmpty
@@ -126,6 +132,7 @@ export default function BirthDatePicker({ value = '', onChange, placeholder = 'S
         aria-expanded={Boolean(step)}
         placeholder={placeholder}
         value={value}
+        onChange={(e) => onChange(e.target.value)}
         onClick={() => setStep(step ? null : 'year')}
         onKeyDown={(e) => {
           if (['Enter', ' ', 'ArrowDown'].includes(e.key)) {
@@ -150,8 +157,7 @@ export default function BirthDatePicker({ value = '', onChange, placeholder = 'S
                 type="button"
                 className="dob-clear"
                 onClick={() => {
-                  onChange('');
-                  close();
+                  pick('');
                 }}
               >
                 Clear

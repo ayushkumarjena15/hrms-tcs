@@ -9,6 +9,7 @@ import {
 import { lockDatabase } from '../api/databaseApi';
 import { sortHolidays } from '../utils/holidays';
 import { getDeviceLocation } from '../utils/location';
+import { leaveSafely } from '../utils/unsavedChanges';
 import { DEMO_MODE } from '../config';
 import { isAdminRole, isApproverRole, sanitizeRole } from '../data/demoAccounts';
 import {
@@ -225,6 +226,11 @@ export function useHrmsPortal() {
       setActiveSub(subId);
     },
     [persona]
+  );
+
+  const openPage = useCallback(
+    (menuId, subId) => leaveSafely(() => selectMenu(menuId, subId)),
+    [selectMenu]
   );
 
   const openAccount = async (res) => {
@@ -754,15 +760,15 @@ export function useHrmsPortal() {
     activeCompanyId,
     canSwitchCompany,
     isSwitchingCompany,
-    switchCompany: safe(switchCompany),
+    switchCompany: (companyId) => leaveSafely(() => safe(switchCompany)(companyId)),
     createCompany: safe(createCompany),
     updateCompany: safe(updateCompany),
     activeMenu,
     activeSub,
-    selectMenu,
+    selectMenu: openPage,
     login,
     register,
-    logout,
+    logout: () => leaveSafely(logout),
     changePassword,
     finishTutorial: safe(finishTutorial),
     users,

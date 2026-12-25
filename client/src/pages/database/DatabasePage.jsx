@@ -26,7 +26,7 @@ function UnlockForm({ onUnlocked }) {
   };
 
   return (
-    <form className="hrms-card db-unlock" onSubmit={handleSubmit}>
+    <form className="hrms-card db-unlock" data-untracked onSubmit={handleSubmit}>
       <Lock size={26} className="txt-blue" />
       <h3>Enter your password to open the database</h3>
       <p className="muted-sm">This area holds all company data. It locks again after 30 minutes.</p>

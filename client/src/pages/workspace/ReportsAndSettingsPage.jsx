@@ -105,7 +105,7 @@ export function ReportsAndSettingsView({
               <li><code>CRUD /api/policies</code> — Policies, PDFs & acknowledgements</li>
             </ul>
           </div>
-          <div className="hrms-card">
+          <div className="hrms-card" data-unsaved="Notification Preferences">
             <div className="card-head"><h3>Notification Preferences</h3></div>
             <div className="pref-list">
               <label className="pref-row">
@@ -136,6 +136,7 @@ export function ReportsAndSettingsView({
             <button
               type="button"
               className="btn-primary"
+              data-save
               style={{ marginTop: 14 }}
               onClick={() => {
                 if (onSaveNotificationPrefs) {
