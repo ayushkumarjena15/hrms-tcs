@@ -18,7 +18,7 @@ import {
   RaiseRequestModal,
   TemporaryPasswordModal,
 } from './components/modals';
-import { ALLOWED_ROLE_KEYS, DEMO_USERS, getAllowedRoles, getPersona, isAdminRole } from './data/demoAccounts';
+import { DEMO_USERS, getAllowedRoles, getPersona, isAdminRole } from './data/demoAccounts';
 import { formatJoinDate, resolveJoinDate } from './utils/profileDetails';
 import { useHrmsPortal } from './hooks/useHrmsPortal';
 import { useTickets } from './hooks/useTickets';
@@ -584,8 +584,6 @@ export default function App() {
           canSwitchCompany={portal.canSwitchCompany}
           onSwitchCompany={portal.switchCompany}
           isSwitchingCompany={portal.isSwitchingCompany}
-          allowedRoles={portal.demoMode ? ALLOWED_ROLE_KEYS : allowedRoles}
-          onSwitchPersona={portal.demoMode ? portal.switchDemoAccount : portal.switchPersona}
           onToggleSidebar={() => {
             if (window.innerWidth <= 960) {
               setMobileMenuOpen((v) => !v);

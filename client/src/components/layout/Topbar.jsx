@@ -11,7 +11,6 @@ import {
   Shield,
   Network,
   LogOut,
-  Crown,
   Building2,
 } from 'lucide-react';
 import { isAdminRole, ROLE_META } from '../../data/demoAccounts';
@@ -21,14 +20,12 @@ export default function Topbar({
   persona,
   personaKey,
   activeMenu,
-  allowedRoles,
   companies = [],
   activeCompany,
   activeCompanyId,
   canSwitchCompany = false,
   onSwitchCompany,
   isSwitchingCompany = false,
-  onSwitchPersona,
   onToggleSidebar,
   onOpenSearch,
   notifications = [],
@@ -101,7 +98,7 @@ export default function Topbar({
           </div>
         ) : null}
 
-        {/* Org Chart Option beside Role Switcher */}
+        {/* Org Chart */}
         <button
           type="button"
           className={`org-chart-nav-btn ${activeMenu === 'org-chart' ? 'active' : ''} ${
@@ -113,23 +110,6 @@ export default function Topbar({
           <Network size={14} />
           <span>Org Chart</span>
         </button>
-
-        {/* Role view: a person can open their own role and the ones below it. In demo mode this opens the demo account of any role. */}
-        {allowedRoles.length > 1 && (
-        <div className="role-toggle-pill role-dropdown-pill" role="group" aria-label="Switch Role View">
-          <Crown size={13} className={isAdmin ? 'txt-amber' : 'txt-blue'} style={{ marginLeft: 6 }} />
-          <select
-            aria-label="Active Role Workspace"
-            className="role-pill-select"
-            value={personaKey}
-            onChange={(e) => onSwitchPersona(e.target.value)}
-          >
-            {allowedRoles.map((role) => (
-              <option key={role} value={role}>{ROLE_META[role].label}</option>
-            ))}
-          </select>
-        </div>
-        )}
 
         {/* Notifications */}
         <div className="dropdown-wrap" ref={notifRef}>
@@ -251,25 +231,6 @@ export default function Topbar({
                       <Building2 size={14} /> {cmp.shortName || cmp.name}
                     </button>
                   ))}
-                </>
-              )}
-              {allowedRoles.length > 1 && (
-                <>
-              <div className="dropdown-divider" />
-              <div className="dropdown-section-label">Quick Switch Role</div>
-              {allowedRoles.map((role) => ROLE_META[role]).map((rm) => (
-                <button
-                  key={rm.key}
-                  type="button"
-                  className={`dropdown-action ${personaKey === rm.key ? 'selected' : ''}`}
-                  onClick={() => {
-                    onSwitchPersona(rm.key);
-                    setProfileOpen(false);
-                  }}
-                >
-                  {rm.label}
-                </button>
-              ))}
                 </>
               )}
               <div className="dropdown-divider" />

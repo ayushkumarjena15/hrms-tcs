@@ -10,7 +10,7 @@ import { lockDatabase } from '../api/databaseApi';
 import { sortHolidays } from '../utils/holidays';
 import { getDeviceLocation } from '../utils/location';
 import { DEMO_MODE } from '../config';
-import { getAllowedRoles, isAdminRole, isApproverRole, sanitizeRole } from '../data/demoAccounts';
+import { isAdminRole, isApproverRole, sanitizeRole } from '../data/demoAccounts';
 import {
   ANNOUNCEMENTS,
   CELEBRATIONS,
@@ -225,29 +225,6 @@ export function useHrmsPortal() {
     [persona]
   );
 
-  const switchPersona = useCallback(
-    (nextPersona) => {
-      const safePersona = sanitizeRole(nextPersona);
-      if (!getAllowedRoles(authUser?.role).includes(safePersona)) return;
-      setPersona(safePersona);
-      setActiveSub('');
-      if (safePersona === 'super_admin' && SUPER_ADMIN_HIDDEN_MENUS.has(activeMenu)) {
-        setActiveMenu('home');
-      } else if (safePersona === 'employee' && activeMenu === 'onboarding') {
-        setActiveMenu('home');
-      } else if (
-        ['super_admin', 'hr_admin', 'manager'].includes(safePersona) &&
-        activeMenu === 'role-workspace'
-      ) {
-        setActiveMenu('role-workspace');
-      } else {
-        setActiveMenu('home');
-      }
-      showToast(`Switched workspace view to ${safePersona.replace('_', ' ').toUpperCase()}`, 'info');
-    },
-    [activeMenu, authUser, showToast]
-  );
-
   const openAccount = async (res) => {
     lockDatabase();
     closeModal();
@@ -263,7 +240,6 @@ export function useHrmsPortal() {
 
   const login = async (credentials) => openAccount(await hrmsApi.login(credentials));
   const demoLogin = async (role) => openAccount(await hrmsApi.demoLogin(role));
-  const switchDemoAccount = (role) => demoLogin(role).catch((err) => showToast(err.message, 'info'));
 
   const register = async (form) => {
     const res = await hrmsApi.register(form);
@@ -776,7 +752,6 @@ export function useHrmsPortal() {
     activeMenu,
     activeSub,
     selectMenu,
-    switchPersona,
     login,
     register,
     logout,
@@ -793,7 +768,6 @@ export function useHrmsPortal() {
     verifyContactCode,
     demoMode,
     demoLogin,
-    switchDemoAccount,
     issueLogin: safe(issueLogin),
     setLoginActive: safe(setLoginActive),
     saveProfile: safe(saveProfile),
