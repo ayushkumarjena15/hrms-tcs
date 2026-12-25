@@ -970,7 +970,7 @@ export function createSeedRepository(driver) {
         own
       ),
       driver.all(
-        `SELECT punch_date, action, event_time, is_proxy, proxy_by_name FROM punch_logs
+        `SELECT punch_date, action, event_time, work_location, latitude, longitude, is_proxy, proxy_by_name FROM punch_logs
          WHERE employee_id = $1 AND punch_date >= $2 ORDER BY punch_date ASC, id ASC`,
         [user.employeeId, getTodayDateKey(-ATTENDANCE_HISTORY_DAYS)]
       ),

@@ -4,7 +4,6 @@ import {
   CalendarCheck2,
   CalendarDays,
   CheckCircle2,
-  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -17,16 +16,17 @@ import {
 } from 'lucide-react';
 import { RocketWorkspaceArt } from '../../components/layout/BrandAssets';
 import { ProxyAttendancePanel } from '../../components/attendance/ProxyAttendancePanel';
+import AttendanceMonthLog from '../../components/attendance/AttendanceMonthLog';
 import PunchPlace from '../../components/attendance/PunchPlace';
+import WeeklyHoursCard from '../../components/attendance/WeeklyHoursCard';
 import { isAdminRole, isApproverRole } from '../../data/demoAccounts';
 import {
-  ATTENDANCE_LOG_ROWS,
   COMPANY,
-  OCTOBER_2026_DAYS,
-  WEEKLY_ATTENDANCE_BARS,
 } from '../../data/mockHrmsData';
+import { useNow } from '../../hooks/useNow';
 import {
   buildAttendanceMonth,
+  buildAttendanceWeek,
   formatMonthKey,
   getTodayYmd,
   LEAVE_TYPE_META,
@@ -36,12 +36,6 @@ import {
 
 const MIN_CAL_MONTH = '2026-08';
 const MAX_CAL_MONTH = '2027-12';
-
-const ALL_CITIES = ['Gurugram', 'Bengaluru', 'Mumbai'];
-
-function toOctIsoDate(day) {
-  return `2026-10-${String(day).padStart(2, '0')}`;
-}
 
 function formatShortIsoDate(isoDate) {
   if (!isoDate) return '';
@@ -111,23 +105,7 @@ export default function AttendancePage({
   const dailyLimitReached = punchState?.dailyLimitReached ?? (hasPunchedInToday && hasPunchedOutToday);
 
   const [tab, setTab] = useState(activeSub === 'view-all' ? 'view-all' : 'overview');
-  const [statusFilter, setStatusFilter] = useState('All');
-
-  // View All & Multi-City / Multiple Check-In State
-  const [cityMode, setCityMode] = useState('multiple');
-  const [oneCity, setOneCity] = useState('Gurugram');
-  const [selectedCities, setSelectedCities] = useState(['Gurugram', 'Bengaluru', 'Mumbai']);
-  const [selectedRowIds, setSelectedRowIds] = useState([]);
-  const [checkedPunches, setCheckedPunches] = useState(() => {
-    const map = {};
-    ATTENDANCE_LOG_ROWS.forEach((r) => {
-      (r.multipleCheckIns || []).forEach((mc) => {
-        map[mc.id] = Boolean(mc.verified);
-      });
-    });
-    return map;
-  });
-  const now = new Date();
+  const now = useNow();
   const currentMonthKey = formatMonthKey(now.getFullYear(), now.getMonth());
   const todayYmd = getTodayYmd(now);
   const [calMonthKey, setCalMonthKey] = useState(() => formatMonthKey(new Date().getFullYear(), new Date().getMonth()));
@@ -138,20 +116,29 @@ export default function AttendancePage({
     setCalendarScope(isApprover ? 'team' : 'personal');
   }, [isApprover]);
 
-  const fullCalendar = buildAttendanceMonth({
-    monthKey: calMonthKey,
+  const calendarOptions = {
     todayYmd,
     holidays,
     cityScope: personaCity || company.location || '',
     leaveRequests,
     currentEmployeeId,
     personaName,
-    includeAllTeam: isApprover && calendarScope === 'team',
     punchLogs,
     attendanceDays,
     punchState,
     regularizations,
-  });
+    nowMinutes: now.getHours() * 60 + now.getMinutes(),
+  };
+  const includeAllTeam = isApprover && calendarScope === 'team';
+  const fullCalendar = buildAttendanceMonth({ ...calendarOptions, monthKey: calMonthKey, includeAllTeam });
+
+  // The person's own attendance, also when the calendar above shows the team's leave.
+  const myMonth = includeAllTeam ? buildAttendanceMonth({ ...calendarOptions, monthKey: calMonthKey }) : fullCalendar;
+  const myWeek = buildAttendanceWeek(calendarOptions);
+  const myToday = myWeek.find((d) => d.isToday);
+  const [logMonthKey, setLogMonthKey] = useState(currentMonthKey);
+  const logMonth = buildAttendanceMonth({ ...calendarOptions, monthKey: logMonthKey });
+  const logDays = logMonth.days.filter((d) => !d.isFuture).reverse();
 
   const selectedCalDay =
     fullCalendar.days.find((d) => d.day === Math.min(selectedCalDayNum, fullCalendar.meta.daysCount)) ||
@@ -163,20 +150,7 @@ export default function AttendancePage({
     if (nextKey === currentMonthKey) {
       setSelectedCalDayNum(now.getDate());
     } else {
-      const preview = buildAttendanceMonth({
-        monthKey: nextKey,
-        todayYmd,
-        holidays,
-        cityScope: personaCity || company.location || '',
-        leaveRequests,
-        currentEmployeeId,
-        personaName,
-        includeAllTeam: isApprover && calendarScope === 'team',
-        punchLogs,
-        attendanceDays,
-        punchState,
-        regularizations,
-      });
+      const preview = buildAttendanceMonth({ ...calendarOptions, monthKey: nextKey, includeAllTeam });
       const highlight = preview.days.find((d) => d.status.startsWith('leave-') || d.status === 'holiday');
       setSelectedCalDayNum(highlight?.day || 1);
     }
@@ -184,11 +158,11 @@ export default function AttendancePage({
 
   // Regularization form state
   const [regMode, setRegMode] = useState('single');
-  const [singleDate, setSingleDate] = useState('2026-10-26');
-  const [multiDateInput, setMultiDateInput] = useState('2026-10-21');
-  const [multiDates, setMultiDates] = useState(['2026-10-21', '2026-10-26']);
-  const [intervalFrom, setIntervalFrom] = useState('2026-10-26');
-  const [intervalTo, setIntervalTo] = useState('2026-10-28');
+  const [singleDate, setSingleDate] = useState(todayYmd);
+  const [multiDateInput, setMultiDateInput] = useState(todayYmd);
+  const [multiDates, setMultiDates] = useState([]);
+  const [intervalFrom, setIntervalFrom] = useState(todayYmd);
+  const [intervalTo, setIntervalTo] = useState(todayYmd);
   const [session, setSession] = useState('Full Day (10:00 AM - 06:00 PM)');
   const [reason, setReason] = useState('');
   const [commandInput, setCommandInput] = useState('');
@@ -196,36 +170,6 @@ export default function AttendancePage({
   useEffect(() => {
     if (activeSub === 'view-all') setTab('view-all');
   }, [activeSub]);
-
-  const toggleMultiCity = (city) => {
-    setSelectedCities((prev) =>
-      prev.includes(city) ? (prev.length > 1 ? prev.filter((c) => c !== city) : prev) : [...prev, city]
-    );
-  };
-
-  const filteredLogs = ATTENDANCE_LOG_ROWS.filter((row) => {
-    const matchStatus = statusFilter === 'All' || row.status === statusFilter;
-    const matchCity =
-      row.city === 'All Cities' ||
-      (cityMode === 'one' ? row.city === oneCity : selectedCities.includes(row.city));
-    return matchStatus && matchCity;
-  });
-
-  const allVisibleSelected =
-    filteredLogs.length > 0 && filteredLogs.every((row) => selectedRowIds.includes(row.id));
-
-  const toggleSelectAllTab = () => {
-    if (allVisibleSelected) setSelectedRowIds([]);
-    else setSelectedRowIds(filteredLogs.map((r) => r.id));
-  };
-
-  const toggleRowSelect = (id) => {
-    setSelectedRowIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const toggleCheckInBox = (mcId) => {
-    setCheckedPunches((prev) => ({ ...prev, [mcId]: !prev[mcId] }));
-  };
 
   const handleAddMultiDate = () => {
     if (multiDateInput && !multiDates.includes(multiDateInput)) {
@@ -277,15 +221,6 @@ export default function AttendancePage({
     setCommandInput('');
   };
 
-  const pendingByDate = {};
-  regularizations.forEach((item) => {
-    (item.dates || []).forEach((d) => {
-      pendingByDate[d] = item;
-    });
-  });
-
-  const octEntries = Object.entries(OCTOBER_2026_DAYS).slice(0, 14);
-
   return (
     <div className="module-page">
       <div className="module-header">
@@ -336,7 +271,7 @@ export default function AttendancePage({
                 </div>
                 <div>
                   <span>Total Working Hours</span>
-                  <strong>{punchState.totalHours || '06h 14m'}</strong>
+                  <strong>{myToday.hours}</strong>
                 </div>
               </div>
               <div className="dark-pill-bar">
@@ -444,26 +379,7 @@ export default function AttendancePage({
 
           {/* Crisp Weekly Work Hours Bar Chart + Punch Trail */}
           <div className="two-col-grid">
-            <div className="hrms-card">
-              <div className="card-head">
-                <h3>Weekly Work Hours</h3>
-                <span className="pill-blue-soft">Target: 9h / day</span>
-              </div>
-              <div className="bar-chart-wrap">
-                {WEEKLY_ATTENDANCE_BARS.map((bar) => (
-                  <div key={bar.day} className="bar-col">
-                    <div className="bar-val">{bar.hours}h</div>
-                    <div className="bar-track">
-                      <div
-                        className={`bar-fill ${bar.status === 'Late' ? 'bar-amber' : 'bar-green'}`}
-                        style={{ height: `${Math.min(100, (bar.hours / 10) * 100)}%` }}
-                      />
-                    </div>
-                    <div className="bar-lbl">{bar.day}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <WeeklyHoursCard days={myWeek} />
 
             <div className="hrms-card">
               <div className="card-head">
@@ -549,8 +465,29 @@ export default function AttendancePage({
             <div className="hrms-card">
               <div className="card-head reg-card-head">
                 <div>
-                  <h3>October 2026 Attendance Logs</h3>
-                  <p className="muted-sm">Click any row below to pick dates behind Status</p>
+                  <h3>{logMonth.meta.label} Attendance Logs</h3>
+                  <p className="muted-sm">Press Pick on a day to add it to the request</p>
+                </div>
+                <div className="cal-pill-nav">
+                  <button
+                    type="button"
+                    className="cal-nav-btn"
+                    onClick={() => setLogMonthKey(shiftMonthKey(logMonthKey, -1))}
+                    disabled={logMonthKey <= MIN_CAL_MONTH}
+                    aria-label="Previous month of logs"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span className="cal-pill-label">{logMonth.meta.shortLabel}</span>
+                  <button
+                    type="button"
+                    className="cal-nav-btn"
+                    onClick={() => setLogMonthKey(shiftMonthKey(logMonthKey, 1))}
+                    disabled={logMonthKey >= currentMonthKey}
+                    aria-label="Next month of logs"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
                 </div>
                 <div className="tab-pills reg-mode-pills">
                   {attendanceConfig.allowSingle && (
@@ -583,7 +520,7 @@ export default function AttendancePage({
                 </div>
               </div>
 
-              <div className="reg-table-wrap">
+              <div className="reg-table-wrap att-log-scroll">
                 <table className="hrms-table">
                   <thead>
                     <tr>
@@ -596,26 +533,25 @@ export default function AttendancePage({
                     </tr>
                   </thead>
                   <tbody>
-                    {octEntries.map(([day, info]) => {
-                      const iso = toOctIsoDate(day);
-                      const pending = pendingByDate[iso];
+                    {logDays.map((d) => {
+                      const iso = d.ymd;
+                      const requested = d.regularization && d.regularization.status !== 'Rejected' ? d.regularization : null;
                       const selected =
                         (regMode === 'single' && singleDate === iso) ||
-                        (regMode === 'multiple' && multiDates.includes(iso));
+                        (regMode === 'multiple' && multiDates.includes(iso)) ||
+                        (regMode === 'interval' && iso >= intervalFrom && iso <= intervalTo);
                       return (
-                        <tr key={day} className={selected ? 'reg-row-selected' : ''}>
-                          <td><strong>{day} Oct</strong></td>
-                          <td>{info.in || '—'}</td>
-                          <td>{info.out || '—'}</td>
-                          <td>{info.hours || '—'}</td>
+                        <tr key={iso} className={selected ? 'reg-row-selected' : ''} title={d.note}>
+                          <td><strong>{d.day} {logMonth.meta.shortLabel.split(' ')[0]}</strong></td>
+                          <td>{d.inTime}</td>
+                          <td>{d.outTime}</td>
+                          <td>{d.hours}</td>
                           <td>
-                            <span className={`status-badge ${info.status}`}>
-                              {info.status}
-                            </span>
+                            <span className={`status-badge ${d.leaveMeta ? 'holiday' : d.status}`}>{formatCalStatusLabel(d)}</span>
                           </td>
                           <td className="reg-action-cell">
-                            {pending ? (
-                              <span className="pill-amber reg-pending-pill">{pending.status}</span>
+                            {requested ? (
+                              <span className={`${requested.status === 'Approved' ? 'pill-green' : 'pill-amber'} reg-pending-pill`}>{requested.status}</span>
                             ) : (
                               <button
                                 type="button"
@@ -626,7 +562,12 @@ export default function AttendancePage({
                                   else if (regMode === 'multiple') {
                                     setMultiDates((p) => (p.includes(iso) ? p.filter((d) => d !== iso) : [...p, iso].sort()));
                                   } else {
-                                    setIntervalFrom(iso);
+                                    // The first pick starts the interval, a later day ends it.
+                                    if (intervalFrom === intervalTo && iso > intervalFrom) setIntervalTo(iso);
+                                    else {
+                                      setIntervalFrom(iso);
+                                      setIntervalTo(iso);
+                                    }
                                   }
                                 }}
                               >
@@ -661,7 +602,7 @@ export default function AttendancePage({
                   {regMode === 'single' && (
                     <label>
                       Selected Date
-                      <input type="date" value={singleDate} onChange={(e) => setSingleDate(e.target.value)} required />
+                      <input type="date" max={todayYmd} value={singleDate} onChange={(e) => setSingleDate(e.target.value)} required />
                     </label>
                   )}
 
@@ -670,7 +611,7 @@ export default function AttendancePage({
                       <label>
                         Add Dates
                         <div className="reg-multi-picker-row">
-                          <input type="date" value={multiDateInput} onChange={(e) => setMultiDateInput(e.target.value)} />
+                          <input type="date" max={todayYmd} value={multiDateInput} onChange={(e) => setMultiDateInput(e.target.value)} />
                           <button type="button" className="btn-outline" onClick={handleAddMultiDate}>
                             + Add
                           </button>
@@ -696,11 +637,11 @@ export default function AttendancePage({
                     <div className="form-grid-2">
                       <label>
                         From Date
-                        <input type="date" value={intervalFrom} onChange={(e) => setIntervalFrom(e.target.value)} required />
+                        <input type="date" max={todayYmd} value={intervalFrom} onChange={(e) => setIntervalFrom(e.target.value)} required />
                       </label>
                       <label>
                         To Date
-                        <input type="date" value={intervalTo} min={intervalFrom} onChange={(e) => setIntervalTo(e.target.value)} required />
+                        <input type="date" max={todayYmd} value={intervalTo} min={intervalFrom} onChange={(e) => setIntervalTo(e.target.value)} required />
                       </label>
                     </div>
                   )}
@@ -726,7 +667,7 @@ export default function AttendancePage({
                     />
                   </label>
 
-                  <button type="submit" className="btn-primary">
+                  <button type="submit" className="btn-primary" disabled={regMode === 'multiple' && multiDates.length === 0}>
                     Submit Regularization
                   </button>
                 </form>
@@ -966,6 +907,7 @@ export default function AttendancePage({
                         onClick={() => {
                           setRegMode('single');
                           setSingleDate(selectedCalDay.ymd);
+                          setLogMonthKey(calMonthKey);
                           setTab('overview');
                         }}
                       >
@@ -977,139 +919,7 @@ export default function AttendancePage({
             </div>
           </div>
 
-          <div className="hrms-card">
-            <div className="viewall-toolbar">
-              <div className="viewall-top-select-tab">
-                <button
-                  type="button"
-                  className={`select-all-top-tab ${allVisibleSelected ? 'active' : ''}`}
-                  onClick={toggleSelectAllTab}
-                >
-                  <CheckSquare size={15} />
-                  <span>Select All ({selectedRowIds.length}/{filteredLogs.length})</span>
-                </button>
-                <div className="tab-pills">
-                  {['All', 'Present', 'Late', 'Absent', 'Holiday'].map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      className={statusFilter === f ? 'active' : ''}
-                      onClick={() => setStatusFilter(f)}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="city-filter-panel">
-                <div className="tab-pills">
-                  <button type="button" className={cityMode === 'one' ? 'active' : ''} onClick={() => setCityMode('one')}>
-                    One City
-                  </button>
-                  <button type="button" className={cityMode === 'multiple' ? 'active' : ''} onClick={() => setCityMode('multiple')}>
-                    Multiple Cities
-                  </button>
-                </div>
-
-                {cityMode === 'one' ? (
-                  <select value={oneCity} onChange={(e) => setOneCity(e.target.value)} className="city-select">
-                    {ALL_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                ) : (
-                  <div className="multi-city-checks">
-                    {ALL_CITIES.map((c) => (
-                      <label key={c} className="multi-city-pill">
-                        <input type="checkbox" checked={selectedCities.includes(c)} onChange={() => toggleMultiCity(c)} />
-                        <span>{c}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="table-scroll-wrap">
-              <table className="hrms-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 40 }}>
-                      <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllTab} aria-label="Select All" />
-                    </th>
-                    <th>Date &amp; Day</th>
-                    <th>Holiday</th>
-                    <th>Location / City</th>
-                    <th>Multiple Check-Ins (Checkboxes)</th>
-                    <th>Hours</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredLogs.map((row) => (
-                    <tr key={row.id} className={selectedRowIds.includes(row.id) ? 'row-selected' : ''}>
-                      <td>
-                        <input type="checkbox" checked={selectedRowIds.includes(row.id)} onChange={() => toggleRowSelect(row.id)} />
-                      </td>
-                      <td>
-                        <strong>{row.date}</strong>
-                        <div className="muted-xs">{row.day}</div>
-                      </td>
-                      <td>
-                        {row.holiday !== '—' ? (
-                          <div>
-                            <strong>{row.holiday}</strong>{' '}
-                            <span className={row.holidayType === 'Optional' ? 'pill-amber' : 'pill-green'}>
-                              {row.holidayType}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="muted-xs">—</span>
-                        )}
-                      </td>
-                      <td>
-                        <strong>{row.city}</strong>
-                        <div className="muted-xs"><MapPin size={11} /> {row.location}</div>
-                      </td>
-                      <td>
-                        {row.multipleCheckIns?.length ? (
-                          <div className="multi-checkin-stack">
-                            {row.multipleCheckIns.map((mc) => (
-                              <label key={mc.id} className="multi-checkin-cb">
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(checkedPunches[mc.id])}
-                                  onChange={() => toggleCheckInBox(mc.id)}
-                                />
-                                <span>{mc.label}</span>
-                              </label>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="muted-xs">Holiday</span>
-                        )}
-                      </td>
-                      <td><strong>{row.work}</strong></td>
-                      <td>
-                        <span
-                          className={
-                            row.status === 'Present'
-                              ? 'pill-green'
-                              : row.status === 'Late' || row.status === 'Optional Holiday'
-                              ? 'pill-amber'
-                              : row.status === 'Holiday'
-                              ? 'pill-blue-soft'
-                              : 'pill-red'
-                          }
-                        >
-                          {row.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <AttendanceMonthLog calendar={myMonth} statusLabel={formatCalStatusLabel} />
         </div>
       )}
     </div>

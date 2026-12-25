@@ -97,17 +97,19 @@ export function mapEmployeeRow(row) {
   };
 }
 
+function punchLocation(row) {
+  // The first punches with a position were saved without a name.
+  if (row.work_location === 'Device location') return placeName(row.latitude, row.longitude) || UNKNOWN_PLACE;
+  return row.work_location || 'Gurugram Office';
+}
+
 export function mapPunchLogRow(row) {
   return {
     id: row.id,
     employeeId: row.employee_id,
     action: row.action,
     time: row.event_time,
-    // The first punches with a position were saved without a name.
-    location:
-      row.work_location === 'Device location'
-        ? placeName(row.latitude, row.longitude) || UNKNOWN_PLACE
-        : row.work_location || 'Gurugram Office',
+    location: punchLocation(row),
     punchDate: row.punch_date || null,
     latitude: row.latitude ?? null,
     longitude: row.longitude ?? null,
@@ -125,8 +127,13 @@ export function mapAttendanceDays(rows) {
   for (const row of rows) {
     if (!days.has(row.punch_date)) days.set(row.punch_date, { date: row.punch_date });
     const day = days.get(row.punch_date);
-    if (row.action === 'Check-In') day.inTime ||= row.event_time;
-    else day.outTime = row.event_time;
+    if (row.action === 'Check-Out') {
+      day.outTime = row.event_time;
+      day.outPlace = punchLocation(row);
+    } else if (!day.inTime) {
+      day.inTime = row.event_time;
+      day.inPlace = punchLocation(row);
+    }
     if (row.is_proxy) {
       day.isProxy = true;
       day.proxyByName = row.proxy_by_name || '';

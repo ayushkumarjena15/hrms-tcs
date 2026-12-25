@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildAttendanceMonth,
+  buildAttendanceWeek,
   classifyLeaveType,
   expandDateRange,
   getMonthGridMeta,
@@ -164,4 +165,20 @@ test('shows only saved attendance and the time worked on each day', () => {
   });
   assert.deepEqual([3, 4, 7, 9].map((d) => fixed.days[d - 1].worked), ['8h 00m', '7h 15m', '8h 00m', '8h 00m']);
   assert.equal(buildAttendanceMonth({ monthKey: '2026-12', todayYmd: '2026-12-10' }).stats.present, 0);
+});
+
+test('builds the running week across two months, with hours and places', () => {
+  const week = buildAttendanceWeek({
+    todayYmd: '2026-12-02', // Wednesday
+    nowMinutes: 12 * 60,
+    attendanceDays: [
+      { date: '2026-11-30', inTime: '09:00 AM', outTime: '05:30 PM', inPlace: 'Gurugram Office', outPlace: 'Near Sector 24, Gurugram, Haryana' },
+    ],
+    punchState: { checkInTime: '10:00 AM' },
+  });
+  assert.deepEqual(week.map((d) => d.ymd.slice(5)), ['11-30', '12-01', '12-02', '12-03', '12-04', '12-05', '12-06']);
+  assert.deepEqual(week.map((d) => d.workedMinutes), [510, null, 120, null, null, null, null]);
+  assert.deepEqual(week.map((d) => d.status), ['present', 'absent', 'present', 'upcoming', 'upcoming', 'weeklyOff', 'weeklyOff']);
+  assert.equal(week[0].punch.outPlace, 'Near Sector 24, Gurugram, Haryana');
+  assert.equal(week[1].punch, null);
 });

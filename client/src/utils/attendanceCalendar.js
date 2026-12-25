@@ -291,8 +291,14 @@ function indexPunchesByDate(punchLogs = [], attendanceDays = [], currentEmployee
     if (!ymd) continue;
     if (!byDate.has(ymd)) byDate.set(ymd, {});
     const bucket = byDate.get(ymd);
-    if (log.action === 'Check-In' && !bucket.inTime) bucket.inTime = log.time;
-    if (log.action === 'Check-Out' && !bucket.outTime) bucket.outTime = log.time;
+    if (log.action === 'Check-In' && !bucket.inTime) {
+      bucket.inTime = log.time;
+      bucket.inPlace = log.location;
+    }
+    if (log.action === 'Check-Out' && !bucket.outTime) {
+      bucket.outTime = log.time;
+      bucket.outPlace = log.location;
+    }
     if (log.isProxy) {
       bucket.isProxy = true;
       if (log.proxyByName) bucket.proxyByName = log.proxyByName;
@@ -344,6 +350,7 @@ export function buildAttendanceMonth({
     let inTime = '—';
     let outTime = '—';
     let hours = '—';
+    let workedMinutes = null;
     let note = isWeekend
       ? `Weekly Off (${utcDay === 6 ? 'Saturday' : 'Sunday'})`
       : isAbsent
@@ -355,22 +362,20 @@ export function buildAttendanceMonth({
       : 'Scheduled Working Day';
 
     const punch = punchIndex.get(ymd) || null;
-    const liveTodayPunch =
+    const activePunch =
       isToday && punchState?.checkInTime
-        ? {
-            inTime: punchState.checkInTime,
-            outTime: punchState.checkOutTime || null,
-            hours: punchState.totalHours || null,
-          }
-        : null;
-    const activePunch = liveTodayPunch || punch;
+        ? { ...punch, inTime: punchState.checkInTime, outTime: punchState.checkOutTime || null }
+        : punch;
 
     if (activePunch?.inTime) {
       inTime = activePunch.inTime;
       outTime = activePunch.outTime || (isToday ? 'Active' : '—');
       const inMins = parseTimeMinutes(inTime);
       const outMins = activePunch.outTime ? parseTimeMinutes(activePunch.outTime) : isToday ? nowMinutes : null;
-      hours = inMins !== null && outMins !== null ? formatDurationMinutes(Math.max(0, outMins - inMins)) : '—';
+      if (inMins !== null && outMins !== null) {
+        workedMinutes = Math.max(0, outMins - inMins);
+        hours = formatDurationMinutes(workedMinutes);
+      }
       status = inMins !== null && inMins >= 10 * 60 + 15 ? 'late' : 'present';
       const proxyLabel = activePunch.isProxy
         ? `Proxy${activePunch.proxyByName ? ` (${activePunch.proxyByName})` : ''} · `
@@ -387,7 +392,8 @@ export function buildAttendanceMonth({
       if (/full day/i.test(reg.session || 'Full Day')) {
         inTime = '10:00 AM';
         outTime = '06:00 PM';
-        hours = '8h 00m';
+        workedMinutes = 8 * 60;
+        hours = formatDurationMinutes(workedMinutes);
       }
       note = `Regularized · ${reg.session || 'Full Day'}`;
     }
@@ -441,6 +447,9 @@ export function buildAttendanceMonth({
       outTime,
       hours,
       worked,
+      workedMinutes,
+      punch: activePunch?.inTime ? activePunch : null,
+      isRegularized,
       note,
       holiday,
       professionalList,
@@ -481,4 +490,17 @@ export function buildAttendanceMonth({
   }
 
   return { meta, days, stats };
+}
+
+/** The seven days, Monday first, of the week that holds today. */
+export function buildAttendanceWeek(options = {}) {
+  const todayYmd = options.todayYmd || getTodayYmd();
+  const [year, month, day] = todayYmd.split('-').map(Number);
+  const sinceMonday = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+  const ymdAt = (offset) => new Date(Date.UTC(year, month - 1, day - sinceMonday + offset)).toISOString().slice(0, 10);
+
+  const week = expandDateRange(ymdAt(0), ymdAt(6));
+  return [...new Set(week.map((ymd) => ymd.slice(0, 7)))]
+    .flatMap((monthKey) => buildAttendanceMonth({ ...options, todayYmd, monthKey }).days)
+    .filter((d) => week.includes(d.ymd));
 }

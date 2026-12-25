@@ -3318,7 +3318,9 @@ textarea {
   color: #b91c1c;
 }
 
-.status-badge.weeklyOff {
+.status-badge.weeklyOff,
+.status-badge.noRecord,
+.status-badge.upcoming {
   background: #f1f5f9;
   color: #475569;
 }
@@ -11173,4 +11175,22 @@ textarea {
 /* The open calendar must not be cut off by a card that scrolls its table */
 .hrms-card:has(.dob-panel) {
   overflow: visible;
+}
+
+/* Attendance logs: a whole month, so the table scrolls inside its card */
+.att-log-scroll {
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.att-log-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.bar-val-none {
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: center;
 }

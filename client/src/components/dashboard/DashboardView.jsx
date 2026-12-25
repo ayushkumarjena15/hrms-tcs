@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Megaphone,
   Plus,
@@ -24,6 +24,7 @@ import {
   COMPANY,
   EMPLOYEE_DOCUMENTS,
 } from '../../data/mockHrmsData';
+import { useNow } from '../../hooks/useNow';
 import {
   buildAttendanceMonth,
   formatMonthKey,
@@ -115,11 +116,7 @@ export default function DashboardView({
   const company = activeCompany || COMPANY;
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [showMobileQrModal, setShowMobileQrModal] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow();
 
   const currentMonthKey = formatMonthKey(now.getFullYear(), now.getMonth());
   const [activeMonthKey, setActiveMonthKey] = useState(() => formatMonthKey(now.getFullYear(), now.getMonth()));
