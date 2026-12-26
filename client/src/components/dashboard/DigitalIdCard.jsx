@@ -153,7 +153,7 @@ export function MobileQrModal({
             <div className="mobile-scan-security-note">
               <ShieldCheck size={15} />
               <span>
-                Links your verified smartphone for offline Payslip &amp; ID PDF downloads (strictly blocked on web).
+                Links your verified smartphone for offline ID PDF downloads (blocked on web).
               </span>
             </div>
           </div>

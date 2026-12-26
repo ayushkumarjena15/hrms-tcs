@@ -3,7 +3,7 @@ import { hrmsApi } from '../../api/hrmsApi';
 import { computePayroll } from '../../utils/payrollTax';
 import { CLAIMS, LANDLORD_PAN_ABOVE, PROOFS_FROM, claimForYear, proofFor } from '../../utils/payrollClaims';
 import { Bars, Columns } from './PayBars';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 
 const NAMES_SHOWN = 6;
 const count = (value) => value.toLocaleString('en-IN');

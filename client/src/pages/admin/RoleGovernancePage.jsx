@@ -652,7 +652,7 @@ export default function RoleGovernancePage({
             <h3><ShieldCheck size={16} className="txt-blue" /> Employee Self-Service (ESS)</h3>
           </div>
           <p className="muted-sm">
-            Employees have self-service access to their Digital Mobile ID, 3-month Attendance Overview, Leave Tracker, Unified Payroll (View-Only), Reimbursements, Grievances/IT tickets, Help Desk AI Chatbot, and 2-level resignation approval.
+            Employees have self-service access to their Digital Mobile ID, 3-month Attendance Overview, Leave Tracker, Unified Payroll, Reimbursements, Grievances/IT tickets, Help Desk AI Chatbot, and 2-level resignation approval.
           </p>
           <div className="role-action-links" style={{ marginTop: 12 }}>
             <button type="button" className="btn-primary btn-xs-pad" onClick={() => onNavigate('home')}>Go to Employee Home</button>

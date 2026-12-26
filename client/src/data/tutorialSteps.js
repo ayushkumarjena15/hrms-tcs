@@ -53,8 +53,8 @@ const STEPS = [
     menu: 'payroll',
     title: 'Payroll',
     points: {
-      employee: ['See your salary, payslips and income tax for the year, 1 April to 31 March.', 'Use the Tax Calculator to compare the old and new tax regime.', 'In the old regime, add a proof for each claim under Tax Proofs by 15 January.'],
-      manager: ['See your own salary, payslips and income tax for the year, 1 April to 31 March.', 'Use the Tax Calculator to compare the old and new tax regime.', 'In the old regime, add a proof for each claim under Tax Proofs by 15 January.'],
+      employee: ['See your salary, payslips and income tax for the year, 1 April to 31 March.', 'Press Download PDF to keep your payslip or tax slip.', 'Use the Tax Calculator to compare the old and new tax regime.', 'In the old regime, add a proof for each claim under Tax Proofs by 15 January.'],
+      manager: ['See your own salary, payslips and income tax for the year, 1 April to 31 March.', 'Press Download PDF to keep your payslip or tax slip.', 'Use the Tax Calculator to compare the old and new tax regime.', 'In the old regime, add a proof for each claim under Tax Proofs by 15 January.'],
       hr_admin: ['Open the payroll of any employee and set the salary.', 'The Payroll Report shows what to check: proofs to approve, missing PAN, and more.', 'Your own payslip and tax are here too.'],
     },
   },

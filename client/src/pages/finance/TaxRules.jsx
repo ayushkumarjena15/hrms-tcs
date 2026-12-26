@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { childEducationLimit, taxYearLabel } from '../../utils/payrollTax';
 import { sectionName } from '../../utils/payrollClaims';
 import { SlabTable } from './RegimeComparison';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 
 const CITIES_50 = (taxYear) => (taxYear >= 2026
   ? 'Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune and Ahmedabad'

@@ -1,5 +1,5 @@
 import React from 'react';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 
 /** Horizontal bars with their value beside them. rows: [label, value, highlighted] */
 export function Bars({ rows, format = rupees }) {

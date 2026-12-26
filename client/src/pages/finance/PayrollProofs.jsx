@@ -6,7 +6,7 @@ import { PROOF_TYPES, readProof } from '../../utils/pictures';
 import PayrollFileViewer from './PayrollFileViewer';
 import { Progress } from './PayBars';
 import { ProofStatus } from './ProofStatus';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 
 /** HR looks at the file, and approves the claim, approves less of it, or sends it back. */
 function ReviewForm({ declared, proof, busy, onDecide }) {

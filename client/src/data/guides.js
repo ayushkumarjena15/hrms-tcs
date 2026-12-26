@@ -33,9 +33,9 @@ export const HELPDESK_FAQS = [
   {
     id: 'faq-1',
     category: 'Security & Downloads',
-    question: 'Why are payslips, offer letters, and policy PDFs marked View-Only without a Download button?',
+    question: 'Which documents can I download?',
     answer:
-      'Per Trusent Data Security Policy, web browsers restrict direct file downloads, right-click saves, PrintScreen triggers, and printing. Authorized PDF downloads are exclusively enabled inside the verified Trusent Mobile App.',
+      'Your own payslip and tax slip: open Payroll, choose the month under Payslip or Tax Slip, and press Download PDF. Other documents, such as offer letters and policies, can only be viewed on the website.',
   },
   {
     id: 'faq-2',

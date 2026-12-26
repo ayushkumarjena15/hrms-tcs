@@ -17,10 +17,11 @@ import { DeclarationForm, SalaryForm } from './PayrollForms';
 import PayrollHome from './PayrollHome';
 import PayrollProofs from './PayrollProofs';
 import PayrollReport from './PayrollReport';
-import { PayslipSheet, TaxSlipSheet, TransactionsSheet, YearSheet, rupees } from './PayrollSheets';
+import { PayslipSheet, TaxSlipSheet, TransactionsSheet, YearSheet } from './PayrollSheets';
 import TaxCalculator from './TaxCalculator';
 import TaxForms from './TaxForms';
 import TaxRules from './TaxRules';
+import { rupees } from '../../utils/money';
 import { leaveSafely } from '../../utils/unsavedChanges';
 
 const TABS = [
@@ -183,6 +184,9 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, canD
     proofs: record.proofs,
     certificate: record.certificate,
     salary: record.salary || {},
+    salarySaved: record.salarySaved,
+    isOwn,
+    onShowToast,
     taxYear,
     periodLabel: monthLabel(taxYear, period),
     mobileVerified,

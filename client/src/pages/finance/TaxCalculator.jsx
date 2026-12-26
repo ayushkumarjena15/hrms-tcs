@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import { REGIME_NAMES, computePayroll, defaultStructure, extraClaimsForOld, taxYearDates } from '../../utils/payrollTax';
 import { ClaimFields, Money } from './PayrollForms';
 import { Bars } from './PayBars';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 import { RegimeTable, SlabTable } from './RegimeComparison';
 
 function savedFigures({ structure }, salary, declaration) {

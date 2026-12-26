@@ -1,15 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import SecureDocumentGuard from '../../components/common/SecureDocumentGuard';
 import { HrmsBadgeIcon } from '../../components/layout/BrandAssets';
 import { COMPANY } from '../../data/company';
-import { amountInWords } from '../../utils/amountInWords';
+import { plain, rupees } from '../../utils/money';
 import { sectionName } from '../../utils/payrollClaims';
 import { REGIME_NAMES, TAX_MONTHS, taxYearDates, taxYearLabel } from '../../utils/payrollTax';
+import { isFutureMonth, payslipContent, slipNotes, taxSlipContent, tdsByMonth } from '../../utils/slipContent';
 import { RegimeTable, SlabTable } from './RegimeComparison';
-
-export const rupees = (value) => `${value < 0 ? '−' : ''}₹${Math.abs(Math.round(value || 0)).toLocaleString('en-IN')}`;
-const plain = (value) => `${value < 0 ? '−' : ''}${Math.abs(Math.round(value || 0)).toLocaleString('en-IN')}`;
-const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : 'Not entered');
 
 export function SheetHeader({ title, subtitle, activeCompany }) {
   const company = activeCompany || COMPANY;
@@ -40,47 +37,45 @@ export function Details({ items }) {
   );
 }
 
-function Section({ title }) {
-  return (
-    <tr className="pay-section">
-      <th colSpan="5" scope="colgroup">{title}</th>
-    </tr>
-  );
-}
-
-/** One line of the slip with a value only in the Total column. */
-function Line({ label, value, strong }) {
-  return (
-    <tr className={strong ? 'pay-total' : undefined}>
-      <td colSpan="4">{label}</td>
-      <td>{plain(value)}</td>
-    </tr>
-  );
-}
-
 function TdsByMonth({ months }) {
-  let total = 0;
   return (
     <div className="table-scroll-wrap">
       <table className="pay-table">
         <thead><tr><th>Month</th><th>Gross</th><th>TDS</th><th>Total TDS</th></tr></thead>
         <tbody>
-          {months.filter((m) => m.employed).map((m) => {
-            total += m.tds;
-            return (
-              <tr key={m.month} className={m.projected ? 'pay-projected' : undefined}>
-                <td>{m.label} <span className={m.projected ? 'pill-amber' : 'pill-green'}>{m.projected ? 'Projected' : 'To date'}</span></td>
-                <td>{plain(m.gross)}</td><td>{plain(m.tds)}</td><td>{plain(total)}</td>
-              </tr>
-            );
-          })}
+          {tdsByMonth(months).map((m) => (
+            <tr key={m.month} className={m.projected ? 'pay-projected' : undefined}>
+              <td>{m.label} <span className={m.projected ? 'pill-amber' : 'pill-green'}>{m.projected ? 'Projected' : 'To date'}</span></td>
+              <td>{plain(m.gross)}</td><td>{plain(m.tds)}</td><td>{plain(m.total)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
   );
 }
 
-export function TaxSlipSheet({ result, employee, activeCompany, declaration, salary, taxYear, periodLabel, mobileVerified }) {
+/** People can download their own slip as a PDF, once its month has begun. */
+function useSlipDownload(kind, slip) {
+  const [busy, setBusy] = useState(false);
+  if (!slip.isOwn) return {};
+  const download = async () => {
+    setBusy(true);
+    try {
+      const { downloadSlip } = await import('../../utils/slipPdf');
+      downloadSlip(kind, slip, slip.activeCompany || COMPANY);
+    } catch {
+      slip.onShowToast('The PDF could not be made. Please reload the page and try again.', 'info');
+    }
+    setBusy(false);
+  };
+  return { onDownload: download, downloadBusy: busy, downloadFrom: isFutureMonth(slip.result.current) ? slip.periodLabel : '' };
+}
+
+export function TaxSlipSheet(slip) {
+  const { result, employee, activeCompany, declaration, taxYear, periodLabel, mobileVerified } = slip;
+  const content = taxSlipContent(slip);
+  const download = useSlipDownload('tax-slip', slip);
   const r = result.selected;
   const other = result.regime === 'new' ? 'old' : 'new';
   const difference = result.regimes[other].total - r.total;
@@ -94,88 +89,23 @@ export function TaxSlipSheet({ result, employee, activeCompany, declaration, sal
         <div className="hrms-card pay-kpi"><span>TDS in {periodLabel}</span><strong>{rupees(result.current.tds)}</strong></div>
       </div>
 
-      <SecureDocumentGuard title={`${periodLabel} Tax Slip`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
+      <SecureDocumentGuard title={`${periodLabel} Tax Slip`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified} {...download}>
         <div className="pay-sheet">
-          <SheetHeader title="Tax Slip" subtitle="Income Tax Computation Statement" activeCompany={activeCompany} />
-          <Details
-            items={[
-              ['Employee code', employee.id],
-              ['PAN', declaration.pan || employee.pan || 'Not entered'],
-              ['Employee name', employee.name],
-              ['Date of joining', formatDate(salary.joiningDate)],
-              ['Tax regime', REGIME_NAMES[result.regime]],
-              ['Tax year', taxYearDates(taxYear)],
-              ['Designation', employee.designation],
-              ['Period', periodLabel],
-            ]}
-          />
+          <SheetHeader title={content.title} subtitle={content.subtitle} activeCompany={activeCompany} />
+          <Details items={content.details} />
 
           <div className="table-scroll-wrap">
             <table className="pay-table">
-              <thead>
-                <tr>
-                  <th>Heads of income</th>
-                  <th>Monthly (A)</th>
-                  <th>Actual to date (B)</th>
-                  <th>Projected (C)</th>
-                  <th>Total (B+C)</th>
-                </tr>
-              </thead>
+              <thead><tr>{content.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
               <tbody>
-                <Section title="Income from salary" />
-                {result.heads.map((h) => (
-                  <tr key={h.key}>
-                    <td>{h.label}</td>
-                    <td>{plain(h.monthly)}</td>
-                    <td>{plain(h.ytd)}</td>
-                    <td>{plain(h.projected)}</td>
-                    <td>{plain(h.total)}</td>
+                {content.rows.map((row) => (row.section ? (
+                  <tr key={row.section} className="pay-section"><th colSpan="5" scope="colgroup">{row.section}</th></tr>
+                ) : (
+                  <tr key={row.label} className={row.strong ? 'pay-total' : undefined}>
+                    <td colSpan={row.cells ? undefined : 4}>{row.label}</td>
+                    {(row.cells || [row.value]).map((value, index) => <td key={index}>{plain(value)}</td>)}
                   </tr>
-                ))}
-                <Line label="Salary from this employer" value={result.ownGross} />
-                <Line
-                  label={`Salary from previous employer${result.previousGross && declaration.previousEmployer?.name ? ` (${declaration.previousEmployer.name})` : ''}`}
-                  value={result.previousGross}
-                />
-                <Line label="Perquisites" value={result.perquisites} />
-                {result.employerNps > 0 && <Line label="Employer NPS contribution" value={result.employerNps} />}
-                <Line label="Total annual gross salary" value={result.annualGross} strong />
-
-                <Section title="Less: tax-free allowances" />
-                {r.exemptRows.map((e) => (
-                  <Line key={e.label} label={e.section ? `${e.label} (${sectionName(e.section, taxYear)})` : e.label} value={e.amount} />
-                ))}
-                <Line label="Total exemptions" value={r.exemptions} strong />
-
-                <Section title={`Less: deductions from salary (${sectionName('16', taxYear)})`} />
-                <Line label="Standard deduction" value={r.standardDeduction} />
-                <Line label="Professional tax" value={r.ownPt} />
-                <Line label="Professional tax deducted by previous employer" value={r.previousPt} />
-                <Line label="Total deductions" value={r.sec16} strong />
-                <Line label="Net salary income" value={r.netSalary} strong />
-
-                <Section title="Add or less: other income" />
-                <Line label="Income from other sources" value={r.otherIncome} />
-                <Line label="Income or loss from house property" value={r.houseProperty} />
-                <Line label="Gross total income" value={r.grossTotal} strong />
-
-                <Section title="Less: savings, insurance and other claims" />
-                {r.viaRows.map((v) => <Line key={v.label} label={`${v.label} (${sectionName(v.code, taxYear)})`} value={v.allowed} />)}
-                <Line label="Total of these deductions" value={r.viaTotal} strong />
-                <Line label="Total taxable income (nearest ₹10)" value={r.taxableIncome} strong />
-
-                <Section title="Tax" />
-                <Line label="Tax on total income" value={r.tax} />
-                <Line label={`Less: rebate (${sectionName('87A', taxYear)}) and marginal relief`} value={r.rebate} />
-                <Line label="Surcharge" value={r.surcharge} />
-                <Line label="Health and education cess at 4%" value={r.cess} />
-                <Line label="Total tax payable (nearest ₹10)" value={r.total} strong />
-                <Line label={`TDS to ${periodLabel}`} value={result.tdsTillDate} />
-                <Line label="TDS by previous employer" value={result.previousTds} />
-                <Line label={result.netTax < 0 ? 'Excess tax deducted' : 'Net tax still payable'} value={Math.abs(result.netTax)} strong />
-                <Line label={`TDS in ${periodLabel} (included above)`} value={result.current.tds} />
-                <Line label="Remaining months" value={result.remainingMonths} />
-                <Line label="Tax per remaining month" value={result.taxPerMonth} strong />
+                )))}
               </tbody>
             </table>
           </div>
@@ -234,8 +164,7 @@ export function TaxSlipSheet({ result, employee, activeCompany, declaration, sal
         {difference < 0
           ? `The ${other} regime would cost ${rupees(-difference)} less for the year. `
           : `The ${result.regime} regime is ${difference === 0 ? 'equal to' : 'cheaper than'} the ${other} regime with the saved details. `}
-        {result.calculatedTdsMonths > 0 &&
-          `TDS for ${result.calculatedTdsMonths} month(s) to date is calculated because HR has not entered the amount deducted.`}
+        {slipNotes(slip).join(' ')}
       </p>
     </>
   );
@@ -344,56 +273,25 @@ function SlipTable({ title, rows, total }) {
   );
 }
 
-export function PayslipSheet({ result, employee, activeCompany, declaration, salary, taxYear, periodLabel, mobileVerified }) {
-  const m = result.current;
-  if (!m.employed) return <div className="admin-empty-box">No payslip: {employee.name} joined after {periodLabel}.</div>;
-  const toDate = result.months.slice(0, result.months.indexOf(m) + 1);
-  const year = (pick) => toDate.reduce((t, x) => t + pick(x), 0);
-  const row = (label, pick) => [label, pick(m), year(pick)];
-  const bank = [employee.bankName, employee.bankEnding && `ending ${employee.bankEnding}`].filter(Boolean).join(', ');
+export function PayslipSheet(slip) {
+  const { result, employee, activeCompany, periodLabel, mobileVerified } = slip;
+  const download = useSlipDownload('payslip', slip);
+  if (!result.current.employed) return <div className="admin-empty-box">No payslip: {employee.name} joined after {periodLabel}.</div>;
+  const content = payslipContent(slip);
   return (
-    <SecureDocumentGuard title={`${periodLabel} Payslip`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified}>
+    <SecureDocumentGuard title={`${periodLabel} Payslip`} employeeName={employee.name} employeeId={employee.id} mobileVerified={mobileVerified} {...download}>
       <div className="pay-sheet">
-        <SheetHeader title={m.projected ? 'Projected payslip' : 'Payslip'} subtitle={periodLabel} activeCompany={activeCompany} />
-        <Details
-          items={[
-            ['Employee code', employee.id],
-            ['Employee name', employee.name],
-            ['Designation', employee.designation],
-            ['Department', employee.department],
-            ['Location', employee.location || 'Not entered'],
-            ['Date of joining', formatDate(salary.joiningDate)],
-            ['PAN', declaration.pan || employee.pan || 'Not entered'],
-            ['UAN', employee.uan || 'Not entered'],
-            ['Bank', bank || 'Not entered'],
-            ['Days paid / unpaid', `${m.paidDays} / ${m.unpaidDays}`],
-            ['Tax regime', REGIME_NAMES[result.regime]],
-            ['Tax year', taxYearLabel(taxYear)],
-          ]}
-        />
+        <SheetHeader title={content.title} subtitle={content.subtitle} activeCompany={activeCompany} />
+        <Details items={content.details} />
         <div className="pay-slip-tables">
-          <SlipTable title="Earnings" rows={result.heads.map((h) => row(h.label, (x) => x[h.key]))} total={row('Gross pay', (x) => x.gross)} />
-          <SlipTable
-            title="Deductions"
-            rows={[
-              row('Provident Fund (your share)', (x) => x.pf),
-              row('Professional tax', (x) => x.professionalTax),
-              row('Income tax (TDS)', (x) => x.tds),
-            ]}
-            total={row('Total deductions', (x) => x.gross - x.net)}
-          />
+          <SlipTable title="Earnings" rows={content.earnings} total={content.grossPay} />
+          <SlipTable title="Deductions" rows={content.deductions} total={content.totalDeductions} />
         </div>
         <div className="ps-net-banner">
-          <span>Net pay<small>{amountInWords(m.net)}</small></span>
-          <strong>{rupees(m.net)}</strong>
+          <span>Net pay<small>{content.netPayInWords}</small></span>
+          <strong>{rupees(content.netPay)}</strong>
         </div>
-        {(m.pf > 0 || m.employerNps > 0) && (
-          <p className="pay-foot">
-            Your employer also pays{m.pf > 0 && ` ${rupees(m.pf)} into your provident fund`}
-            {m.pf > 0 && m.employerNps > 0 && ' and'}
-            {m.employerNps > 0 && ` ${rupees(m.employerNps)} into your NPS`}. It is not part of the gross pay above.
-          </p>
-        )}
+        {content.employerNote && <p className="pay-foot">{content.employerNote}</p>}
         <RegimeMonth result={result} />
       </div>
     </SecureDocumentGuard>

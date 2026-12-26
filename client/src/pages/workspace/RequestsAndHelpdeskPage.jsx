@@ -186,6 +186,10 @@ export function HelpDeskView({
         : 'Attendance correction is turned off in your company. Please talk to HR Admin.';
       actionLabel = 'Open Attendance';
       actionType = 'nav-attendance';
+    } else if (lower.includes('payslip') || lower.includes('tax slip')) {
+      reply = 'Open Payroll, choose the month under Payslip or Tax Slip, and press Download PDF. You can download your own slips only.';
+      actionLabel = 'Open Payslip';
+      actionType = 'nav-payslip';
     } else if (lower.includes('proof')) {
       reply = 'Open Tax Proofs and add one file for each claim by 15 January. HR Admin approves it or sends it back with a reason.';
       actionLabel = 'Open Tax Proofs';
@@ -213,9 +217,9 @@ export function HelpDeskView({
       reply = `Done! I sent a "${category}" request to HR.`;
       actionLabel = 'View My HR Tickets';
       actionType = 'nav-requests';
-    } else if (lower.includes('download') || lower.includes('payslip') || lower.includes('screenshot')) {
+    } else if (lower.includes('download') || lower.includes('screenshot')) {
       reply =
-        'Payslips, documents and policies can only be viewed on the website. PDF downloads are only in the Trusent Mobile App.';
+        'You can download your own payslip and tax slip in Payroll. Other documents and policies can only be viewed on the website.';
       actionLabel = 'Open Digital ID';
       actionType = 'nav-digital-id';
     } else if (lower.includes('offboard') || lower.includes('resign')) {
@@ -243,6 +247,7 @@ export function HelpDeskView({
     else if (actionType === 'nav-offboarding') onNavigate?.('offboarding');
     else if (actionType === 'nav-attendance') onNavigate?.('attendance');
     else if (actionType === 'nav-tax') onNavigate?.('payroll', 'calculator');
+    else if (actionType === 'nav-payslip') onNavigate?.('payroll', 'payslip');
     else if (actionType === 'nav-proofs') onNavigate?.('payroll', 'proofs');
   };
 
@@ -288,7 +293,7 @@ export function HelpDeskView({
               <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('I punched at the wrong time')}>
                 Wrong Punch
               </button>
-              <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Why is payslip download disabled?')}>
+              <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('How do I download my payslip?')}>
                 Payslip Downloads
               </button>
               <button type="button" className="btn-outline btn-xs" onClick={() => handleBotReply('Compare the tax regimes')}>

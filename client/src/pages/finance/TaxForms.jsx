@@ -5,7 +5,8 @@ import { CLAIMS, TAX_FORMS, claimForYear, formNumber, sectionName } from '../../
 import { PROOF_TYPES, readProof } from '../../utils/pictures';
 import PayrollFileViewer from './PayrollFileViewer';
 import { RegimeTable } from './RegimeComparison';
-import { Details, SheetHeader, rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
+import { Details, SheetHeader } from './PayrollSheets';
 
 const SECTIONS = {
   monthlyRent: '10(13A)', ltaSpent: '10(5)', ppf: '80C', elss: '80C', lifeInsurance: '80C', tuitionFees: '80C',

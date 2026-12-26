@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, Lock, ShieldAlert, Smartphone } from 'lucide-react';
+import { Download, Eye, Lock, ShieldAlert, Smartphone } from 'lucide-react';
 
+/** With onDownload the document gets a Download PDF button. downloadFrom names a month that has not begun yet. */
 export default function SecureDocumentGuard({
   title = 'Confidential Document',
   employeeName = '',
   employeeId = '',
   mobileVerified = false,
+  onDownload,
+  downloadBusy = false,
+  downloadFrom = '',
   children,
 }) {
   const [privacyShield, setPrivacyShield] = useState(false);
@@ -31,7 +35,7 @@ export default function SecureDocumentGuard({
         if (navigator.clipboard?.writeText) {
           navigator.clipboard.writeText('Protected Document — Capture Disabled on Web').catch(() => {});
         }
-        activateShield('Screenshot, save, and browser printing are restricted on the web portal.');
+        activateShield('Screenshots and browser printing are restricted on the web portal.');
       }
     };
 
@@ -55,7 +59,8 @@ export default function SecureDocumentGuard({
     };
   }, []);
 
-  const watermarkText = `VIEW ONLY · ${employeeName} (${employeeId}) · NO WEB DOWNLOAD`;
+  const person = `${employeeName} (${employeeId})`;
+  const watermarkText = onDownload ? `CONFIDENTIAL · ${person}` : `VIEW ONLY · ${person} · NO WEB DOWNLOAD`;
 
   return (
     <div className="secure-doc-shell">
@@ -63,15 +68,21 @@ export default function SecureDocumentGuard({
         <div className="secure-doc-banner-left">
           <Lock size={14} />
           <span>
-            <strong>View-Only Protected Mode</strong> · {title} · Screenshot &amp; Web Download Disabled
+            {onDownload ? <strong>{title}</strong> : <><strong>View-Only Protected Mode</strong> · {title} · Screenshot &amp; Web Download Disabled</>}
           </span>
         </div>
-        <span className={`secure-mobile-pill ${mobileVerified ? 'verified' : ''}`}>
-          <Smartphone size={13} />
-          {mobileVerified
-            ? 'Mobile App Verified (Downloads Allowed on Mobile App Only)'
-            : 'Downloads Enabled Only via Verified Mobile App'}
-        </span>
+        {onDownload ? (
+          <button type="button" className="secure-download" disabled={downloadBusy || Boolean(downloadFrom)} onClick={onDownload}>
+            <Download size={14} /> {downloadFrom ? `Download from ${downloadFrom}` : downloadBusy ? 'Making the PDF...' : 'Download PDF'}
+          </button>
+        ) : (
+          <span className={`secure-mobile-pill ${mobileVerified ? 'verified' : ''}`}>
+            <Smartphone size={13} />
+            {mobileVerified
+              ? 'Mobile App Verified (Downloads Allowed on Mobile App Only)'
+              : 'Downloads Enabled Only via Verified Mobile App'}
+          </span>
+        )}
       </div>
 
       <div

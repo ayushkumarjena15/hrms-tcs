@@ -4,7 +4,7 @@ import { REGIME_NAMES, taxYearLabel } from '../../utils/payrollTax';
 import { CLAIMS, PROOFS_FROM, claimForYear, proofFor } from '../../utils/payrollClaims';
 import { Bars, Columns, Progress } from './PayBars';
 import { ProofStatus } from './ProofStatus';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 
 /** The first page of payroll: this month's pay, the tax of the year, and what is still to do. */
 export default function PayrollHome({ result, employee, declaration, proofs, taxYear, periodLabel, onOpenTab }) {

@@ -231,7 +231,7 @@ export default function DashboardView({
                     onNavigate('payroll', 'payslip');
                   }}
                 >
-                  <Eye size={15} /> View Latest Payslip (View-Only)
+                  <Eye size={15} /> View Latest Payslip
                 </button>
                 <button
                   type="button"

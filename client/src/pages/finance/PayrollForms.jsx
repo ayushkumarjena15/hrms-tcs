@@ -1,7 +1,7 @@
 import React from 'react';
 import { EARNING_HEADS, REGIME_NAMES, RENT_CITIES, childEducationLimit, taxYearLabel } from '../../utils/payrollTax';
 import { LANDLORD_PAN_ABOVE, sectionName } from '../../utils/payrollClaims';
-import { rupees } from './PayrollSheets';
+import { rupees } from '../../utils/money';
 
 const toInput = (value) => (value === 0 || value == null ? '' : value);
 const fromInput = (text) => (text === '' ? 0 : Number(text));

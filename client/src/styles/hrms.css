@@ -7470,6 +7470,29 @@ textarea {
   color: #166534;
 }
 
+.secure-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.secure-download:hover:not(:disabled) {
+  background: #dbeafe;
+}
+
+.secure-download:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
 .secure-doc-viewport {
   position: relative;
   user-select: none;
