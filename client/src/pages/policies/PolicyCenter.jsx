@@ -46,18 +46,18 @@ export function getPolicyCategoryClass(category = '') {
 }
 
 const DEFAULT_NOTICE_TICKERS = [
-  { id: 'tk-smoke', emoji: '🚭', text: 'No smoking', imageUrl: '/notices/no-smoking.jpg', tone: 'safety', matchTitle: 'No Smoking' },
-  { id: 'tk-tobacco', emoji: '🚫', text: 'No tobacco gutka or paan', imageUrl: '/notices/no-tobacco.jpg', tone: 'safety', matchTitle: 'No Smoking' },
-  { id: 'tk-spit', emoji: '🚯', text: 'No spitting', imageUrl: '/notices/no-spitting.jpg', tone: 'safety', matchTitle: 'No Smoking' },
-  { id: 'tk-alcohol', emoji: '⛔', text: 'No alcohol or drugs', imageUrl: '/notices/no-alcohol-drugs.jpg', tone: 'safety', matchTitle: 'Code of Conduct' },
-  { id: 'tk-id', emoji: '🪪', text: 'Wear your ID card', imageUrl: '/notices/wear-id-card.jpg', tone: 'conduct', matchTitle: 'Dress Code' },
-  { id: 'tk-time', emoji: '⏰', text: 'Be on time', imageUrl: '/notices/be-on-time.jpg', tone: 'leave', matchTitle: 'Attendance and Leave' },
-  { id: 'tk-att', emoji: '✅', text: 'Mark attendance daily', imageUrl: '/notices/attendance-daily.jpg', tone: 'leave', matchTitle: 'Attendance and Leave' },
-  { id: 'tk-dress', emoji: '👔', text: 'Follow dress code', imageUrl: '/notices/dress-code.jpg', tone: 'conduct', matchTitle: 'Dress Code' },
-  { id: 'tk-harass', emoji: '🛡️', text: 'No harassment or discrimination', imageUrl: '/notices/no-harassment.jpg', tone: 'harassment', matchTitle: 'Anti Harassment' },
-  { id: 'tk-clean', emoji: '🧹', text: 'Keep office clean', imageUrl: '/notices/keep-office-clean.jpg', tone: 'conduct', matchTitle: 'Code of Conduct' },
-  { id: 'tk-save', emoji: '💡', text: 'Save electricity and water', imageUrl: '/notices/save-electricity-water.jpg', tone: 'leave', matchTitle: 'Code of Conduct' },
-  { id: 'tk-data', emoji: '🔐', text: 'Keep office data and passwords private', imageUrl: '/notices/data-privacy.jpg', tone: 'it', matchTitle: 'IT and Data Security' },
+  { id: 'tk-smoke', emoji: '🚭', text: 'No smoking', imageUrl: '/notices/no-smoking.webp', tone: 'safety', matchTitle: 'No Smoking' },
+  { id: 'tk-tobacco', emoji: '🚫', text: 'No tobacco gutka or paan', imageUrl: '/notices/no-tobacco.webp', tone: 'safety', matchTitle: 'No Smoking' },
+  { id: 'tk-spit', emoji: '🚯', text: 'No spitting', imageUrl: '/notices/no-spitting.webp', tone: 'safety', matchTitle: 'No Smoking' },
+  { id: 'tk-alcohol', emoji: '⛔', text: 'No alcohol or drugs', imageUrl: '/notices/no-alcohol-drugs.webp', tone: 'safety', matchTitle: 'Code of Conduct' },
+  { id: 'tk-id', emoji: '🪪', text: 'Wear your ID card', imageUrl: '/notices/wear-id-card.webp', tone: 'conduct', matchTitle: 'Dress Code' },
+  { id: 'tk-time', emoji: '⏰', text: 'Be on time', imageUrl: '/notices/be-on-time.webp', tone: 'leave', matchTitle: 'Attendance and Leave' },
+  { id: 'tk-att', emoji: '✅', text: 'Mark attendance daily', imageUrl: '/notices/attendance-daily.webp', tone: 'leave', matchTitle: 'Attendance and Leave' },
+  { id: 'tk-dress', emoji: '👔', text: 'Follow dress code', imageUrl: '/notices/dress-code.webp', tone: 'conduct', matchTitle: 'Dress Code' },
+  { id: 'tk-harass', emoji: '🛡️', text: 'No harassment or discrimination', imageUrl: '/notices/no-harassment.webp', tone: 'harassment', matchTitle: 'Anti Harassment' },
+  { id: 'tk-clean', emoji: '🧹', text: 'Keep office clean', imageUrl: '/notices/keep-office-clean.webp', tone: 'conduct', matchTitle: 'Code of Conduct' },
+  { id: 'tk-save', emoji: '💡', text: 'Save electricity and water', imageUrl: '/notices/save-electricity-water.webp', tone: 'leave', matchTitle: 'Code of Conduct' },
+  { id: 'tk-data', emoji: '🔐', text: 'Keep office data and passwords private', imageUrl: '/notices/data-privacy.webp', tone: 'it', matchTitle: 'IT and Data Security' },
 ];
 
 const STANDARD_POLICY_TITLES = new Set([
@@ -168,17 +168,18 @@ export function NoticeBoardCard({
                   onClick={() => handleTickerClick(item)}
                 >
                   <div className="notice-poster-img-wrap">
-                    {item.imageUrl ? (
+                    {/* Seen until the picture has loaded, and if there is none. */}
+                    <span className="notice-poster-fallback" aria-hidden="true">
+                      {item.emoji}
+                    </span>
+                    {item.imageUrl && (
                       <img
                         src={item.imageUrl}
-                        alt={item.text}
+                        alt=""
                         className="notice-poster-img"
-                        loading="lazy"
+                        decoding="async"
+                        onLoad={(e) => e.currentTarget.classList.add('loaded')}
                       />
-                    ) : (
-                      <span className="notice-poster-fallback" aria-hidden="true">
-                        {item.emoji}
-                      </span>
                     )}
                   </div>
                   <div className="notice-poster-caption">
