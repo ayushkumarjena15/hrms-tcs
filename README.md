@@ -115,7 +115,7 @@ HRMS PROJECT/
 │       │   ├── auth/                     # LoginView.jsx
 │       │   ├── attendance/               # AttendancePage.jsx (Punch, Logs, Single/Multiple/Interval Reg)
 │       │   ├── leaves/                   # LeaveTrackerPage.jsx
-│       │   ├── finance/                  # FinancePages.jsx (claims), PayrollPage.jsx, TaxCalculator.jsx
+│       │   ├── finance/                  # Claims, payroll overview, payslip, tax calculator, tax proofs, forms, rules, payroll report
 │       │   ├── people/                   # OrgChartView.jsx, EmployeeDirectoryPage.jsx, Digital & Celebrations
 │       │   ├── profile/                  # ProfileWorkspace.jsx, ProfileAndDocsPages.jsx
 │       │   ├── policies/                 # PolicyCenter.jsx, PoliciesPage.jsx

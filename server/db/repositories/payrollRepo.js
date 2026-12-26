@@ -1,12 +1,12 @@
+import { httpError } from '../../utils/httpError.js';
 import { parseJsonSafe } from '../mappers.js';
 
-const HEADS = ['basic', 'hra', 'other', 'food'];
+const HEADS = ['basic', 'hra', 'lta', 'childEdu', 'other', 'food'];
+const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
+const LANDLORD_PAN_ABOVE = 100000;
+const HISTORY_LIMIT = 20;
 
-function badRequest(message) {
-  const err = new Error(message);
-  err.status = 400;
-  return err;
-}
+const badRequest = (message) => httpError(400, message);
 
 /** Whole rupees, zero or more. Empty input stays null so "not entered" differs from 0. */
 function amount(value, field) {
@@ -35,6 +35,9 @@ function cleanSalary(input = {}) {
       const value = amount(input.months?.[month]?.[key], `Month ${month} ${key}`);
       if (value !== null) row[key] = value;
     }
+    const unpaidDays = amount(input.months?.[month]?.unpaidDays, `Month ${month} unpaid days`);
+    if (unpaidDays > 31) throw badRequest('Unpaid days cannot be more than 31 in a month.');
+    if (unpaidDays) row.unpaidDays = unpaidDays;
     if (Object.keys(row).length) months[month] = row;
   }
 
@@ -44,29 +47,54 @@ function cleanSalary(input = {}) {
     months,
     pfBasis: oneOf(input.pfBasis, ['ceiling', 'full', 'none']),
     professionalTax: amount(input.professionalTax, 'Professional tax') ?? 0,
+    professionalTaxFeb: amount(input.professionalTaxFeb, 'Professional tax in February'),
     perquisites: amount(input.perquisites, 'Perquisites') ?? 0,
+    employerNps: amount(input.employerNps, 'Employer NPS') ?? 0,
   };
 }
 
-function cleanDeclaration(input = {}) {
-  const pan = text(input.pan, 10).toUpperCase();
-  if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) throw badRequest('PAN must look like ABCDE1234F.');
+function readPan(value, label) {
+  const pan = text(value, 10).toUpperCase();
+  if (pan && !PAN.test(pan)) throw badRequest(`${label} must look like ABCDE1234F.`);
+  return pan;
+}
 
+/** In the old regime a rent or home loan claim is only accepted with the details the claims form asks for. */
+function assertClaimDetails(d) {
+  if (d.regime !== 'old') return;
+  if (d.monthlyRent && !(d.landlordName && d.landlordAddress)) throw badRequest("Enter the landlord's name and address for the rent claim.");
+  if (d.monthlyRent * 12 > LANDLORD_PAN_ABOVE && !d.landlordPan) throw badRequest("Enter the landlord's PAN, because the rent is over ₹1,00,000 a year.");
+  if (d.homeLoanInterest && !(d.lenderName && d.lenderPan)) throw badRequest("Enter the lender's name and PAN for the home loan interest.");
+}
+
+function cleanDeclaration(input = {}) {
   const out = {
     regime: oneOf(input.regime, ['new', 'old']),
-    pan,
+    pan: readPan(input.pan, 'PAN'),
     ageGroup: oneOf(input.ageGroup, ['below60', 'senior', 'superSenior']),
     rentCity: text(input.rentCity, 40),
+    landlordName: text(input.landlordName),
+    landlordAddress: text(input.landlordAddress, 250),
+    landlordPan: readPan(input.landlordPan, "The landlord's PAN"),
+    landlordRelation: oneOf(input.landlordRelation, ['Not related', 'Parent', 'Spouse', 'Sibling', 'Other relative']),
+    lenderName: text(input.lenderName),
+    lenderPan: readPan(input.lenderPan, "The lender's PAN"),
+    schoolChildren: Math.min(2, amount(input.schoolChildren, 'Children in school') ?? 0),
     parentsSenior: Boolean(input.parentsSenior),
     hasPreviousEmployer: Boolean(input.hasPreviousEmployer),
     previousEmployer: { name: text(input.previousEmployer?.name) },
   };
-  for (const key of ['monthlyRent', 'sec80C', 'nps', 'healthSelf', 'healthParents', 'educationLoan', 'homeLoanInterest', 'otherIncome']) {
+  const yearly = [
+    'monthlyRent', 'ltaSpent', 'ppf', 'elss', 'lifeInsurance', 'tuitionFees', 'homeLoanPrincipal', 'sec80C', 'nps',
+    'healthSelf', 'healthParents', 'educationLoan', 'homeLoanInterest', 'otherIncome',
+  ];
+  for (const key of yearly) {
     out[key] = amount(input[key], key) ?? 0;
   }
   for (const key of ['gross', 'exemptions', 'professionalTax', 'pf', 'tds']) {
     out.previousEmployer[key] = amount(input.previousEmployer?.[key], `Previous employer ${key}`) ?? 0;
   }
+  assertClaimDetails(out);
   return out;
 }
 
@@ -74,15 +102,12 @@ export function createPayrollRepository(driver) {
   async function getPayroll(employeeId, taxYear) {
     const employee = await driver.get('SELECT * FROM employees WHERE id = $1', [employeeId]);
     const person = employee || (await driver.get('SELECT * FROM users WHERE employee_id = $1', [employeeId]));
-    if (!person) {
-      const err = new Error('Employee not found.');
-      err.status = 404;
-      throw err;
-    }
-    const row = await driver.get(
-      'SELECT * FROM payroll_records WHERE employee_id = $1 AND tax_year = $2',
-      [employeeId, taxYear]
-    );
+    if (!person) throw httpError(404, 'Employee not found.');
+    const [row, profileRow] = await Promise.all([
+      driver.get('SELECT * FROM payroll_records WHERE employee_id = $1 AND tax_year = $2', [employeeId, taxYear]),
+      driver.get('SELECT profile_data FROM employee_profiles WHERE persona_key = $1', [employeeId]),
+    ]);
+    const bank = parseJsonSafe(profileRow?.profile_data, {})?.bank || {};
     return {
       employee: {
         id: employeeId,
@@ -92,6 +117,11 @@ export function createPayrollRepository(driver) {
         department: person.department,
         salaryMonthly: Number(person.salary_monthly || 0),
         joiningDate: person.joining_date || '',
+        location: person.location || '',
+        uan: text(bank.uan, 20),
+        pan: PAN.test(text(bank.pan, 10).toUpperCase()) ? text(bank.pan, 10).toUpperCase() : '',
+        bankName: text(bank.bankName, 80),
+        bankEnding: String(bank.accountNumber || '').replace(/\D/g, '').slice(-4),
       },
       taxYear,
       salary: parseJsonSafe(row?.salary, null),
@@ -125,10 +155,17 @@ export function createPayrollRepository(driver) {
     return getPayroll(employeeId, taxYear);
   }
 
-  return {
-    getPayroll,
-    savePayrollSalary,
-    savePayrollDeclaration: async (employeeId, taxYear, input) =>
-      savePart(employeeId, taxYear, 'declaration', cleanDeclaration(input)),
-  };
+  /** Only the employee signs. A change by HR removes the signature, until the employee has saved it again. */
+  async function savePayrollDeclaration(person, employeeId, taxYear, input) {
+    const declaration = cleanDeclaration(input);
+    const own = person.employeeId === employeeId;
+    const at = new Date().toISOString();
+    const before = (await getPayroll(employeeId, taxYear)).declaration;
+    declaration.signedAt = own ? at : '';
+    declaration.signedBy = own ? person.name : '';
+    declaration.history = [{ at, by: person.name, role: person.role, regime: declaration.regime }, ...(before?.history || [])].slice(0, HISTORY_LIMIT);
+    return savePart(employeeId, taxYear, 'declaration', declaration);
+  }
+
+  return { getPayroll, savePayrollSalary, savePayrollDeclaration };
 }

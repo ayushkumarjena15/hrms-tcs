@@ -381,6 +381,7 @@ export default function App() {
             initialTab={portal.activeSub}
             activeCompany={portal.activeCompany}
             canManage={isAdminRole(portal.authUser.role) && isAdminRole(portal.persona)}
+            canDecide={portal.authUser.role === 'hr_admin' && portal.persona === 'hr_admin'}
             ownEmployeeId={portal.currentEmployeeId}
             employees={portal.employees}
             mobileVerified={portal.mobileVerified}

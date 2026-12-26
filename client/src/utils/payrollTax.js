@@ -2,9 +2,14 @@
  * Salary and income-tax calculations for one employee and one tax year (April to March).
  * Pure functions with no React or API code. Rates cover tax years 2025-26 and 2026-27.
  */
+import { SAVINGS_KEYS, isProofStage, onlyApproved } from './payrollClaims.js';
+
+/** Optional heads are left out of the sheets of people who do not get them. */
 export const EARNING_HEADS = [
   { key: 'basic', label: 'Basic' },
   { key: 'hra', label: 'House Rent Allowance' },
+  { key: 'lta', label: 'Leave Travel Allowance', optional: true },
+  { key: 'childEdu', label: 'Children Education Allowance', optional: true },
   { key: 'other', label: 'Other Allowance' },
   { key: 'food', label: 'Food Allowance' },
 ];
@@ -30,13 +35,16 @@ const NEW_SLABS = [
 const OLD_EXEMPT = { below60: 250000, senior: 300000, superSenior: 500000 };
 
 const REGIMES = {
-  new: { standardDeduction: 75000, rebateLimit: 1200000, maxRebate: 60000 },
-  old: { standardDeduction: 50000, rebateLimit: 500000, maxRebate: 12500 },
+  new: { standardDeduction: 75000, rebateLimit: 1200000, maxRebate: 60000, employerNps: 0.14 },
+  old: { standardDeduction: 50000, rebateLimit: 500000, maxRebate: 12500, employerNps: 0.1 },
 };
 
 export const REGIME_NAMES = { new: 'New regime', old: 'Old regime' };
 
-const LIMITS = { sec80C: 150000, nps: 50000, homeLoan: 200000, professionalTax: 2500 };
+/** Tax-free education allowance per child and month, for at most two children. */
+export const childEducationLimit = (taxYear) => (taxYear >= 2026 ? 3000 : 100);
+
+export const LIMITS = { sec80C: 150000, nps: 50000, homeLoan: 200000, professionalTax: 2500 };
 
 export const num = (value) => {
   const parsed = Number(value);
@@ -130,7 +138,8 @@ export function incomeTax(income, regime, ageGroup = 'below60') {
   else if (regime === 'new') rebate = Math.max(0, tax - (income - rules.rebateLimit));
   const surcharge = surchargeOn(income, tax, regime, slabs);
   const cess = Math.round((tax - rebate + surcharge) * 0.04);
-  return { tax, rebate, surcharge, cess, total: tax - rebate + surcharge + cess };
+  const total = Math.round((tax - rebate + surcharge + cess) / 10) * 10; // tax is payable to the nearest 10 rupees
+  return { tax, rebate, surcharge, cess, total };
 }
 
 /** How much more must be claimed before the old regime costs no more than the new one. 0 when it already does. */
@@ -146,6 +155,7 @@ export function extraClaimsForOld({ regimes }, ageGroup) {
   return enough * 10;
 }
 
+/** Pay is for the days worked: from the joining date, without unpaid days. An amount entered by HR always counts as it is. */
 function buildMonths(taxYear, salary, structure, period) {
   const joined = /^\d{4}-\d{2}/.test(salary.joiningDate || '') ? salary.joiningDate.split('-').map(Number) : null;
   const periodIndex = TAX_MONTHS.indexOf(period);
@@ -153,13 +163,21 @@ function buildMonths(taxYear, salary, structure, period) {
     const year = calendarYear(taxYear, month);
     const entered = salary.months?.[month] || {};
     const employed = !joined || year * 12 + month >= joined[0] * 12 + joined[1];
-    const row = { month, year, label: monthLabel(taxYear, month), employed, projected: index > periodIndex };
+    const days = new Date(year, month, 0).getDate();
+    const joinedThisMonth = joined && joined[0] === year && joined[1] === month;
+    const possibleDays = !employed ? 0 : joinedThisMonth ? days - Math.max(1, joined[2] || 1) + 1 : days;
+    const unpaidDays = Math.min(possibleDays, num(entered.unpaidDays));
+    const paidDays = possibleDays - unpaidDays;
+    const share = paidDays / days;
+    const row = { month, year, label: monthLabel(taxYear, month), employed, projected: index > periodIndex, paidDays, unpaidDays };
     for (const { key } of EARNING_HEADS) {
-      row[key] = !employed ? 0 : entered[key] == null ? num(structure[key]) : num(entered[key]);
+      row[key] = !employed ? 0 : entered[key] == null ? Math.round(num(structure[key]) * share) : num(entered[key]);
     }
+    row.employerNps = Math.round(num(salary.employerNps) * share);
     row.gross = sum(EARNING_HEADS, ({ key }) => row[key]);
     row.pf = employed ? employeePf(row.basic, salary.pfBasis, year, month) : 0;
-    row.professionalTax = employed && row.gross > 0 ? num(salary.professionalTax) : 0;
+    const professionalTax = month === 2 && salary.professionalTaxFeb != null ? salary.professionalTaxFeb : salary.professionalTax;
+    row.professionalTax = row.gross > 0 ? num(professionalTax) : 0;
     row.enteredTds = employed && entered.tds != null ? num(entered.tds) : null;
     return row;
   });
@@ -179,22 +197,46 @@ function hraExemption(months, declaration, taxYear) {
   });
 }
 
+/** Allowances that are tax-free in the old regime. */
+function exemptionRows(months, hraRows, declaration, previous, taxYear) {
+  const childLimit = childEducationLimit(taxYear) * Math.min(2, num(declaration.schoolChildren));
+  return [
+    { section: '10(13A)', label: 'House rent allowance', amount: sum(hraRows, (r) => r.exempt) },
+    { section: '10(14)', label: 'Children education allowance', amount: sum(months, (m) => Math.min(m.childEdu, childLimit)) },
+    { section: '10(5)', label: 'Leave travel', amount: Math.min(sum(months, (m) => m.lta), num(declaration.ltaSpent)) },
+    { section: '', label: 'Allowed by previous employer', amount: num(previous.exemptions) },
+  ].filter((r) => r.amount > 0);
+}
+
+/** The employer's own NPS payment is income first, and then deducted up to a share of Basic, in both regimes. */
+function employerNpsRow(regime, months) {
+  return {
+    code: '80CCD(2)',
+    label: 'Employer NPS contribution',
+    amount: sum(months, (m) => m.employerNps),
+    limit: Math.round(sum(months, (m) => m.basic) * REGIMES[regime].employerNps),
+  };
+}
+
+const withAllowed = (rows) => rows.filter((r) => r.amount > 0).map((r) => ({ ...r, allowed: Math.min(r.amount, r.limit) }));
+
 function chapterViaDeductions(months, declaration, previous) {
   const pf = sum(months, (m) => m.pf) + num(previous.pf);
   const selfLimit = declaration.ageGroup && declaration.ageGroup !== 'below60' ? 50000 : 25000;
-  const rows = [
-    { code: '80C', label: 'PF, PPF, ELSS, life insurance and similar', amount: pf + num(declaration.sec80C), limit: LIMITS.sec80C },
+  return [
+    { code: '80C', label: 'PF, PPF, ELSS, life insurance and similar', amount: pf + sum(SAVINGS_KEYS, (key) => num(declaration[key])), limit: LIMITS.sec80C },
     { code: '80CCD(1B)', label: 'Own NPS contribution', amount: num(declaration.nps), limit: LIMITS.nps },
     { code: '80D', label: 'Health insurance: self and family', amount: num(declaration.healthSelf), limit: selfLimit },
     { code: '80D', label: 'Health insurance: parents', amount: num(declaration.healthParents), limit: declaration.parentsSenior ? 50000 : 25000 },
     { code: '80E', label: 'Education loan interest', amount: num(declaration.educationLoan), limit: Infinity },
   ];
-  return rows.filter((r) => r.amount > 0).map((r) => ({ ...r, allowed: Math.min(r.amount, r.limit) }));
 }
 
-function computeRegime(regime, { months, hraRows, viaRows, declaration, previous, annualGross }) {
+function computeRegime(regime, { months, exempt, claimRows, declaration, previous, annualGross }) {
   const old = regime === 'old';
-  const exemptions = old ? sum(hraRows, (r) => r.exempt) + num(previous.exemptions) : 0;
+  const viaRows = withAllowed([...(old ? claimRows : []), employerNpsRow(regime, months)]);
+  const exemptRows = old ? exempt : [];
+  const exemptions = sum(exemptRows, (r) => r.amount);
   const standardDeduction = Math.min(REGIMES[regime].standardDeduction, Math.max(0, annualGross - exemptions));
   const ownPt = old ? Math.min(LIMITS.professionalTax, sum(months, (m) => m.professionalTax)) : 0;
   const previousPt = old ? Math.min(LIMITS.professionalTax - ownPt, num(previous.professionalTax)) : 0;
@@ -203,20 +245,25 @@ function computeRegime(regime, { months, hraRows, viaRows, declaration, previous
   const otherIncome = num(declaration.otherIncome);
   const houseProperty = old ? -Math.min(LIMITS.homeLoan, num(declaration.homeLoanInterest)) : 0;
   const grossTotal = Math.max(0, netSalary + otherIncome + houseProperty);
-  const viaTotal = old ? Math.min(grossTotal, sum(viaRows, (r) => r.allowed)) : 0;
+  const viaTotal = Math.min(grossTotal, sum(viaRows, (r) => r.allowed));
   const taxableIncome = Math.round((grossTotal - viaTotal) / 10) * 10;
   return {
-    regime, exemptions, standardDeduction, ownPt, previousPt, sec16, netSalary, otherIncome, houseProperty,
+    regime, exemptRows, viaRows, exemptions, standardDeduction, ownPt, previousPt, sec16, netSalary, otherIncome, houseProperty,
     grossTotal, viaTotal, taxableIncome, ...incomeTax(taxableIncome, regime, declaration.ageGroup),
   };
 }
 
-/** The months with TDS: HR's entry when there is one, otherwise an even share of the tax still due. */
-function withTds(monthsBefore, annualTax, previousTds) {
+/**
+ * The months with TDS: HR's entry when there is one, otherwise an even share of the tax still due.
+ * `finalTax` replaces the yearly tax from January, when only approved claims count.
+ */
+function withTds(monthsBefore, annualTax, finalTax, previousTds) {
   const months = monthsBefore.map((m) => ({ ...m }));
   let due = annualTax - previousTds;
   const employed = months.filter((m) => m.employed);
+  const firstFinal = employed.findIndex((m) => m.month <= 3);
   employed.forEach((m, index) => {
+    if (index === firstFinal) due += finalTax - annualTax;
     m.tds = m.enteredTds ?? Math.round(Math.max(0, due) / (employed.length - index));
     due -= m.tds;
   });
@@ -227,8 +274,11 @@ function withTds(monthsBefore, annualTax, previousTds) {
   return months;
 }
 
-/** Complete result for the payroll page. `period` is the calendar month of the slip. */
-export function computePayroll({ taxYear, period, salaryMonthly, salary = {}, declaration = {} }) {
+/**
+ * Complete result for the payroll page. `period` is the calendar month of the slip.
+ * `proofs` are the employee's proofs of claims. Leave them out to count every claim, as the calculator does.
+ */
+export function computePayroll({ taxYear, period, salaryMonthly, salary = {}, declaration = {}, proofs, today }) {
   const structure = salary.structure || defaultStructure(salaryMonthly);
   const plainMonths = buildMonths(taxYear, salary, structure, period);
   const previous = declaration.hasPreviousEmployer ? declaration.previousEmployer || {} : {};
@@ -236,32 +286,48 @@ export function computePayroll({ taxYear, period, salaryMonthly, salary = {}, de
     const ytd = sum(plainMonths.filter((m) => !m.projected), (m) => m[head.key]);
     const projected = sum(plainMonths.filter((m) => m.projected), (m) => m[head.key]);
     return { ...head, monthly: plainMonths.find((m) => m.month === period)[head.key], ytd, projected, total: ytd + projected };
-  });
+  }).filter((h) => !h.optional || h.total > 0 || num(structure[h.key]) > 0);
   const ownGross = sum(heads, (h) => h.total);
   const previousGross = num(previous.gross);
   const perquisites = num(salary.perquisites);
-  const annualGross = ownGross + previousGross + perquisites;
+  const employerNps = sum(plainMonths, (m) => m.employerNps);
+  const annualGross = ownGross + previousGross + perquisites + employerNps;
 
-  const hraRows = hraExemption(plainMonths, declaration, taxYear);
-  const viaRows = chapterViaDeductions(plainMonths, declaration, previous);
-  const input = { months: plainMonths, hraRows, viaRows, declaration, previous, annualGross };
-  const regimes = { new: computeRegime('new', input), old: computeRegime('old', input) };
+  const computeWith = (claims) => {
+    const hraRows = hraExemption(plainMonths, claims, taxYear);
+    const input = {
+      months: plainMonths, declaration: claims, previous, annualGross,
+      exempt: exemptionRows(plainMonths, hraRows, claims, previous, taxYear),
+      claimRows: chapterViaDeductions(plainMonths, claims, previous),
+    };
+    return { hraRows, regimes: { new: computeRegime('new', input), old: computeRegime('old', input) } };
+  };
+  const monthsEmployed = plainMonths.filter((m) => m.employed).length;
+  const declared = computeWith(declaration);
+  const approved = proofs ? computeWith(onlyApproved(declaration, proofs, monthsEmployed)) : declared;
+  const proofStage = Boolean(proofs) && isProofStage(taxYear, period, today);
+  const { hraRows, regimes } = proofStage ? approved : declared;
   const regime = declaration.regime === 'old' ? 'old' : 'new';
   const selected = regimes[regime];
 
   const previousTds = num(previous.tds);
-  const monthsByRegime = {
-    new: withTds(plainMonths, regimes.new.total, previousTds),
-    old: withTds(plainMonths, regimes.old.total, previousTds),
-  };
+  const tdsFor = (key, final) => withTds(plainMonths, declared.regimes[key].total, final[key].total, previousTds);
+  const monthsByRegime = { new: tdsFor('new', regimes), old: tdsFor('old', regimes) };
   const months = monthsByRegime[regime];
+  // What happens from January when nothing more is approved.
+  const unapproved = {
+    extraTax: approved.regimes[regime].total - declared.regimes[regime].total,
+    tdsPerMonth: tdsFor(regime, approved.regimes).find((m) => m.month === 3).tds,
+    tdsAsDeclared: tdsFor(regime, declared.regimes).find((m) => m.month === 3).tds,
+  };
   const paid = months.filter((m) => m.employed && !m.projected);
   const remainingMonths = months.filter((m) => m.employed && m.projected).length;
   const tdsTillDate = sum(paid, (m) => m.tds);
   const netTax = selected.total - tdsTillDate - previousTds;
 
   return {
-    structure, months, monthsByRegime, heads, ownGross, previousGross, perquisites, annualGross, hraRows, viaRows, regimes, regime, selected,
+    structure, months, monthsByRegime, heads, ownGross, previousGross, perquisites, employerNps, annualGross, hraRows, regimes, regime, selected,
+    monthsEmployed, proofStage, unapproved,
     current: months.find((m) => m.month === period),
     previousTds, tdsTillDate, netTax, remainingMonths,
     calculatedTdsMonths: paid.filter((m) => m.enteredTds == null).length,

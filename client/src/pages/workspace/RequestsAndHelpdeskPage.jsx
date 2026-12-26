@@ -186,6 +186,10 @@ export function HelpDeskView({
         : 'Attendance correction is turned off in your company. Please talk to HR Admin.';
       actionLabel = 'Open Attendance';
       actionType = 'nav-attendance';
+    } else if (lower.includes('proof')) {
+      reply = 'Open Tax Proofs and add one file for each claim by 15 January. HR Admin approves it or sends it back with a reason.';
+      actionLabel = 'Open Tax Proofs';
+      actionType = 'nav-proofs';
     } else if (lower.includes('tax') || lower.includes('regime')) {
       reply = 'The Tax Calculator compares the new and the old regime for the year 1 April to 31 March.';
       actionLabel = 'Open Tax Calculator';
@@ -239,6 +243,7 @@ export function HelpDeskView({
     else if (actionType === 'nav-offboarding') onNavigate?.('offboarding');
     else if (actionType === 'nav-attendance') onNavigate?.('attendance');
     else if (actionType === 'nav-tax') onNavigate?.('payroll', 'calculator');
+    else if (actionType === 'nav-proofs') onNavigate?.('payroll', 'proofs');
   };
 
   const handleSend = (e) => {

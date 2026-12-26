@@ -289,6 +289,7 @@ export function createWorkforceRepository(driver) {
       await runner.run('DELETE FROM employee_profiles WHERE employee_id = $1 OR persona_key = $1', [employeeId]);
       await runner.run('DELETE FROM contact_verifications WHERE employee_id = $1', [employeeId]);
       await runner.run('DELETE FROM payroll_records WHERE employee_id = $1', [employeeId]);
+      await runner.run('DELETE FROM payroll_proofs WHERE employee_id = $1', [employeeId]);
       await runner.run('DELETE FROM employees WHERE id = $1', [employeeId]);
     });
 

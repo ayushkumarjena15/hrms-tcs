@@ -5,6 +5,7 @@ import { createAuthRepository } from './authRepo.js';
 import { createContactRepository } from './contactRepo.js';
 import { createWorkforceRepository } from './workforceRepo.js';
 import { createPayrollRepository } from './payrollRepo.js';
+import { createPayrollProofsRepository } from './payrollProofsRepo.js';
 import { createTicketsRepository } from './ticketsRepo.js';
 import { createRequestsRepository } from './requestsRepo.js';
 import { createDatabaseRepository } from './databaseRepo.js';
@@ -19,6 +20,7 @@ export function createHrmsStore(driver) {
     ...createContactRepository(driver),
     ...createWorkforceRepository(driver),
     ...createPayrollRepository(driver),
+    ...createPayrollProofsRepository(driver),
     ...createRequestsRepository(driver),
     ...createTicketsRepository(driver),
     ...createGovernanceRepository(driver),

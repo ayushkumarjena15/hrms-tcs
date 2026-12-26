@@ -38,6 +38,10 @@ export function GlobalSearchModal({
           page('Payslips & Salary Breakdown', 'payroll', 'payslip'),
           page('Tax Slip', 'payroll', 'tax-slip'),
           page('Tax Calculator (Old & New Regime)', 'payroll', 'calculator'),
+          page('Tax Declaration', 'payroll', 'declaration'),
+          page('Tax Proofs', 'payroll', 'proofs'),
+          page('Tax Forms', 'payroll', 'forms'),
+          page('Tax Rules', 'payroll', 'rules'),
           page('Reimbursements & Claims', 'reimbursements'),
           page('Company Policies', 'policies'),
         ]

@@ -80,6 +80,14 @@ export function createAccessRepository(driver) {
     return row;
   }
 
+  /** Tax proofs hold private papers, so only HR Admin decides on them. */
+  async function assertCanDecideOnPayroll(user, employeeId, activeCompanyId) {
+    assertIsApprover(user);
+    if (user.role !== 'hr_admin') throw httpError(403, 'Tax proofs are checked by HR Admin only.');
+    const employee = await assertCompanyRecordAccess('employees', employeeId, user, activeCompanyId);
+    await assertCanDecideFor(user, employeeId, employee.company_id, activeCompanyId);
+  }
+
   /** The person, or HR within the same company, may remove a request that is still pending. */
   async function assertCanWithdraw(user, kind, id, activeCompanyId) {
     const row = await getRecordOwner(kind, id);
@@ -122,6 +130,7 @@ export function createAccessRepository(driver) {
   return {
     assertIsApprover,
     assertCanDecideOn,
+    assertCanDecideOnPayroll,
     assertCanActForEmployee,
     assertCanWithdraw,
     assertCanOpenOnboarding,

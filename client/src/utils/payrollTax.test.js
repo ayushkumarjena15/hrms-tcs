@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { amountInWords } from './amountInWords.js';
+import { isProofStage, sectionName } from './payrollClaims.js';
 import { computePayroll, employeePf, extraClaimsForOld, incomeTax, slabBreakdown } from './payrollTax.js';
 
 const base = {
@@ -129,4 +131,63 @@ test('finds the claims that make the old regime as cheap as the new one', () => 
   const cheap = run({ salary: { ...salary }, declaration: { homeLoanInterest: 200000, sec80C: 150000, nps: 50000, monthlyRent: 90000, rentCity: 'Mumbai', healthSelf: 25000, healthParents: 25000, educationLoan: 300000 } });
   assert.ok(cheap.regimes.old.total < cheap.regimes.new.total);
   assert.equal(extraClaimsForOld(cheap), 0);
+});
+
+test('allowances and separate savings lower the tax in the old regime only', () => {
+  const r = run({
+    salary: { structure: { basic: 50000, hra: 0, lta: 5000, childEdu: 6000, other: 39000, food: 0 }, pfBasis: 'none' },
+    declaration: { schoolChildren: 1, ltaSpent: 45000, ppf: 30000, elss: 24000, lifeInsurance: 10000, tuitionFees: 20000, homeLoanPrincipal: 80000 },
+  });
+  assert.equal(r.regimes.old.exemptions, 36000 + 45000);
+  assert.equal(r.regimes.old.viaTotal, 150000);
+  assert.equal(r.regimes.new.exemptions + r.regimes.new.viaTotal, 0);
+  assert.deepEqual(r.heads.map((h) => h.key), ['basic', 'hra', 'lta', 'childEdu', 'other', 'food']);
+  assert.deepEqual(run().heads.map((h) => h.key), ['basic', 'hra', 'other', 'food']);
+  const before = run({ taxYear: 2025, salary: { structure: { basic: 50000, childEdu: 6000 }, pfBasis: 'none' }, declaration: { schoolChildren: 5 } });
+  assert.equal(before.regimes.old.exemptions, 2400);
+});
+
+test('employer NPS is income first and then deducted up to the share of Basic', () => {
+  const r = run({ salary: { ...base.salary, employerNps: 7000 } });
+  assert.equal(r.annualGross, 1284000);
+  assert.equal(r.regimes.new.viaTotal, 84000);
+  assert.equal(r.regimes.old.viaTotal, 60000);
+  assert.equal(r.current.gross, 100000);
+});
+
+test('pay is for the days worked, and an entered amount counts as it is', () => {
+  const r = run({ salary: { ...base.salary, joiningDate: '2026-06-16', months: { 7: { unpaidDays: 31 }, 8: { unpaidDays: 5, basic: 50000 } }, professionalTax: 200, professionalTaxFeb: 300 } });
+  const [, may, june, july, august] = r.months;
+  assert.deepEqual([may.gross, may.paidDays, june.paidDays, june.basic, june.gross], [0, 0, 15, 25000, 50000]);
+  assert.deepEqual([july.gross, july.professionalTax, july.unpaidDays], [0, 0, 31]);
+  assert.deepEqual([august.basic, august.hra], [50000, Math.round(20000 * 26 / 31)]);
+  assert.deepEqual([r.months[9].professionalTax, r.months[10].professionalTax], [200, 300]);
+});
+
+test('from January only approved claims count, and the TDS adds up', () => {
+  const claims = { regime: 'old', ppf: 100000, homeLoanInterest: 200000, monthlyRent: 30000, rentCity: 'Pune' };
+  const proofs = [
+    { claim: 'ppf', amount: 150000, status: 'Approved' },
+    { claim: 'homeLoanInterest', amount: 120000, status: 'Approved' },
+    { claim: 'monthlyRent', amount: 360000, status: 'Pending' },
+  ];
+  const at = (period, today) => run({ period, declaration: claims, proofs, today });
+  const december = at(12, new Date(2026, 11, 26));
+  const january = at(1, new Date(2027, 0, 5));
+  assert.equal(december.regimes.old.taxableIncome, 1200000 - 240000 - 50000 - 200000 - 100000);
+  assert.equal(january.regimes.old.taxableIncome, 1200000 - 50000 - 120000 - 100000);
+  assert.equal(january.months[0].tds, december.months[0].tds);
+  assert.equal(december.unapproved.extraTax, january.selected.total - december.selected.total);
+  assert.equal(december.unapproved.tdsPerMonth, january.months[11].tds);
+  assert.equal(january.months.reduce((t, m) => t + m.tds, 0), january.selected.total);
+  // Looking ahead in December, and the years before proofs existed, count what is declared.
+  assert.equal(at(1, new Date(2026, 11, 26)).selected.total, december.selected.total);
+  assert.equal(isProofStage(2025, 2, new Date(2026, 11, 26)), false);
+});
+
+test('sections have new numbers from tax year 2026-27, and amounts can be written in words', () => {
+  assert.deepEqual([sectionName('80C', 2025), sectionName('80C', 2026), sectionName('10(13A)', 2026)], ['Section 80C', 'Section 123', 'Schedule III']);
+  assert.equal(amountInWords(126709), 'One lakh twenty-six thousand seven hundred nine rupees only');
+  assert.equal(amountInWords(10020015), 'One crore twenty thousand fifteen rupees only');
+  assert.equal(amountInWords(-5), 'Zero rupees only');
 });

@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Calculator, CalendarRange, FileSpreadsheet, FileText, ReceiptText, Save, Settings2, SlidersHorizontal } from 'lucide-react';
+import {
+  AlertCircle, BookOpen, Calculator, CalendarRange, ChartColumn, FileCheck2, FileSpreadsheet, FileText, Files, LayoutDashboard,
+  ReceiptText, Save, Settings2, SlidersHorizontal,
+} from 'lucide-react';
 import { hrmsApi } from '../../api/hrmsApi';
 import {
   TAX_MONTHS,
@@ -11,18 +14,28 @@ import {
   taxYearLabel,
 } from '../../utils/payrollTax';
 import { DeclarationForm, SalaryForm } from './PayrollForms';
+import PayrollHome from './PayrollHome';
+import PayrollProofs from './PayrollProofs';
+import PayrollReport from './PayrollReport';
 import { PayslipSheet, TaxSlipSheet, TransactionsSheet, YearSheet, rupees } from './PayrollSheets';
 import TaxCalculator from './TaxCalculator';
+import TaxForms from './TaxForms';
+import TaxRules from './TaxRules';
 import { leaveSafely } from '../../utils/unsavedChanges';
 
 const TABS = [
-  { id: 'tax-slip', label: 'Tax Slip', icon: FileSpreadsheet },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'payslip', label: 'Payslip', icon: FileText },
   { id: 'transactions', label: 'Payslip Transactions', icon: ReceiptText },
-  { id: 'calculator', label: 'Tax Calculator', icon: Calculator },
   { id: 'year', label: 'April–March', icon: CalendarRange },
+  { id: 'calculator', label: 'Tax Calculator', icon: Calculator },
   { id: 'declaration', label: 'Tax Declaration', icon: SlidersHorizontal },
+  { id: 'proofs', label: 'Tax Proofs', icon: FileCheck2 },
+  { id: 'tax-slip', label: 'Tax Slip', icon: FileSpreadsheet },
+  { id: 'forms', label: 'Tax Forms', icon: Files },
+  { id: 'rules', label: 'Tax Rules', icon: BookOpen },
   { id: 'salary', label: 'Salary Setup', icon: Settings2, hrOnly: true },
+  { id: 'report', label: 'Payroll Report', icon: ChartColumn, hrOnly: true },
 ];
 
 const EMPTY_DECLARATION = {
@@ -34,6 +47,8 @@ const EMPTY_DECLARATION = {
   monthlyRent: 0,
   rentCity: 'Other city',
   parentsSenior: false,
+  schoolChildren: 0,
+  landlordRelation: 'Not related',
 };
 
 function buildSalaryDraft(salary, structure) {
@@ -41,7 +56,9 @@ function buildSalaryDraft(salary, structure) {
     joiningDate: '',
     pfBasis: 'ceiling',
     professionalTax: 0,
+    professionalTaxFeb: null,
     perquisites: 0,
+    employerNps: 0,
     ...salary,
     structure: { ...structure },
     months: { ...salary?.months },
@@ -54,9 +71,9 @@ function withJoiningDate({ employee, salary, ...data }) {
   return { ...data, employee, salarySaved: Boolean(salary), salary: { ...salary, joiningDate: salary?.joiningDate || onRecord } };
 }
 
-export default function PayrollPage({ initialTab, activeCompany, canManage, ownEmployeeId, employees = [], mobileVerified, onShowToast }) {
+export default function PayrollPage({ initialTab, activeCompany, canManage, canDecide, ownEmployeeId, employees = [], mobileVerified, onShowToast }) {
   const start = useMemo(() => currentPeriod(), []);
-  const [tab, setTab] = useState(initialTab || 'tax-slip');
+  const [tab, setTab] = useState(initialTab || 'overview');
   const [employeeId, setEmployeeId] = useState(canManage ? employees[0]?.id || ownEmployeeId : ownEmployeeId);
   const [taxYear, setTaxYear] = useState(start.taxYear);
   const [period, setPeriod] = useState(start.month);
@@ -118,11 +135,12 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
         salaryMonthly: record.employee.salaryMonthly,
         salary: record.salary,
         declaration: record.declaration || {},
+        proofs: record.proofs,
       }),
     [record, taxYear, period]
   );
   const preview = useMemo(
-    () => record && salary && computePayroll({ taxYear, period, salary, declaration }),
+    () => record && salary && computePayroll({ taxYear, period, salary, declaration, proofs: record.proofs }),
     [record, salary, declaration, taxYear, period]
   );
 
@@ -142,13 +160,28 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
     }
   };
 
+  const isOwn = employeeId === ownEmployeeId;
+  /** Proofs and the certificate. The page keeps the unsaved edits of both forms. */
+  const saveFiles = async (request, message) => {
+    try {
+      setRecord(withJoiningDate(await request));
+      onShowToast(message);
+      return true;
+    } catch (err) {
+      onShowToast(err.message || 'Could not save. Please try again.', 'info');
+      return false;
+    }
+  };
+
   const tabs = TABS.filter((t) => !t.hrOnly || canManage);
-  const activeTab = tabs.some((t) => t.id === tab) ? tab : 'tax-slip';
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : 'overview';
   const sheetProps = record && {
     result: saved,
     employee: record.employee,
     activeCompany,
     declaration: record.declaration || EMPTY_DECLARATION,
+    proofs: record.proofs,
+    certificate: record.certificate,
     salary: record.salary || {},
     taxYear,
     periodLabel: monthLabel(taxYear, period),
@@ -156,7 +189,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
   };
 
   return (
-    <div className="module-page">
+    <div className="module-page payroll-page">
       <div className="module-header">
         <div>
           <h2>Payroll &amp; Income Tax</h2>
@@ -213,9 +246,9 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
           <AlertCircle size={15} /> <span>{error}</span>
         </div>
       )}
-      {!record && !error && <div className="admin-empty-box">Loading payroll...</div>}
+      {!record && !error && activeTab !== 'report' && <div className="admin-empty-box">Loading payroll...</div>}
 
-      {record && !record.declaration && activeTab !== 'declaration' && (
+      {record && !record.declaration && !['declaration', 'report', 'rules'].includes(activeTab) && (
         <div className="pay-notice">
           <AlertCircle size={18} />
           <div>
@@ -225,7 +258,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
           <button type="button" className="btn-primary" onClick={() => setTab('declaration')}>Choose regime</button>
         </div>
       )}
-      {record && canManage && !record.salarySaved && activeTab !== 'salary' && (
+      {record && canManage && !record.salarySaved && !['salary', 'report', 'rules'].includes(activeTab) && (
         <div className="pay-notice">
           <AlertCircle size={18} />
           <div>
@@ -239,6 +272,42 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
         </div>
       )}
 
+      {record && activeTab === 'overview' && <PayrollHome {...sheetProps} onOpenTab={setTab} />}
+      {record && activeTab === 'proofs' && (
+        <PayrollProofs
+          {...sheetProps}
+          isOwn={isOwn}
+          canDecide={canDecide}
+          onShowToast={onShowToast}
+          onUpload={(claim, data) => saveFiles(hrmsApi.savePayrollProof(employeeId, taxYear, claim, data), 'Proof sent to HR.')}
+          onDecide={(claim, decision) =>
+            saveFiles(
+              hrmsApi.decidePayrollProof(employeeId, taxYear, claim, decision),
+              decision.status === 'Approved' ? 'Claim approved.' : 'Proof sent back to the employee.'
+            )
+          }
+        />
+      )}
+      {record && activeTab === 'forms' && (
+        <TaxForms
+          {...sheetProps}
+          canManage={canManage}
+          onShowToast={onShowToast}
+          onUpload={(data) => saveFiles(hrmsApi.savePayrollCertificate(employeeId, taxYear, data), 'Certificate added.')}
+        />
+      )}
+      {record && activeTab === 'rules' && <TaxRules key={employeeId} {...sheetProps} />}
+      {activeTab === 'report' && (
+        <PayrollReport
+          taxYear={taxYear}
+          period={period}
+          periodLabel={monthLabel(taxYear, period)}
+          onOpenEmployee={(id, nextTab) => leaveSafely(() => {
+            setEmployeeId(id);
+            setTab(nextTab);
+          })}
+        />
+      )}
       {record && activeTab === 'tax-slip' && <TaxSlipSheet {...sheetProps} />}
       {record && activeTab === 'payslip' && <PayslipSheet {...sheetProps} />}
       {record && activeTab === 'transactions' && (
@@ -261,7 +330,7 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
           onUse={(next) => {
             setDeclaration(next);
             setTab('declaration');
-            onShowToast('Check the declaration and press Save.', 'info');
+            onShowToast('Check the declaration, then press Sign and save.', 'info');
           }}
         />
       )}
@@ -272,12 +341,13 @@ export default function PayrollPage({ initialTab, activeCompany, canManage, ownE
           onChange={setDeclaration}
           result={preview}
           taxYear={taxYear}
+          isOwn={isOwn}
           actions={
             <button type="submit" className="btn-primary" disabled={saving}>
-              <Save size={15} /> {saving ? 'Saving...' : 'Save declaration'}
+              <Save size={15} /> {saving ? 'Saving...' : isOwn ? 'Sign and save' : 'Save declaration'}
             </button>
           }
-          onSubmit={() => save('declaration', declaration, 'Tax declaration saved.')}
+          onSubmit={() => save('declaration', declaration, isOwn ? 'Tax declaration signed and saved.' : 'Tax declaration saved.')}
         />
       )}
       {record && activeTab === 'salary' && (

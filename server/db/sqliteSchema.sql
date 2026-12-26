@@ -315,6 +315,23 @@ CREATE TABLE IF NOT EXISTS payroll_records (
   PRIMARY KEY (employee_id, tax_year)
 );
 
+-- Proofs of the claims in a tax declaration, and the yearly tax certificate. uploaded_at: milliseconds since 1970.
+CREATE TABLE IF NOT EXISTS payroll_proofs (
+  employee_id TEXT NOT NULL,
+  tax_year INTEGER NOT NULL,
+  claim TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  file TEXT NOT NULL,
+  amount BIGINT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'Pending',
+  note TEXT NOT NULL DEFAULT '',
+  decided_by TEXT,
+  decided_role TEXT,
+  decided_at TEXT,
+  uploaded_at BIGINT NOT NULL,
+  PRIMARY KEY (employee_id, tax_year, claim)
+);
+
 -- Every change, query and download made in the Super Admin database console
 CREATE TABLE IF NOT EXISTS database_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -56,7 +56,7 @@ export const HELPDESK_FAQS = [
     category: 'Payroll & Tax Regime',
     question: 'Can I declare 80C / HRA / 80D investments under the New Tax Regime?',
     answer:
-      'No. The New Regime only gives the ₹75,000 standard deduction. These claims count in the Old Regime. Open Payroll → Tax Calculator to compare both regimes for the year 1 April to 31 March.',
+      'No. The New Regime only gives the ₹75,000 standard deduction. These claims count in the Old Regime. Open Payroll → Tax Calculator to compare both regimes for the year 1 April to 31 March. In the Old Regime, add a proof for each claim under Tax Proofs by 15 January. HR Admin approves it, and from January only approved claims are counted.',
   },
   {
     id: 'faq-5',

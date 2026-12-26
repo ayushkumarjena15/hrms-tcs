@@ -1,4 +1,6 @@
 const MAX_LENGTH = 700000;
+const MAX_PDF_BYTES = 2 * 1024 * 1024;
+
 
 export const PICTURE_TYPES = 'image/png,image/jpeg,image/webp';
 
@@ -44,4 +46,18 @@ export async function readScreenshot(file) {
     }
   }
   throw new Error('This picture is too large. Please choose a smaller one.');
+}
+
+export const PROOF_TYPES = `application/pdf,${PICTURE_TYPES}`;
+
+/** A proof for payroll: a PDF as it is, or a picture made smaller. */
+export async function readProof(file) {
+  if (file.type !== 'application/pdf') return readScreenshot(file);
+  if (file.size > MAX_PDF_BYTES) throw new Error('This PDF is over 2 MB. Please choose a smaller one.');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('This file could not be read. Please choose it again.'));
+    reader.readAsDataURL(file);
+  });
 }

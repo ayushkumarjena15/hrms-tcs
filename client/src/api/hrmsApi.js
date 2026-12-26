@@ -171,5 +171,21 @@ export const hrmsApi = {
   /** part: 'declaration' (the employee or HR) or 'salary' (HR only) */
   savePayroll: (employeeId, taxYear, part, data) => send('PUT', `/payroll/${employeeId}/${taxYear}/${part}`, data),
 
+  getPayrollFile: (employeeId, taxYear, claim) => apiRequest(`/payroll/${employeeId}/${taxYear}/files/${claim}`),
+  savePayrollProof: (employeeId, taxYear, claim, data) => send('PUT', `/payroll/${employeeId}/${taxYear}/proofs/${claim}`, data),
+  /** HR Admin only: { status: 'Approved', amount } or { status: 'Rejected', note }, with the uploadedAt of the file that was checked */
+  decidePayrollProof: (employeeId, taxYear, claim, decision) => send('PATCH', `/payroll/${employeeId}/${taxYear}/proofs/${claim}`, decision),
+  savePayrollCertificate: (employeeId, taxYear, data) => send('PUT', `/payroll/${employeeId}/${taxYear}/certificate`, data),
+  async getPayrollReport(taxYear) {
+    const employees = [];
+    let after = '';
+    do {
+      const part = await apiRequest(`/payroll-report/${taxYear}?after=${encodeURIComponent(after)}`);
+      employees.push(...part.employees);
+      after = part.next;
+    } while (after);
+    return employees;
+  },
+
   saveSetting: (key, value) => send('PUT', `/settings/${key}`, { value }),
 };

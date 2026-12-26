@@ -32,6 +32,7 @@ app.use(
     origin: (origin, done) => done(null, !origin || CORS_ORIGINS.includes(origin)),
   })
 );
+app.use('/api/payroll', express.json({ limit: '3mb' })); // proofs can be PDF files
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/', (_req, res) => {

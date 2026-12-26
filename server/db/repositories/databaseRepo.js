@@ -15,6 +15,7 @@ const TABLE_RULES = {
   },
   contact_verifications: { hidden: ['code_hash'], noInsert: 'Verified contacts are created when an employee enters the code from the email.' },
   support_tickets: { hidden: ['screenshot'], noInsert: 'Tickets are raised on the Support Tickets page.' },
+  payroll_proofs: { hidden: ['file'], noInsert: 'Proofs are added on the Payroll page.' },
   database_audit: { readOnly: true },
 };
 
