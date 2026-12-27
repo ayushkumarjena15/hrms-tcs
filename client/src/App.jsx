@@ -408,7 +408,7 @@ export default function App() {
             personaKey={portal.persona}
             currentEmployeeId={portal.currentEmployeeId}
             hrRequests={portal.hrRequests}
-            onOpenRaiseRequest={() => portal.openModal('raiseRequest')}
+            onOpenRaiseRequest={(category) => portal.openModal('raiseRequest', { category })}
             onResolveRequest={portal.resolveHrRequest}
           />
         );
@@ -671,11 +671,13 @@ export default function App() {
         onClose={portal.closeModal}
       />
 
-      <RaiseRequestModal
-        open={portal.modals.active === 'raiseRequest'}
-        onSubmit={portal.raiseHrRequest}
-        onClose={portal.closeModal}
-      />
+      {portal.modals.active === 'raiseRequest' && (
+        <RaiseRequestModal
+          initialCategory={portal.modals.data?.category}
+          onSubmit={portal.raiseHrRequest}
+          onClose={portal.closeModal}
+        />
+      )}
 
       <DocumentPreviewModal
         doc={portal.modals.active === 'docPreview' ? portal.modals.data : null}

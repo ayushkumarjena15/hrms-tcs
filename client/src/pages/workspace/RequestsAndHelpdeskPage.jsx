@@ -23,6 +23,7 @@ export function RequestsView({
   onResolveRequest,
 }) {
   const isApprover = isApproverRole(personaKey) && Boolean(onResolveRequest);
+  const onlyOwn = personaKey === 'employee';
   const [catFilter, setCatFilter] = useState('All');
 
   const categories = ['All', 'Grievance', 'Laptop / IT Asset', 'ID Card Replacement', 'Address Proof Letter'];
@@ -37,27 +38,27 @@ export function RequestsView({
             Dedicated request desk for confidential Grievances, Laptop / IT support, Access ID Cards, and Official Letters.
           </p>
         </div>
-        <button type="button" className="btn-primary" onClick={onOpenRaiseRequest}>
+        <button type="button" className="btn-primary" onClick={() => onOpenRaiseRequest()}>
           <FileCheck size={15} /> Raise New HR / IT / Grievance Request
         </button>
       </div>
 
       <div className="request-category-tiles">
-        <button type="button" className="req-cat-tile" onClick={onOpenRaiseRequest}>
+        <button type="button" className="req-cat-tile" onClick={() => onOpenRaiseRequest('Grievance')}>
           <ShieldAlert size={18} className="txt-red" />
           <div>
             <strong>File Confidential Grievance</strong>
-            <span>Escalated directly to HR Admin</span>
+            <span>Goes to HR Admin. Your manager cannot see it.</span>
           </div>
         </button>
-        <button type="button" className="req-cat-tile" onClick={onOpenRaiseRequest}>
+        <button type="button" className="req-cat-tile" onClick={() => onOpenRaiseRequest('Laptop / IT Asset')}>
           <Laptop size={18} className="txt-blue" />
           <div>
             <strong>Laptop / IT Asset Issue</strong>
-            <span>Routed to HR Admin</span>
+            <span>Your manager or HR Admin helps you</span>
           </div>
         </button>
-        <button type="button" className="req-cat-tile" onClick={onOpenRaiseRequest}>
+        <button type="button" className="req-cat-tile" onClick={() => onOpenRaiseRequest('ID Card Replacement')}>
           <CreditCard size={18} className="txt-green" />
           <div>
             <strong>ID Card / Access Badge</strong>
@@ -68,7 +69,7 @@ export function RequestsView({
 
       <div className="hrms-card">
         <div className="card-head">
-          <h3>Active Tickets ({filtered.length})</h3>
+          <h3>{onlyOwn ? 'My Tickets' : 'Active Tickets'} ({filtered.length})</h3>
           <div className="filter-chips">
             {categories.map((cat) => (
               <button
@@ -87,7 +88,7 @@ export function RequestsView({
           <thead>
             <tr>
               <th>Ticket ID</th>
-              <th>Employee</th>
+              {!onlyOwn && <th>Employee</th>}
               <th>Category</th>
               <th>Subject &amp; Details</th>
               <th>Priority</th>
@@ -100,7 +101,7 @@ export function RequestsView({
             {filtered.map((req) => (
               <tr key={req.id}>
                 <td><strong>{req.id}</strong></td>
-                <td>{req.employeeName}</td>
+                {!onlyOwn && <td>{req.employeeName}</td>}
                 <td><span className="pill-blue-soft">{req.category}</span></td>
                 <td>
                   <strong>{req.subject}</strong>
@@ -169,6 +170,8 @@ export function HelpDeskView({
   const handleBotReply = (queryText) => {
     const q = String(queryText || '').trim();
     const lower = q.toLowerCase();
+    // Words that make a request private. They do not send one by themselves, so a question about a policy stays a question.
+    const isGrievance = /grievance|complain|harass|bully|abuse/.test(lower);
     let reply = '';
     let actionLabel = null;
     let actionType = null;
@@ -203,7 +206,7 @@ export function HelpDeskView({
       actionLabel = 'Open Leave Form';
       actionType = 'open-leave-modal';
     } else if (lower.includes('laptop') || lower.includes('grievance') || lower.includes('id card') || lower.includes('ticket')) {
-      const category = lower.includes('grievance')
+      const category = isGrievance
         ? 'Grievance'
         : lower.includes('id card')
         ? 'ID Card Replacement'
@@ -212,9 +215,11 @@ export function HelpDeskView({
         category,
         subject: `Help Desk: ${q.slice(0, 60)}`,
         details: `Sent from the Help Desk chat by ${persona?.name || 'Employee'}`,
-        priority: lower.includes('urgent') || lower.includes('grievance') ? 'High' : 'Normal',
+        priority: lower.includes('urgent') || isGrievance ? 'High' : 'Normal',
       });
-      reply = `Done! I sent a "${category}" request to HR.`;
+      reply = isGrievance
+        ? 'Done! I sent your grievance to HR Admin. Your reporting manager cannot see it.'
+        : `Done! I sent a "${category}" request to your reporting manager and HR Admin.`;
       actionLabel = 'View My HR Tickets';
       actionType = 'nav-requests';
     } else if (lower.includes('download') || lower.includes('screenshot')) {

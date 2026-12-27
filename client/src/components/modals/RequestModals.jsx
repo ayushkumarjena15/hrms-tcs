@@ -148,20 +148,16 @@ export function ApplyLeaveModal({
   );
 }
 
-export function RaiseRequestModal({ open = true, initialCategory = 'Grievance', onSubmit, onClose }) {
+export function RaiseRequestModal({ initialCategory = '', onSubmit, onClose }) {
   const [category, setCategory] = useState(initialCategory);
   const [subject, setSubject] = useState('');
   const [details, setDetails] = useState('');
   const [priority, setPriority] = useState('Normal');
 
-  if (!open) return null;
-
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!subject.trim()) return;
     onSubmit({ category, subject: subject.trim(), details: details.trim(), priority });
-    setSubject('');
-    setDetails('');
     onClose();
   };
 
@@ -182,7 +178,8 @@ export function RaiseRequestModal({ open = true, initialCategory = 'Grievance', 
           <div className="form-grid-2">
             <label>
               Request Category
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <select value={category} onChange={(e) => setCategory(e.target.value)} required>
+                <option value="" disabled>-- select --</option>
                 <option value="Grievance">Grievance (Confidential HR)</option>
                 <option value="Laptop / IT Asset">Laptop / IT Asset Support</option>
                 <option value="ID Card Replacement">ID Card / Access Badge</option>
@@ -200,6 +197,13 @@ export function RaiseRequestModal({ open = true, initialCategory = 'Grievance', 
               </select>
             </label>
           </div>
+          {category && (
+            <p className="muted-sm">
+              {category === 'Grievance'
+                ? 'This goes to HR Admin. Your reporting manager cannot see it.'
+                : 'Your reporting manager or HR Admin will help you with this.'}
+            </p>
+          )}
 
           <label>
             Subject

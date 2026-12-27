@@ -465,7 +465,11 @@ export function useHrmsPortal() {
     const res = await hrmsApi.raiseHrRequest(payload);
     if (res.hrRequest) {
       setHrRequests((prev) => [res.hrRequest, ...prev]);
-      showToast(`HR Ticket ${res.hrRequest.id} submitted (${res.hrRequest.category}).`);
+      showToast(
+        res.hrRequest.category === 'Grievance'
+          ? `Your grievance ${res.hrRequest.id} was sent to HR Admin.`
+          : `HR Ticket ${res.hrRequest.id} submitted (${res.hrRequest.category}).`
+      );
     }
   };
 
