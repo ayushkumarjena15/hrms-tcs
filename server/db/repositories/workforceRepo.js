@@ -16,7 +16,7 @@ import { httpError } from '../../utils/httpError.js';
 import { cleanEmail, insertUser } from './authRepo.js';
 import { DEFAULT_ATTENDANCE_CONFIG } from './portalRepo.js';
 import { addTodayStatus } from './todayStatus.js';
-import { alreadyDecided, saveDecision } from './requestsRepo.js';
+import { alreadyDecided, refreshExitSteps, saveDecision } from './requestsRepo.js';
 
 function parseTimeMinutes(str) {
   const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
@@ -100,6 +100,29 @@ export function createWorkforceRepository(driver) {
   const withTodayStatus = async (row) =>
     (await addTodayStatus(driver, row.company_id || 'cmp-trusent', [mapEmployeeRow(row)]))[0];
 
+  /** A reporting manager must be able to sign in and approve, and must not be in the employee's own team. */
+  async function assertCanManage(managerId, employeeId, companyId) {
+    if (managerId === employeeId) throw httpError(400, 'An employee cannot report to themselves.');
+    const manager = await driver.get(
+      `SELECT e.id, e.name, u.role, u.is_active FROM employees e LEFT JOIN users u ON u.employee_id = e.id
+       WHERE e.id = $1 AND e.company_id = $2`,
+      [managerId, companyId]
+    );
+    if (!manager) throw httpError(400, 'Reporting manager not found in this company.');
+    if (!['manager', 'hr_admin'].includes(manager.role) || !manager.is_active) {
+      throw httpError(400, `${manager.name} cannot approve requests. Give them the Manager role and an active login first.`);
+    }
+    const seen = new Set();
+    for (let id = managerId; id && !seen.has(id); ) {
+      seen.add(id);
+      const person = await driver.get('SELECT reporting_manager_id FROM employees WHERE id = $1', [id]);
+      id = person?.reporting_manager_id;
+      if (employeeId && id === employeeId) {
+        throw httpError(400, `${manager.name} is in this employee's own team. Change the manager of ${manager.name} first.`);
+      }
+    }
+  }
+
   async function addEmployee(actor, {
     companyId = 'cmp-trusent',
     name,
@@ -122,12 +145,7 @@ export function createWorkforceRepository(driver) {
     if (await driver.get('SELECT id FROM users WHERE LOWER(email) = $1', [workEmail])) {
       throw httpError(409, 'An account with this work email already exists.');
     }
-    if (
-      reportingManagerId &&
-      !(await driver.get('SELECT id FROM employees WHERE id = $1 AND company_id = $2', [reportingManagerId, companyId]))
-    ) {
-      throw httpError(400, 'Reporting manager not found in this company.');
-    }
+    if (reportingManagerId) await assertCanManage(reportingManagerId, null, companyId);
     const temporaryPassword = createTemporaryPassword();
     const passwordHash = await hashPassword(temporaryPassword);
     const existing = await driver.all('SELECT id FROM employees');
@@ -198,15 +216,8 @@ export function createWorkforceRepository(driver) {
 
     const nextMgr =
       patch.reportingManagerId !== undefined ? patch.reportingManagerId || null : cur.reportingManagerId;
-    if (nextMgr === employeeId) {
-      throw httpError(400, 'An employee cannot report to themselves.');
-    }
-    if (
-      nextMgr &&
-      !(await driver.get('SELECT id FROM employees WHERE id = $1 AND company_id = $2', [nextMgr, empCompanyId]))
-    ) {
-      throw httpError(400, 'Reporting manager not found in this company.');
-    }
+    const managerChanged = nextMgr !== cur.reportingManagerId;
+    if (managerChanged && nextMgr) await assertCanManage(nextMgr, employeeId, empCompanyId);
 
     const nextCity =
       patch.city !== undefined ? String(patch.city || '').trim() || cur.city : cur.city;
@@ -251,6 +262,7 @@ export function createWorkforceRepository(driver) {
          WHERE employee_id = $5 AND role != 'super_admin'`,
         [nextEmail, nextName, nextDesignation, nextDepartment, employeeId]
       );
+      if (managerChanged) await refreshExitSteps(runner, employeeId);
     });
 
     const updated = await driver.get('SELECT * FROM employees WHERE id = $1', [employeeId]);
@@ -282,7 +294,9 @@ export function createWorkforceRepository(driver) {
     }
 
     await driver.tx(async (runner) => {
+      const team = await runner.all('SELECT id FROM employees WHERE reporting_manager_id = $1', [employeeId]);
       await runner.run('UPDATE employees SET reporting_manager_id = NULL WHERE reporting_manager_id = $1', [employeeId]);
+      for (const member of team) await refreshExitSteps(runner, member.id);
       await runner.run("DELETE FROM users WHERE employee_id = $1 AND role != 'super_admin'", [employeeId]);
       await runner.run('DELETE FROM punch_state WHERE employee_id = $1', [employeeId]);
       await runner.run('DELETE FROM punch_logs WHERE employee_id = $1', [employeeId]);

@@ -116,7 +116,7 @@ const STEPS = [
     menu: 'employees',
     title: 'Employee Directory',
     points: {
-      hr_admin: ['Press Add Employee and choose the role: Employee or Manager.', 'Copy the temporary password when it appears. It is shown only once.', 'You can also reset a password, block a login or edit details here.'],
+      hr_admin: ['Press Add Employee, choose the role: Employee or Manager, and who they work under.', 'Copy the temporary password when it appears. It is shown only once.', 'You can also reset a password, block a login or edit details here.'],
     },
   },
   {

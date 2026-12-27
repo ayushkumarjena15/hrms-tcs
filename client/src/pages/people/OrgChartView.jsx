@@ -16,6 +16,7 @@ import {
 import { COMPANY } from '../../data/company';
 import { isAdminRole } from '../../data/roles';
 import { EmployeeAvatar } from '../../components/layout/BrandAssets';
+import { NoManagerHint, ReportingManagerSelect } from '../../components/common/ReportingManagerSelect';
 
 const AVATAR_TONES = [
   { bg: '#dbeafe', color: '#1d4ed8' },
@@ -213,6 +214,8 @@ export default function OrgChartView({
   personaKey,
   activeCompany,
   employees = [],
+  users = [],
+  onSetReportingManager,
   onNavigate,
   onShowToast,
 }) {
@@ -459,6 +462,21 @@ export default function OrgChartView({
                   </span>
                 </button>
               </div>
+            )}
+
+            {personaKey === 'super_admin' && selectedNode !== root && (
+              <label className="org-ins-section">
+                <span className="org-ins-label">Change Reporting Manager</span>
+                <ReportingManagerSelect
+                  className="city-select"
+                  employee={selectedNode}
+                  employees={employees}
+                  users={users}
+                  value={selectedNode.reportingManagerId}
+                  onChange={(managerId) => onSetReportingManager(selectedNode, managerId)}
+                />
+                <NoManagerHint employees={employees} users={users} />
+              </label>
             )}
 
             <div className="org-ins-section">

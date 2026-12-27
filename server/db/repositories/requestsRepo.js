@@ -33,6 +33,21 @@ export async function exitApprovalSteps(runner, employeeId) {
   ];
 }
 
+/** After a new reporting manager, or none, exits still waiting for the first approval move to the right person. */
+export async function refreshExitSteps(runner, employeeId) {
+  const open = await runner.all("SELECT * FROM offboarding_requests WHERE employee_id = $1 AND status LIKE 'Pending%'", [employeeId]);
+  for (const request of open.map(mapOffboardingRow)) {
+    if (request.approvals[0]?.status !== 'Pending') continue;
+    const [first] = await exitApprovalSteps(runner, employeeId);
+    const approvals = [first, ...request.approvals.slice(1)];
+    await runner.run('UPDATE offboarding_requests SET approvals = $1, status = $2 WHERE id = $3', [
+      JSON.stringify(approvals),
+      exitStatus(approvals),
+      request.id,
+    ]);
+  }
+}
+
 export function exitStatus(approvals) {
   const rejected = approvals.find((step) => step.status === 'Rejected');
   if (rejected) return `Rejected at L${rejected.level}`;

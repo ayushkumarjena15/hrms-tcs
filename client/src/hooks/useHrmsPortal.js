@@ -568,6 +568,17 @@ export function useHrmsPortal() {
     return res;
   };
 
+  const setReportingManager = async (employee, reportingManagerId) => {
+    const res = await hrmsApi.updateEmployee(employee.id, { reportingManagerId });
+    setEmployees((prev) => prev.map((e) => (e.id === employee.id ? res.employee : e)));
+    const manager = employees.find((e) => e.id === reportingManagerId);
+    showToast(
+      manager
+        ? `${employee.name} now reports to ${manager.name}.`
+        : `${employee.name} has no reporting manager now. HR Admin decides on their requests.`
+    );
+  };
+
   const deleteEmployee = async (emp) => {
     const id = typeof emp === 'string' ? emp : emp?.id;
     if (!id) return;
@@ -714,6 +725,7 @@ export function useHrmsPortal() {
     employees,
     addEmployee: safe(addEmployee),
     updateEmployee: safe(updateEmployee),
+    setReportingManager: safe(setReportingManager),
     deleteEmployee: safe(deleteEmployee),
     profile,
     verifiedContact,

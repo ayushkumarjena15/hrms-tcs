@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, X, UserPlus, UserCog } from 'lucide-react';
 import { ROLE_META } from '../../data/roles';
+import { NoManagerHint, ReportingManagerSelect } from '../common/ReportingManagerSelect';
 
 const DEPT_SUGGESTIONS = [
   'Engineering',
@@ -15,7 +16,7 @@ const DEPT_SUGGESTIONS = [
 
 const CITY_OPTIONS = ['Gurugram', 'Bengaluru', 'Mumbai', 'Hyderabad', 'Pune', 'Delhi NCR'];
 
-export function AddEmployeeModal({ open, employee = null, managers = [], canAddHrAdmin = false, onClose, onSubmit }) {
+export function AddEmployeeModal({ open, employee = null, employees = [], users = [], canAddHrAdmin = false, onClose, onSubmit }) {
   const isEditing = Boolean(employee?.id);
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
@@ -26,7 +27,7 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
   const [location, setLocation] = useState('Gurugram Office');
   const [employmentType, setEmploymentType] = useState('Full-Time Employee');
   const [email, setEmail] = useState('');
-  const [reportingManagerId, setReportingManagerId] = useState('');
+  const [reportingManagerId, setReportingManagerId] = useState();
   const [salaryMonthly, setSalaryMonthly] = useState('');
   const [joiningDate, setJoiningDate] = useState('');
 
@@ -40,7 +41,7 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
       setLocation(employee.location || `${employee.city || 'Gurugram'} Office`);
       setEmploymentType(employee.employmentType || 'Full-Time Employee');
       setEmail(employee.email || '');
-      setReportingManagerId(employee.reportingManagerId || '');
+      setReportingManagerId(employee.reportingManagerId);
       setSalaryMonthly(String(employee.salaryMonthly ?? ''));
       setJoiningDate((employee.joiningDate || '').slice(0, 10));
     } else {
@@ -52,17 +53,13 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
       setLocation('Gurugram Office');
       setEmploymentType('Full-Time Employee');
       setEmail('');
-      setReportingManagerId('');
+      setReportingManagerId(undefined);
       setSalaryMonthly('');
       setJoiningDate(new Date().toISOString().slice(0, 10));
     }
-    // Only when the form opens: the managers list is new on every render and would wipe what was typed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, employee]);
 
   if (!open) return null;
-
-  const eligibleManagers = managers.filter((m) => m.id !== employee?.id);
 
   // The parent closes the form after a success, so nothing typed is lost when the server refuses it.
   const handleSubmit = async (e) => {
@@ -117,6 +114,21 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
                   <option key={key} value={key}>{ROLE_META[key].shortLabel}</option>
                 ))}
               </select>
+            </label>
+          )}
+          {(isEditing || role) && (
+            <label>
+              Works under (reporting manager)
+              <ReportingManagerSelect
+                employee={employee}
+                employees={employees}
+                users={users}
+                value={reportingManagerId}
+                onChange={setReportingManagerId}
+                required={role === 'employee'}
+              />
+              <NoManagerHint employees={employees} users={users} />
+              <small className="muted-sm">This person accepts their leave, claims and attendance corrections.</small>
             </label>
           )}
           <div className="form-grid-2">
@@ -201,17 +213,6 @@ export function AddEmployeeModal({ open, employee = null, managers = [], canAddH
               />
             </label>
           </div>
-          {eligibleManagers.length > 0 && (
-            <label>
-              Reporting Manager (accepts leave, claims and attendance corrections)
-              <select value={reportingManagerId} onChange={(e) => setReportingManagerId(e.target.value)}>
-                <option value="">None (HR Admin decides)</option>
-                {eligibleManagers.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
-                ))}
-              </select>
-            </label>
-          )}
           <div className="modal-actions">
             <button type="button" className="btn-outline" onClick={onClose}>
               Cancel

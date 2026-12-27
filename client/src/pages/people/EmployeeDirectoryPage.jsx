@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Search, Trash2, UserPlus } from 'lucide-react';
+import { NoManagerHint, ReportingManagerSelect } from '../../components/common/ReportingManagerSelect';
 import { ROLE_META } from '../../data/roles';
 
 function LoginActions({ login, disabled, onIssue, onSetActive }) {
@@ -35,6 +36,7 @@ export function EmployeeDirectoryView({
   onIssueLogin,
   onSetLoginActive,
   onUpdateUserRole,
+  onSetReportingManager,
 }) {
   const [query, setQuery] = useState('');
   const [dept, setDept] = useState('All');
@@ -43,6 +45,7 @@ export function EmployeeDirectoryView({
   const isSuperAdmin = personaKey === 'super_admin';
   const depts = ['All', ...new Set(employees.map((e) => e.department).filter(Boolean))];
   const loginByEmployee = new Map(users.map((u) => [u.employeeId, u]));
+  const nameOf = new Map(employees.map((e) => [e.id, e.name]));
 
   const filtered = employees.filter((e) => {
     const q = query.toLowerCase();
@@ -90,14 +93,15 @@ export function EmployeeDirectoryView({
       </div>
 
       <div className="hrms-card">
+        {isSuperAdmin && employees.length > 0 && <NoManagerHint employees={employees} users={users} />}
         <div className="table-scroll-wrap">
           <table className="hrms-table">
             <thead>
               <tr>
                 <th>Emp ID</th>
                 <th>Name &amp; Email</th>
-                <th>Designation &amp; Dept</th>
-                <th>Location</th>
+                <th>Designation, Dept &amp; Office</th>
+                <th>Reporting Manager</th>
                 <th>Salary / Mo</th>
                 <th>Status</th>
                 <th>Role / Access</th>
@@ -135,8 +139,23 @@ export function EmployeeDirectoryView({
                       <td>
                         <div>{emp.designation}</div>
                         <div className="muted-xs">{emp.department}</div>
+                        <div className="muted-xs">{emp.location}</div>
                       </td>
-                      <td>{emp.location}</td>
+                      <td className="dir-manager">
+                        {isSuperAdmin ? (
+                          <ReportingManagerSelect
+                            aria-label={`Reporting manager of ${emp.name}`}
+                            className="city-select"
+                            employee={emp}
+                            employees={employees}
+                            users={users}
+                            value={emp.reportingManagerId}
+                            onChange={(managerId) => onSetReportingManager(emp, managerId)}
+                          />
+                        ) : (
+                          nameOf.get(emp.reportingManagerId) || <span className="muted-xs">None</span>
+                        )}
+                      </td>
                       <td>
                         <strong>
                           {emp.salaryMonthly ? `₹${Number(emp.salaryMonthly).toLocaleString('en-IN')}` : '—'}

@@ -309,6 +309,8 @@ export default function App() {
             personaKey={portal.persona}
             activeCompany={portal.activeCompany}
             employees={portal.employees}
+            users={portal.users}
+            onSetReportingManager={portal.setReportingManager}
             onNavigate={portal.selectMenu}
             onShowToast={portal.showToast}
           />
@@ -496,6 +498,7 @@ export default function App() {
             onIssueLogin={portal.issueLogin}
             onSetLoginActive={portal.setLoginActive}
             onUpdateUserRole={portal.updateUserRole}
+            onSetReportingManager={portal.setReportingManager}
           />
         );
 
@@ -643,11 +646,8 @@ export default function App() {
       <AddEmployeeModal
         open={portal.modals.active === 'addEmployee'}
         employee={portal.modals.data}
-        managers={portal.employees.filter(
-          (e) =>
-            portal.users.some((u) => u.employeeId === e.id && u.role !== 'employee') ||
-            /manager|director|head/i.test(e.designation || '')
-        )}
+        employees={portal.employees}
+        users={portal.users}
         canAddHrAdmin={portal.authUser.role === 'super_admin'}
         onClose={portal.closeModal}
         onSubmit={async (payload) => {
