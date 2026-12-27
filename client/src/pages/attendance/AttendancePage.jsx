@@ -29,6 +29,7 @@ import {
   getTodayYmd,
   LEAVE_TYPE_META,
   LEAVE_TYPE_ORDER,
+  parseDateToYmd,
   shiftMonthKey,
 } from '../../utils/attendanceCalendar';
 
@@ -123,7 +124,9 @@ export default function AttendancePage({
   const myToday = myWeek.find((d) => d.isToday);
   const [logMonthKey, setLogMonthKey] = useState(currentMonthKey);
   const logMonth = buildAttendanceMonth({ ...calendarOptions, monthKey: logMonthKey });
-  const logDays = logMonth.days.filter((d) => !d.isFuture).reverse();
+  // Nothing before the joining date, unless there is a saved punch.
+  const joinedOn = parseDateToYmd(employees.find((e) => e.id === currentEmployeeId)?.joiningDate);
+  const logDays = logMonth.days.filter((d) => !d.isFuture && (d.ymd >= joinedOn || d.punch)).reverse();
 
   const selectedCalDay =
     fullCalendar.days.find((d) => d.day === Math.min(selectedCalDayNum, fullCalendar.meta.daysCount)) ||
@@ -143,7 +146,8 @@ export default function AttendancePage({
 
   // The days picked for a correction request
   const [picked, setPicked] = useState({ mode: 'single', single: todayYmd, multiple: [], from: todayYmd, to: todayYmd });
-  const earliest = earliestCorrectionYmd(todayYmd, attendanceConfig.maxWindowHours);
+  const windowStart = earliestCorrectionYmd(todayYmd, attendanceConfig.maxWindowHours);
+  const earliest = joinedOn > windowStart ? joinedOn : windowStart;
   const canCorrect = (day) => attendanceConfig.regularizationEnabled && !day.isFuture && day.ymd >= earliest;
   const dayOf = (ymd) => buildAttendanceMonth({ ...calendarOptions, monthKey: ymd.slice(0, 7) }).days.find((d) => d.ymd === ymd);
   const managerOf = (employeeId) => {
@@ -433,7 +437,7 @@ export default function AttendancePage({
                     type="button"
                     className="cal-nav-btn"
                     onClick={() => setLogMonthKey(shiftMonthKey(logMonthKey, -1))}
-                    disabled={logMonthKey <= MIN_CAL_MONTH}
+                    disabled={logMonthKey <= MIN_CAL_MONTH || logMonthKey <= joinedOn.slice(0, 7)}
                     aria-label="Previous month of logs"
                   >
                     <ChevronLeft size={14} />

@@ -612,6 +612,9 @@ export function createWorkforceRepository(driver) {
     const days = regularizationDays(mode, dates);
     const today = getTodayDateKey();
     if (days.at(-1) > today) throw httpError(400, 'A future date cannot be corrected.');
+    const person = await driver.get('SELECT joining_date FROM employees WHERE id = $1', [employeeId]);
+    const joinedOn = /^\d{4}-\d{2}-\d{2}/.exec(person?.joining_date || '')?.[0];
+    if (joinedOn && days[0] < joinedOn) throw httpError(400, 'A date before your joining date cannot be corrected.');
     const limit = Math.max(1, Math.ceil(Number(cfg.maxWindowHours || 48) / 24));
     if (workdaysBetween(days[0], today) > limit) {
       throw httpError(400, `The time limit has passed: a punch can be corrected within ${limit} working days. Please ask HR Admin.`);

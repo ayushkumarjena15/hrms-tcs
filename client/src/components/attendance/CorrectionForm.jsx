@@ -13,6 +13,15 @@ function shortDate(ymd) {
   return new Date(ymd).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
+/** Opens the calendar or clock at once, not only when the small icon is pressed. Where the browser cannot, typing still works. */
+function openPicker(e) {
+  try {
+    e.currentTarget.showPicker();
+  } catch {
+    // Not supported here.
+  }
+}
+
 /** The chosen days as the server expects them, or null while nothing is chosen. */
 function pickedDays({ mode, single, multiple, from, to }) {
   if (mode === 'multiple') {
@@ -46,11 +55,15 @@ export default function CorrectionForm({ picked, onPick, dayOf, today, earliest,
     );
   }
 
+  if (earliest > today) {
+    return <p className="muted-sm">You can correct a punch from your joining date, {shortDate(earliest)}.</p>;
+  }
+
   const days = pickedDays(picked);
   const day = picked.mode === 'single' ? dayOf(picked.single) : null;
   const optional = type.punchIn === 'optional';
   const nothingToSend = !days || (optional && !inTime && !outTime);
-  const dateLimits = { type: 'date', min: earliest, max: today, required: true };
+  const dateLimits = { type: 'date', min: earliest, max: today, required: true, onClick: openPicker };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -73,6 +86,7 @@ export default function CorrectionForm({ picked, onPick, dayOf, today, earliest,
 
   return (
     <form className="modal-form" onSubmit={handleSubmit}>
+      <small className="muted-xs">You can choose a date from {shortDate(earliest)} to today.</small>
       {picked.mode === 'single' && (
         <label>
           Date
@@ -143,13 +157,13 @@ export default function CorrectionForm({ picked, onPick, dayOf, today, earliest,
         {type.punchIn && (
           <label>
             Correct punch-in time
-            <input type="time" value={inTime} onChange={(e) => setInTime(e.target.value)} required={type.punchIn === 'required'} />
+            <input type="time" onClick={openPicker} value={inTime} onChange={(e) => setInTime(e.target.value)} required={type.punchIn === 'required'} />
           </label>
         )}
         {type.punchOut && (
           <label>
             Correct punch-out time
-            <input type="time" value={outTime} onChange={(e) => setOutTime(e.target.value)} required={type.punchOut === 'required'} />
+            <input type="time" onClick={openPicker} value={outTime} onChange={(e) => setOutTime(e.target.value)} required={type.punchOut === 'required'} />
           </label>
         )}
       </div>
