@@ -465,6 +465,7 @@ export default function App() {
             leaveBalances={portal.leaveBalances}
             attendanceConfig={portal.attendanceConfig}
             onRaiseTicketFromBot={portal.raiseHrRequest}
+            onOpenRaiseRequest={(category) => portal.openModal('raiseRequest', { category })}
             onOpenApplyLeave={() => portal.openModal('applyLeave')}
             onNavigate={portal.selectMenu}
           />

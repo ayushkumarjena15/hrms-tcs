@@ -264,13 +264,13 @@ export function createRequestsRepository(driver) {
     return mapLeaveBalanceRow(updated);
   }
 
-  async function raiseHrRequest({ companyId = 'cmp-trusent', employeeId, category, subject, details, priority }) {
+  async function raiseHrRequest({ companyId = 'cmp-trusent', employeeId, category, subject, details, priority, sentTo }) {
     const existing = await driver.all('SELECT id FROM hr_requests');
     const id = computeNextPrefixedId(existing, 'REQ-', 408);
     await driver.run(
-      `INSERT INTO hr_requests (id, company_id, category, subject, details, priority, status, created_at_label, employee_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [id, companyId, category, subject, details || '', priority || 'Normal', 'Awaiting Approval', formatTodayDisplay(), employeeId]
+      `INSERT INTO hr_requests (id, company_id, category, subject, details, priority, status, created_at_label, employee_id, sent_to)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [id, companyId, category, subject, details || '', priority || 'Normal', 'Awaiting Approval', formatTodayDisplay(), employeeId, sentTo]
     );
     const row = await driver.get('SELECT * FROM hr_requests WHERE id = $1', [id]);
     return mapHrRequestRow(row);

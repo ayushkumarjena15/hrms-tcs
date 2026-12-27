@@ -180,7 +180,7 @@ export function RaiseRequestModal({ initialCategory = '', onSubmit, onClose }) {
               Request Category
               <select value={category} onChange={(e) => setCategory(e.target.value)} required>
                 <option value="" disabled>-- select --</option>
-                <option value="Grievance">Grievance (Confidential HR)</option>
+                <option value="Grievance">Grievance (Confidential)</option>
                 <option value="Laptop / IT Asset">Laptop / IT Asset Support</option>
                 <option value="ID Card Replacement">ID Card / Access Badge</option>
                 <option value="Address Proof Letter">Address Proof Letter</option>
@@ -200,7 +200,7 @@ export function RaiseRequestModal({ initialCategory = '', onSubmit, onClose }) {
           {category && (
             <p className="muted-sm">
               {category === 'Grievance'
-                ? 'This goes to HR Admin. Your reporting manager cannot see it.'
+                ? 'This goes only to your reporting manager. If you have none, it goes to HR Admin.'
                 : 'Your reporting manager or HR Admin will help you with this.'}
             </p>
           )}

@@ -71,9 +71,9 @@ const STEPS = [
     menu: 'requests',
     title: 'HR Requests',
     points: {
-      employee: ['Ask HR for something: a laptop, an ID card, a letter, or a private grievance.', 'Follow the status in the list below.'],
-      manager: ['Ask HR for something, or resolve requests from your team.', 'Grievances go only to HR.'],
-      hr_admin: ['All requests from employees come here.', 'Press Resolve when one is done.'],
+      employee: ['Ask for something: a laptop, an ID card or a letter.', 'A private grievance goes only to your reporting manager.', 'Follow the status in the list below.'],
+      manager: ['Ask HR for something, or resolve requests from your team.', 'Grievances from your team come only to you.'],
+      hr_admin: ['Requests from employees come here. A grievance goes to their reporting manager, and comes here only if they have none.', 'Press Resolve when one is done.'],
     },
   },
   {

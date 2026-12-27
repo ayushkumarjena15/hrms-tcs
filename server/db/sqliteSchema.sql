@@ -199,6 +199,7 @@ CREATE TABLE IF NOT EXISTS hr_requests (
   priority TEXT NOT NULL DEFAULT 'Normal',
   status TEXT NOT NULL DEFAULT 'Awaiting Approval',
   employee_id TEXT,
+  sent_to TEXT,
   created_at_label TEXT NOT NULL,
   decided_by TEXT,
   decided_role TEXT,

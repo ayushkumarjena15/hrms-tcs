@@ -134,6 +134,7 @@ export function createSqliteDriver() {
         ['leave_requests', 'decided_by', 'TEXT'],
         ['leave_requests', 'decided_role', 'TEXT'],
         ['leave_requests', 'decided_at', 'TEXT'],
+        ['hr_requests', 'sent_to', 'TEXT'],
         ['hr_requests', 'decided_by', 'TEXT'],
         ['hr_requests', 'decided_role', 'TEXT'],
         ['hr_requests', 'decided_at', 'TEXT'],

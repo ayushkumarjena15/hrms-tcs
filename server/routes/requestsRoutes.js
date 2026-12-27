@@ -142,6 +142,8 @@ router.post(
       subject,
       details,
       priority,
+      // A page opened before this rule still promises "HR only" and does not send this, so that promise is kept.
+      sentTo: req.body.sentTo === 'manager' ? 'manager' : null,
     });
     res.status(201).json({ hrRequest });
   })

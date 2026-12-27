@@ -23,7 +23,7 @@ import {
   mapUserRow,
   parseJsonSafe,
 } from '../mappers.js';
-import { visibleTo } from './accessRepo.js';
+import { visibleHrRequests, visibleTo } from './accessRepo.js';
 import { DEFAULT_LEAVE_BALANCES, DEFAULT_LEAVE_RULES, MAIN_COMPANY } from '../companyDefaults.js';
 import { attachCompanyStats, resolveActiveCompanyForDriver } from './companyRepo.js';
 
@@ -373,8 +373,9 @@ export function createPortalRepository(driver) {
     const isManager = user.role === 'manager';
     const own = [user.employeeId];
     const { where, params } = visibleTo(user, activeCompanyId);
-    const visible = (table, extra = '') =>
-      driver.all(`SELECT * FROM ${table} WHERE ${where} ${extra} ORDER BY created_at DESC, id DESC`, params);
+    const hrRequestScope = visibleHrRequests(user, activeCompanyId);
+    const visible = (table) =>
+      driver.all(`SELECT * FROM ${table} WHERE ${where} ORDER BY created_at DESC, id DESC`, params);
 
     const [
       userRows,
@@ -439,8 +440,10 @@ export function createPortalRepository(driver) {
          ORDER BY created_at DESC, id DESC`,
         [activeCompanyId, user.employeeId]
       ),
-      // Grievances are confidential: a manager never sees the team's.
-      visible('hr_requests', isManager ? "AND (employee_id = $2 OR LOWER(category) NOT LIKE '%grievance%')" : ''),
+      driver.all(
+        `SELECT * FROM hr_requests WHERE ${hrRequestScope.where} ORDER BY created_at DESC, id DESC`,
+        hrRequestScope.params
+      ),
       visible('reimbursements'),
       isAdmin
         ? driver.all('SELECT * FROM onboarding_records WHERE company_id = $1 ORDER BY created_at DESC, id DESC', [

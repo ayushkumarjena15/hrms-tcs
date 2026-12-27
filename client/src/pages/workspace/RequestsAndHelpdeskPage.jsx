@@ -48,7 +48,7 @@ export function RequestsView({
           <ShieldAlert size={18} className="txt-red" />
           <div>
             <strong>File Confidential Grievance</strong>
-            <span>Goes to HR Admin. Your manager cannot see it.</span>
+            <span>Goes only to your reporting manager</span>
           </div>
         </button>
         <button type="button" className="req-cat-tile" onClick={() => onOpenRaiseRequest('Laptop / IT Asset')}>
@@ -151,6 +151,7 @@ export function HelpDeskView({
   leaveBalances = [],
   attendanceConfig,
   onRaiseTicketFromBot,
+  onOpenRaiseRequest,
   onOpenApplyLeave,
   onNavigate,
 }) {
@@ -161,7 +162,7 @@ export function HelpDeskView({
     {
       id: 'm-1',
       sender: 'bot',
-      text: `Hello ${persona?.name || 'there'}! I am the HR assistant. Ask me about your leave balance, a wrong punch, payslips or tax. I can also open the leave form or send a laptop or grievance request to HR.`,
+      text: `Hello ${persona?.name || 'there'}! I am the HR assistant. Ask me about your leave balance, a wrong punch, payslips or tax. I can also open the leave form or send a laptop or grievance request for you.`,
       actionLabel: 'Check My Leave Balances',
       actionType: 'check-balance',
     },
@@ -170,8 +171,6 @@ export function HelpDeskView({
   const handleBotReply = (queryText) => {
     const q = String(queryText || '').trim();
     const lower = q.toLowerCase();
-    // Words that make a request private. They do not send one by themselves, so a question about a policy stays a question.
-    const isGrievance = /grievance|complain|harass|bully|abuse/.test(lower);
     let reply = '';
     let actionLabel = null;
     let actionType = null;
@@ -205,21 +204,20 @@ export function HelpDeskView({
       reply = 'I can open the leave form for you. Your reporting manager or HR Admin accepts it.';
       actionLabel = 'Open Leave Form';
       actionType = 'open-leave-modal';
-    } else if (lower.includes('laptop') || lower.includes('grievance') || lower.includes('id card') || lower.includes('ticket')) {
-      const category = isGrievance
-        ? 'Grievance'
-        : lower.includes('id card')
-        ? 'ID Card Replacement'
-        : 'Laptop / IT Asset';
+    } else if (/grievance|complain|harass|bully|abuse/.test(lower)) {
+      // Never sent from the chat: the form first shows who will read it.
+      reply = 'I can open the grievance form for you. It goes only to your reporting manager. If you have none, it goes to HR Admin.';
+      actionLabel = 'Open Grievance Form';
+      actionType = 'open-grievance';
+    } else if (lower.includes('laptop') || lower.includes('id card') || lower.includes('ticket')) {
+      const category = lower.includes('id card') ? 'ID Card Replacement' : 'Laptop / IT Asset';
       onRaiseTicketFromBot?.({
         category,
         subject: `Help Desk: ${q.slice(0, 60)}`,
         details: `Sent from the Help Desk chat by ${persona?.name || 'Employee'}`,
-        priority: lower.includes('urgent') || isGrievance ? 'High' : 'Normal',
+        priority: lower.includes('urgent') ? 'High' : 'Normal',
       });
-      reply = isGrievance
-        ? 'Done! I sent your grievance to HR Admin. Your reporting manager cannot see it.'
-        : `Done! I sent a "${category}" request to your reporting manager and HR Admin.`;
+      reply = `Done! I sent a "${category}" request to your reporting manager and HR Admin.`;
       actionLabel = 'View My HR Tickets';
       actionType = 'nav-requests';
     } else if (lower.includes('download') || lower.includes('screenshot')) {
@@ -253,6 +251,7 @@ export function HelpDeskView({
     else if (actionType === 'nav-attendance') onNavigate?.('attendance');
     else if (actionType === 'nav-tax') onNavigate?.('payroll', 'calculator');
     else if (actionType === 'nav-payslip') onNavigate?.('payroll', 'payslip');
+    else if (actionType === 'open-grievance') onOpenRaiseRequest?.('Grievance');
     else if (actionType === 'nav-proofs') onNavigate?.('payroll', 'proofs');
   };
 
