@@ -91,12 +91,6 @@ export default function Sidebar({
           )}
         </div>
 
-        {!collapsed && (
-          <div className={`sidebar-mode-pill ${isAdmin ? 'admin' : 'employee'}`}>
-            <span>{isAdmin ? `${roleLabel.toUpperCase()} MODE` : isManager ? 'MANAGER MODE' : 'EMPLOYEE SELF-SERVICE'}</span>
-          </div>
-        )}
-
         <nav className="sidebar-nav" aria-label="Primary HRMS Navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
