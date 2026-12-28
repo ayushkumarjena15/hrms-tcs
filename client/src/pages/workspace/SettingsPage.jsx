@@ -14,6 +14,7 @@ export function SettingsView({
     notificationPrefs || { leaveAlerts: true, punchReminder: true, payslipAlerts: true }
   );
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [showPasswords, setShowPasswords] = useState(false);
   const [pwBusy, setPwBusy] = useState(false);
   const passwords = {
     password: pwForm.newPassword,
@@ -106,6 +107,7 @@ export function SettingsView({
                 try {
                   await onChangePassword(pwForm.currentPassword, pwForm.newPassword);
                   setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                  setShowPasswords(false);
                 } catch (err) {
                   onShowToast(err.message, 'info');
                 } finally {
@@ -117,6 +119,8 @@ export function SettingsView({
                 <label>
                   Current Password
                   <PasswordInput
+                    shown={showPasswords}
+                    onShownChange={setShowPasswords}
                     value={pwForm.currentPassword}
                     onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
                   />
@@ -124,6 +128,8 @@ export function SettingsView({
                 <label>
                   New Password
                   <PasswordInput
+                    shown={showPasswords}
+                    onShownChange={setShowPasswords}
                     value={pwForm.newPassword}
                     onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
                   />
@@ -131,6 +137,8 @@ export function SettingsView({
                 <label>
                   Confirm New Password
                   <PasswordInput
+                    shown={showPasswords}
+                    onShownChange={setShowPasswords}
                     value={pwForm.confirmPassword}
                     onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
                   />

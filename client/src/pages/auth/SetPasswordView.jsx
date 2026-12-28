@@ -7,6 +7,7 @@ import PasswordInput from './PasswordInput';
 /** First sign-in: replaces the temporary password from HR. */
 export default function SetPasswordView({ user, onChangePassword, onLogout }) {
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const passwords = {
@@ -32,6 +33,8 @@ export default function SetPasswordView({ user, onChangePassword, onLogout }) {
       {label}
       <PasswordInput
         autoComplete={autoComplete}
+        shown={showPasswords}
+        onShownChange={setShowPasswords}
         value={form[key]}
         onChange={(e) => setForm({ ...form, [key]: e.target.value })}
       />
