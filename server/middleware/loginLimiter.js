@@ -1,6 +1,6 @@
 import { httpError } from '../utils/httpError.js';
 
-const WINDOW_MS = 15 * 60 * 1000;
+const WINDOW_MINUTES = 5;
 const MAX_KEYS = 50000;
 
 // Wrong passwords allowed in the window. The network limit is high because an office shares one address.
@@ -30,13 +30,13 @@ function current(key) {
 export function startLoginAttempt(req, identifier) {
   const keys = keysFor(req, identifier);
   if (keys.some(([key, limit]) => (current(key)?.count || 0) >= limit)) {
-    throw httpError(429, 'Too many wrong passwords. Please wait 15 minutes and try again.');
+    throw httpError(429, `Too many wrong passwords. Please wait ${WINDOW_MINUTES} minutes and try again.`);
   }
   if (failures.size > MAX_KEYS) {
     for (const key of failures.keys()) current(key);
   }
   for (const [key] of keys) {
-    const entry = current(key) || { count: 0, until: Date.now() + WINDOW_MS };
+    const entry = current(key) || { count: 0, until: Date.now() + WINDOW_MINUTES * 60 * 1000 };
     entry.count += 1;
     failures.set(key, entry);
   }
