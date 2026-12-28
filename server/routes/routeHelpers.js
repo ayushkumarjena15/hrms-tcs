@@ -43,6 +43,14 @@ export function readPlace(body) {
 }
 
 /** Whole days between 1 and 366. */
+/** A real calendar day as YYYY-MM-DD. */
+export function readDate(value) {
+  const text = String(value || '');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : null;
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) throw httpError(400, 'Date is not valid.');
+  return text;
+}
+
 export function readDays(value) {
   const days = Number(value ?? 1);
   if (!Number.isInteger(days) || days < 1 || days > 366) throw httpError(400, 'Number of days is not valid.');

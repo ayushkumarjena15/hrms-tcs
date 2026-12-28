@@ -16,10 +16,12 @@ const STEPS = [
         'This is your first page every day.',
         'Press Punch In when you start work and Punch Out when you finish. Allow location when the browser asks.',
         'You also see your leave balance, notices, documents and company rules here.',
+        'Scroll down to accept or reject the waiting requests of your team.',
       ],
       hr_admin: [
-        'This page shows the whole company: employees, attendance, leave and open requests.',
-        'You can accept or reject waiting leave and claims directly from here.',
+        'This is your first page every day.',
+        'Press Punch In when you start work and Punch Out when you finish. Allow location when the browser asks.',
+        'Scroll down to accept or reject waiting requests and to see the numbers of the whole company.',
       ],
     },
   },
@@ -46,7 +48,7 @@ const STEPS = [
     points: {
       employee: ['See how much leave you have left, and the holiday list.', 'Press Apply Leave to send a request. It goes to your manager and HR.', 'Plans changed? Press Withdraw while the request is still pending.'],
       manager: ['Apply for your own leave here.', 'Accept or reject leave requests from your team.', 'The holiday list is here too.'],
-      hr_admin: ['Accept or reject leave requests.', 'Change leave types, leave rules and the holiday calendar.'],
+      hr_admin: ['My Leave shows your own leave. Press Apply Leave to send a request.', 'Employee Requests shows the leave of all employees. Accept, reject or edit a request there.', 'Change leave types, leave rules and the holiday calendar.'],
     },
   },
   {

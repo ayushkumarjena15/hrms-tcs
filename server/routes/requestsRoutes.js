@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getStore } from '../db/pool.js';
 import { requireAdmin, requireApprover } from '../middleware/requireAuth.js';
-import { asyncHandler, readDays, readDecision, resolveCompanyScope } from './routeHelpers.js';
+import { asyncHandler, readDate, readDays, readDecision, resolveCompanyScope } from './routeHelpers.js';
 
 const router = Router();
 
@@ -60,6 +60,24 @@ router.patch(
     await getStore().assertCanDecideOn(req.user, 'leave', req.params.id, activeCompanyId);
     const result = await getStore().updateLeaveStatus(req.params.id, status, req.user);
     res.json(result);
+  })
+);
+
+/** HR Admin corrects an employee's request. The number of days is worked out from the dates. */
+router.put(
+  '/leaves/:id',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const { activeCompanyId } = await resolveCompanyScope(req);
+    await getStore().assertCanDecideOn(req.user, 'leave', req.params.id, activeCompanyId);
+    const [type, reason] = [req.body.type, req.body.reason].map((v) => String(v || '').trim());
+    const [from, to] = [req.body.from, req.body.to].map(readDate);
+    if (!type || type.length > 100 || !reason) {
+      return res.status(400).json({ error: 'Leave type, date range, and reason are required.' });
+    }
+    if (to < from) return res.status(400).json({ error: 'The last day cannot be before the first day.' });
+    const days = readDays(Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1);
+    res.json(await getStore().editLeave(req.params.id, { type, from, to, days, reason }, req.user));
   })
 );
 

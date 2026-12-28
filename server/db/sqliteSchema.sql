@@ -187,6 +187,8 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   decided_by TEXT,
   decided_role TEXT,
   decided_at TEXT,
+  edited_by TEXT,
+  edited_at TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

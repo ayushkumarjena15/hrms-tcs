@@ -8,8 +8,9 @@ import {
 } from '../api/hrmsApi';
 import { lockDatabase } from '../api/databaseApi';
 import { sortHolidays } from '../utils/holidays';
-import { isLateCheckIn } from '../utils/attendanceCalendar';
+import { getTodayYmd, isLateCheckIn } from '../utils/attendanceCalendar';
 import { getDeviceLocation } from '../utils/location';
+import { ownLeaveBalances } from '../utils/leaveBalance';
 import { leaveSafely } from '../utils/unsavedChanges';
 import { isAdminRole, isApproverRole, sanitizeRole } from '../data/roles';
 import { COMPANY } from '../data/company';
@@ -399,6 +400,14 @@ export function useHrmsPortal() {
     showToast(`Leave ${id} ${status}.`);
   };
 
+  const editLeave = async (id, patch) => {
+    const { leaveRequest, updatedBalances } = await hrmsApi.editLeave(id, patch);
+    setLeaveRequests((prev) => prev.map((r) => (r.id === id ? leaveRequest : r)));
+    setLeaveBalances((prev) => prev.map((b) => updatedBalances.findLast((u) => u.id === b.id) || b));
+    showToast(`Leave request of ${leaveRequest.employee} changed.`);
+    return leaveRequest;
+  };
+
   const withdrawLeave = async (id) => {
     const { leaveRequest } = await hrmsApi.withdrawLeave(id);
     setLeaveRequests((prev) => prev.map((r) => (r.id === id ? leaveRequest : r)));
@@ -754,7 +763,8 @@ export function useHrmsPortal() {
     submitRegularization: safe(submitRegularization),
     updateRegularizationStatus: decide(updateRegularizationStatus),
     deleteRegularization: safe(deleteRegularization),
-    leaveBalances,
+    // The saved balances count the whole company, so everybody's screens count only their own leave.
+    leaveBalances: ownLeaveBalances(leaveBalances, leaveRequests, currentEmployeeId, getTodayYmd().slice(0, 4)),
     leaveRules,
     leaveApprovalStages,
     saveLeaveApprovalStages: safe(saveLeaveApprovalStages),
@@ -769,6 +779,7 @@ export function useHrmsPortal() {
     applyLeave: safe(applyLeave),
     applyProxyLeave: decide(applyProxyLeave),
     updateLeaveStatus: decide(updateLeaveStatus),
+    editLeave: decide(editLeave),
     withdrawLeave: safe(withdrawLeave),
     deleteLeaveRequest: safe(deleteLeaveRequest),
     hrRequests: withNames(hrRequests),

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Info } from 'lucide-react';
 import AdminDashboardView from './components/dashboard/AdminDashboardView';
 import DashboardView from './components/dashboard/DashboardView';
+import TeamWorkSection from './components/dashboard/TeamWorkSection';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
 import Tutorial from './components/tutorial/Tutorial';
@@ -184,7 +185,7 @@ export default function App() {
       portal.authUser.role === 'super_admin' ? support.tickets.filter((t) => t.status !== 'Resolved').length : 0,
   };
 
-  const renderEmployeeDashboard = () => (
+  const renderDashboard = () => (
     <DashboardView
       persona={activePersonaObj}
       personaKey={portal.persona}
@@ -213,45 +214,40 @@ export default function App() {
       onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
       onQuickUploadPdf={portal.uploadPolicyPdf}
       onOpenModal={portal.openModal}
-    />
+    >
+      {portal.persona !== 'employee' && (
+        <TeamWorkSection
+          personaKey={portal.persona}
+          currentEmployeeId={portal.currentEmployeeId}
+          employees={portal.employees}
+          onProxyPunch={portal.proxyPunch}
+          leaveRequests={portal.leaveRequests}
+          hrRequests={portal.hrRequests}
+          reimbursements={portal.reimbursements}
+          regularizations={portal.regularizations}
+          onboardingRecords={portal.onboardingRecords}
+          offboardingRequests={portal.offboardingRequests}
+          onUpdateLeaveStatus={portal.updateLeaveStatus}
+          onResolveHrRequest={portal.resolveHrRequest}
+          onUpdateReimbursementStatus={portal.updateReimbursementStatus}
+          onUpdateRegularizationStatus={portal.updateRegularizationStatus}
+          onOpenModal={portal.openModal}
+          onNavigate={portal.selectMenu}
+        />
+      )}
+    </DashboardView>
   );
 
-  const renderAdminDashboard = () => (
+  const renderSuperAdminDashboard = () => (
     <AdminDashboardView
       persona={activePersonaObj}
-      personaKey={portal.persona}
       activeCompany={portal.activeCompany}
       companies={portal.companies}
       canSwitchCompany={portal.canSwitchCompany}
       onSwitchCompany={portal.switchCompany}
       isSwitchingCompany={portal.isSwitchingCompany}
-      currentEmployeeId={portal.currentEmployeeId}
       employees={portal.employees}
-      punchState={portal.punchState}
-      punchLogs={portal.punchLogs}
-      isPunching={portal.isPunching}
-      onTogglePunch={portal.togglePunch}
-      onProxyPunch={portal.proxyPunch}
-      mobileVerified={portal.mobileVerified}
-      onVerifyMobileDevice={portal.verifyMobileDevice}
-      leaveRequests={portal.leaveRequests}
-      hrRequests={portal.hrRequests}
-      reimbursements={portal.reimbursements}
-      regularizations={portal.regularizations}
-      onboardingRecords={portal.onboardingRecords}
-      offboardingRequests={portal.offboardingRequests}
       announcements={portal.announcements}
-      policies={portal.policies}
-      onUpdateLeaveStatus={portal.updateLeaveStatus}
-      onResolveHrRequest={portal.resolveHrRequest}
-      onUpdateReimbursementStatus={portal.updateReimbursementStatus}
-      onUpdateRegularizationStatus={portal.updateRegularizationStatus}
-      onOpenPolicy={(pol) => portal.openModal('policyDetail', pol)}
-      onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
-      onEditPolicy={(pol) => portal.openModal('policyEditor', pol)}
-      onDeletePolicy={portal.deletePolicy}
-      onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
-      onQuickUploadPdf={portal.uploadPolicyPdf}
       onOpenModal={portal.openModal}
       onNavigate={portal.selectMenu}
     />
@@ -259,11 +255,11 @@ export default function App() {
 
   const renderMainContent = () => {
     if (portal.persona === 'super_admin' && SUPER_ADMIN_HIDDEN_MENUS.has(portal.activeMenu)) {
-      return renderAdminDashboard();
+      return renderSuperAdminDashboard();
     }
     switch (portal.activeMenu) {
       case 'home':
-        return portal.persona === 'employee' ? renderEmployeeDashboard() : renderAdminDashboard();
+        return portal.persona === 'super_admin' ? renderSuperAdminDashboard() : renderDashboard();
 
       case 'role-workspace':
         return (
@@ -374,6 +370,8 @@ export default function App() {
             onDeleteLeaveRequest={portal.deleteLeaveRequest}
             currentEmployeeId={portal.currentEmployeeId}
             onWithdrawLeave={portal.withdrawLeave}
+            onEditLeave={portal.editLeave}
+            onNavigate={portal.selectMenu}
           />
         );
 
@@ -577,6 +575,7 @@ export default function App() {
         activeCompany={portal.activeCompany}
         badges={sidebarBadges}
         activeMenu={portal.activeMenu}
+        activeSub={portal.activeSub}
         onSelectMenu={portal.selectMenu}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}

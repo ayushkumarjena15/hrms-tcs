@@ -150,6 +150,8 @@ export function createPostgresDriver() {
         'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS decided_by TEXT',
         'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS decided_role TEXT',
         'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS decided_at TEXT',
+        'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS edited_by TEXT',
+        'ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS edited_at TEXT',
         'ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS sent_to TEXT',
         'ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS decided_by TEXT',
         'ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS decided_role TEXT',

@@ -125,6 +125,7 @@ export const hrmsApi = {
   applyLeave: (payload) => send('POST', '/leaves', payload),
   applyProxyLeave: (payload) => send('POST', '/leaves/proxy', payload),
   updateLeaveStatus: (id, status) => send('PATCH', `/leaves/${id}/status`, { status }),
+  editLeave: (id, patch) => send('PUT', `/leaves/${id}`, patch),
   withdrawLeave: (id) => send('PATCH', `/leaves/${id}/withdraw`),
   deleteLeaveRequest: (id) => send('DELETE', `/leaves/${id}`),
   createLeaveRule: (rule) => send('POST', '/leave-rules', rule),

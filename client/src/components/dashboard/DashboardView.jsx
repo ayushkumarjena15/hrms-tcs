@@ -79,6 +79,7 @@ function AttendanceOverviewCompact({ stats, dayLabel, worked }) {
   );
 }
 
+/** Dashboard of employees, managers and HR Admin. children: the extra part for a manager and HR Admin. */
 export default function DashboardView({
   persona,
   personaKey = 'employee',
@@ -107,6 +108,7 @@ export default function DashboardView({
   onOpenAckList,
   onQuickUploadPdf,
   onOpenModal,
+  children,
 }) {
   const company = activeCompany || COMPANY;
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -496,6 +498,8 @@ export default function DashboardView({
         </div>
       </section>
       </div>
+
+      {children}
 
       {/* Row 3: Company Policies (visible on scroll) */}
       <section className="dash-row-policies">

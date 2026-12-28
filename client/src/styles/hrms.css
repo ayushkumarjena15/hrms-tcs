@@ -5620,13 +5620,6 @@ textarea {
   flex-shrink: 0;
 }
 
-.admin-notice-policy-row {
-  display: grid;
-  grid-template-columns: minmax(290px, 0.92fr) minmax(0, 2.08fr);
-  gap: 14px;
-  align-items: stretch;
-}
-
 .policy-board-title-group {
   display: flex;
   align-items: center;
@@ -6615,7 +6608,6 @@ textarea {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .admin-notice-policy-row,
   .dash-row-policies,
   .reg-split-grid,
   .org-workspace-grid {
@@ -9525,46 +9517,25 @@ textarea {
   margin-bottom: 12px;
 }
 
-.cwd-queues {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.admin-personal-row {
-  grid-template-columns: minmax(275px, 1.05fr) minmax(275px, 1fr) minmax(0, 1.2fr);
-  align-items: stretch;
-}
-
 /* The team breakdown fills its card */
-.admin-personal-row .att-bar-widget {
+.team-work-row .att-bar-widget {
   flex: 1;
   margin: 0;
 }
 
-.admin-personal-row .att-capsule-grid {
+.team-work-row .att-capsule-grid {
   flex: 1;
 }
 
-.admin-personal-row .att-cap-track {
+.team-work-row .att-cap-track {
   flex: 1;
   min-height: 62px;
   width: 34px;
 }
 
-.admin-personal-row .card-foot-center,
-.admin-personal-row .punch-footer-note {
-  margin-top: auto;
-  padding-top: 8px;
-}
-
 .admin-queue-scroll {
   max-height: 330px;
   overflow-y: auto;
-}
-
-@media (max-width: 1200px) {
-  .admin-personal-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1200px) {
@@ -9574,8 +9545,7 @@ textarea {
 }
 
 @media (max-width: 900px) {
-  .cwd-charts,
-  .cwd-queues {
+  .cwd-charts {
     grid-template-columns: minmax(0, 1fr);
   }
 }

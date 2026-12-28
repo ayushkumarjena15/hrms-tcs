@@ -143,12 +143,40 @@ export function createRequestsRepository(driver) {
       if (!saved) throw alreadyDecided(next);
       let updatedBalance = null;
       if (status === 'Approved') {
-        updatedBalance = await adjustBalanceUsed(runner, prev.type, Number(prev.days || 1), prev.company_id || 'cmp-trusent');
+        updatedBalance = await adjustBalanceUsed(runner, next.type, Number(next.days || 1), next.company_id || 'cmp-trusent');
       }
       return {
         leaveRequest: mapLeaveRequestRow(next),
         updatedBalance,
       };
+    });
+  }
+
+  /** Changes a waiting or approved request. The leave counted as taken follows when it was already approved. */
+  async function editLeave(id, { type, from, to, days, reason }, person) {
+    return driver.tx(async (runner) => {
+      const prev = await runner.get('SELECT * FROM leave_requests WHERE id = $1', [id]);
+      const approved = prev?.status.startsWith('Approved');
+      if (!approved && prev?.status !== 'Pending') throw alreadyDecided(prev);
+      const saved = await runner.get(
+        `UPDATE leave_requests SET type = $1, from_date = $2, to_date = $3, days = $4, reason = $5, approver_chain = $6, edited_by = $7, edited_at = $8
+         WHERE id = $9 AND status = $10 AND type = $11 AND days = $12 RETURNING *`,
+        [
+          type, from, to, days, reason,
+          approved ? prev.approver_chain : resolveApproverChain(type),
+          person.name, new Date().toISOString(),
+          id, prev.status, prev.type, prev.days,
+        ]
+      );
+      // Somebody else may decide, withdraw or edit at the same moment.
+      if (!saved) throw httpError(409, 'This request was changed a moment ago. Please refresh the page and try again.');
+      const updatedBalances = approved
+        ? [
+            await adjustBalanceUsed(runner, prev.type, -Number(prev.days), prev.company_id),
+            await adjustBalanceUsed(runner, type, days, prev.company_id),
+          ].filter(Boolean)
+        : [];
+      return { leaveRequest: mapLeaveRequestRow(saved), updatedBalances };
     });
   }
 
@@ -416,6 +444,7 @@ export function createRequestsRepository(driver) {
     applyLeave,
     applyProxyLeave,
     updateLeaveStatus,
+    editLeave,
     withdrawLeave,
     deleteLeaveRequest,
     createLeaveRule,

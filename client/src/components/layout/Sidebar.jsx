@@ -20,11 +20,17 @@ import { isAdminRole, ROLE_META } from '../../data/roles';
 import { COMPANY } from '../../data/company';
 import { HrmsBadgeIcon } from './BrandAssets';
 
+const LEAVE_SUBS = [
+  { id: 'mine', label: 'My Leave' },
+  { id: 'requests', label: 'Employee Requests' },
+];
+
 export default function Sidebar({
   personaKey = 'employee',
   activeCompany,
   badges = {},
   activeMenu,
+  activeSub = '',
   onSelectMenu,
   collapsed,
   mobileOpen,
@@ -45,7 +51,7 @@ export default function Sidebar({
     { id: 'attendance', label: 'Attendance', icon: Clock },
     ...(!isSuperAdmin
       ? [
-          { id: 'leaves', label: 'Leave Tracker', icon: CalendarRange, badgeKey: 'pendingLeaves' },
+          { id: 'leaves', label: 'Leave Tracker', icon: CalendarRange, badgeKey: 'pendingLeaves', subs: personaKey === 'hr_admin' ? LEAVE_SUBS : [] },
           { id: 'payroll', label: 'Payroll', icon: Wallet },
           { id: 'reimbursements', label: 'Reimbursements', icon: Receipt, badgeKey: 'pendingExpenses' },
           { id: 'requests', label: 'HR Requests', icon: ClipboardList, badgeKey: 'openTickets' },
@@ -61,8 +67,8 @@ export default function Sidebar({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const handleClick = (id) => {
-    onSelectMenu(id, '');
+  const handleClick = (id, sub = '') => {
+    onSelectMenu(id, sub);
     onCloseMobile?.();
   };
 
@@ -110,6 +116,20 @@ export default function Sidebar({
                   {!collapsed && <span className="nav-label">{item.label}</span>}
                   {!collapsed && badgeCount > 0 && <span className="nav-badge">{badgeCount}</span>}
                 </button>
+                {isActive && !collapsed && item.subs?.length > 0 && (
+                  <div className="nav-submenu">
+                    {item.subs.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`nav-subitem ${(activeSub || item.subs[0].id) === sub.id ? 'active' : ''}`}
+                        onClick={() => handleClick(item.id, sub.id)}
+                      >
+                        {sub.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

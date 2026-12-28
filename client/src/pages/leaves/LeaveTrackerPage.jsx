@@ -4,7 +4,6 @@ import {
   Calculator,
   CalendarDays,
   CalendarPlus,
-  CheckCircle2,
   MapPin,
   Plus,
   RefreshCw,
@@ -12,16 +11,17 @@ import {
   Scale,
   ShieldCheck,
   Trash2,
-  Undo2,
   UserPlus,
-  XCircle,
 } from 'lucide-react';
 import { HolidayIcon } from '../../components/layout/BrandAssets';
 import { holidayType, holidayWeekday, isPastHoliday } from '../../utils/holidays';
-import DecisionNote from '../../components/common/DecisionNote';
+import EditLeaveModal from '../../components/modals/EditLeaveModal';
 import { getMonthLabel, getTodayYmd } from '../../utils/attendanceCalendar';
 import { isAdminRole, isApproverRole } from '../../data/roles';
 import { leaveSafely } from '../../utils/unsavedChanges';
+import LeaveRequestsTable from './LeaveRequestsTable';
+
+const HR_TABS = ['mine', 'requests', 'rules', 'holidays', 'proxy'];
 
 export default function LeaveTrackerPage({
   activeSub = '',
@@ -45,15 +45,20 @@ export default function LeaveTrackerPage({
   onDeleteLeaveRequest,
   currentEmployeeId = '',
   onWithdrawLeave,
+  onEditLeave,
+  onNavigate,
 }) {
-  const [withdrawingId, setWithdrawingId] = useState('');
+  const [editing, setEditing] = useState(null);
   const isAdmin = isAdminRole(personaKey);
+  const isHrAdmin = personaKey === 'hr_admin';
   const isApprover = isApproverRole(personaKey) && Boolean(onUpdateLeaveStatus);
 
-  // Admin defaults to 'all' (everything—balances, rules editor, approvals, holidays—shown logically on one Admin page)
-  const [tab, setTab] = useState(
+  // HR Admin has one part per tab, and the left menu opens the same parts, so there the open part comes from the menu.
+  const [ownTab, setOwnTab] = useState(
     activeSub === 'holidays' ? 'holidays' : isAdmin ? 'all' : 'overview'
   );
+  const tab = !isHrAdmin ? ownTab : HR_TABS.includes(activeSub) ? activeSub : 'mine';
+  const setTab = isHrAdmin ? (next) => onNavigate('leaves', next) : setOwnTab;
 
   const [selectedRuleId, setSelectedRuleId] = useState(leaveRules[0]?.id || '');
   const [editRuleDraft, setEditRuleDraft] = useState(leaveRules[0] || null);
@@ -114,8 +119,8 @@ export default function LeaveTrackerPage({
   });
 
   useEffect(() => {
-    if (activeSub === 'holidays') setTab('holidays');
-    else if (isAdmin && tab === 'overview') setTab('all');
+    if (['holidays', 'rules'].includes(activeSub)) setOwnTab(activeSub);
+    else if (isAdmin && ownTab === 'overview') setOwnTab('all');
   }, [activeSub, isAdmin]);
 
   useEffect(() => {
@@ -241,7 +246,14 @@ export default function LeaveTrackerPage({
     onApplyProxyLeave?.(proxyForm);
   };
 
-  const showBalancesAndApprovals = tab === 'all' || tab === 'overview';
+  const isOwn = (r) => r.employeeId === currentEmployeeId;
+  const employeeRequests = leaveRequests
+    .filter((r) => !isOwn(r))
+    .sort((a, b) => (b.status === 'Pending') - (a.status === 'Pending'));
+  const waitingCount = employeeRequests.filter((r) => r.status === 'Pending').length;
+
+  const showBalances = ['all', 'overview', 'mine'].includes(tab);
+  const showRequests = ['all', 'overview', 'requests'].includes(tab);
   const showRulesAndLabour = tab === 'all' || tab === 'rules';
   const showHolidays = tab === 'all' || tab === 'holidays';
   const showProxy = Boolean(onApplyProxyLeave) && (tab === 'all' || tab === 'proxy');
@@ -251,18 +263,69 @@ export default function LeaveTrackerPage({
     Number(sampleAccumInput || 0) - Number(editRuleDraft?.maxAccumulation || 30)
   );
 
+  const approvalStages = isAdmin && (
+    <div className="approval-stages-admin-box">
+      <div className="onb-section-head">
+        <strong>
+          <ShieldCheck size={14} className="txt-blue" /> Admin-Only Leave Approval Stages ({leaveApprovalStages.length} Levels)
+        </strong>
+        <form className="action-btn-group" onSubmit={handleAddApprovalStage}>
+          <input
+            type="text"
+            value={newStageRole}
+            onChange={(e) => setNewStageRole(e.target.value)}
+            placeholder="Stage role (e.g. VP Engineering)"
+            className="city-select"
+          />
+          <input
+            type="text"
+            value={newStageNote}
+            onChange={(e) => setNewStageNote(e.target.value)}
+            placeholder="Approval condition"
+            className="city-select"
+          />
+          <button type="submit" className="btn-primary btn-xs-pad">
+            <Plus size={12} /> Add Approval Stage
+          </button>
+        </form>
+      </div>
+      <div className="approval-stages-chips">
+        {leaveApprovalStages.map((stg) => (
+          <div key={stg.id} className="approval-stage-chip">
+            <span>
+              <b>L{stg.level}: {stg.role}</b> · {stg.rule}
+            </span>
+            <button
+              type="button"
+              className="btn-outline btn-xs btn-danger-ghost"
+              onClick={() => handleDeleteApprovalStage(stg.id)}
+              title="Delete Approval Stage (Admin Only)"
+            >
+              <Trash2 size={12} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="module-page">
       <div className="module-header">
         <div>
-          <h2>{isAdmin ? 'Admin Leave Governance, Policy Engine & Holiday Calendar' : 'Leave Tracker & Location Holidays'}</h2>
+          <h2>{isHrAdmin ? 'Leave Tracker' : isAdmin ? 'Admin Leave Governance, Policy Engine & Holiday Calendar' : 'Leave Tracker & Location Holidays'}</h2>
           <p>
-            Casual, Paternity / Special, Sick &amp; Other Leave Credits, Carry Forward, Taken &amp; Left Balances, Jan 1st / Mid-Year Pro-Rata, Auto-Lapse, Central/State Clauses &amp; Holidays.
+            {isHrAdmin ? 'Your own leave, the leave of all employees, leave rules and holidays.' : <>Casual, Paternity / Special, Sick &amp; Other Leave Credits, Carry Forward, Taken &amp; Left Balances, Jan 1st / Mid-Year Pro-Rata, Auto-Lapse, Central/State Clauses &amp; Holidays.</>}
           </p>
         </div>
         <div className="module-actions-row">
           <div className="subtab-bar">
-            {isAdmin && (
+            {isHrAdmin && [['mine', 'My Leave'], ['requests', `Employee Leave Requests${waitingCount ? ` (${waitingCount} waiting)` : ''}`]].map(([id, label]) => (
+              <button key={id} type="button" className={tab === id ? 'subtab-btn active' : 'subtab-btn'} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+            {isAdmin && !isHrAdmin && (
               <button
                 type="button"
                 className={tab === 'all' ? 'subtab-btn active' : 'subtab-btn'}
@@ -271,13 +334,15 @@ export default function LeaveTrackerPage({
                 All Admin Leave &amp; Holidays
               </button>
             )}
-            <button
-              type="button"
-              className={tab === 'overview' ? 'subtab-btn active' : 'subtab-btn'}
-              onClick={() => setTab('overview')}
-            >
-              Taken, Left &amp; Approvals
-            </button>
+            {!isHrAdmin && (
+              <button
+                type="button"
+                className={tab === 'overview' ? 'subtab-btn active' : 'subtab-btn'}
+                onClick={() => setTab('overview')}
+              >
+                Taken, Left &amp; Approvals
+              </button>
+            )}
             <button
               type="button"
               className={tab === 'rules' ? 'subtab-btn active' : 'subtab-btn'}
@@ -302,15 +367,18 @@ export default function LeaveTrackerPage({
               </button>
             )}
           </div>
-          <button type="button" className="btn-primary" onClick={onOpenApplyLeave}>
-            <CalendarPlus size={15} /> {isAdmin ? '+ Add Leave Approval Request' : 'Apply Leave'}
-          </button>
+          {(!isHrAdmin || tab === 'mine') && (
+            <button type="button" className="btn-primary" onClick={onOpenApplyLeave}>
+              <CalendarPlus size={15} /> {isAdmin && !isHrAdmin ? '+ Add Leave Approval Request' : 'Apply Leave'}
+            </button>
+          )}
         </div>
       </div>
 
       {/* SECTION 1: COMPLETE LEAVE LEDGER (CREDITED, CARRY FORWARDED, TAKEN, LEFT, AUTO-LAPSE) */}
-      {showBalancesAndApprovals && (
+      {(showBalances || showRequests) && (
         <div className="leave-rules-stack">
+          {showBalances && (
           <div className="leave-cards-grid">
             {leaveBalances.map((lv) => {
               const left = Math.max(0, Number(lv.total) + Number(lv.carryForward || 0) - Number(lv.used));
@@ -346,179 +414,52 @@ export default function LeaveTrackerPage({
               );
             })}
           </div>
+          )}
+
+          {tab === 'mine' && (
+            <div className="hrms-card">
+              <div className="card-head">
+                <h3>My Leave Requests</h3>
+              </div>
+              <LeaveRequestsTable
+                requests={leaveRequests.filter(isOwn)}
+                currentEmployeeId={currentEmployeeId}
+                onWithdraw={onWithdrawLeave}
+              />
+            </div>
+          )}
 
           {/* ADMIN-ONLY ADD/DELETE LEAVE APPROVAL STAGES + LEAVE REQUESTS TABLE */}
+          {showRequests && (
           <div className="hrms-card">
             <div className="card-head">
-              <h3>Leave Requests &amp; Approvals {isAdmin ? '(Admin Add / Delete Enabled)' : ''}</h3>
-              {isAdmin && (
+              <h3>{isHrAdmin ? 'Employee Leave Requests' : `Leave Requests & Approvals ${isAdmin ? '(Admin Add / Delete Enabled)' : ''}`}</h3>
+              {isAdmin && !isHrAdmin && (
                 <button type="button" className="btn-primary btn-xs-pad" onClick={onOpenApplyLeave}>
                   <Plus size={13} /> Add Leave Request
                 </button>
               )}
             </div>
 
-            {isAdmin && (
-              <div className="approval-stages-admin-box">
-                <div className="onb-section-head">
-                  <strong>
-                    <ShieldCheck size={14} className="txt-blue" /> Admin-Only Leave Approval Stages ({leaveApprovalStages.length} Levels)
-                  </strong>
-                  <form className="action-btn-group" onSubmit={handleAddApprovalStage}>
-                    <input
-                      type="text"
-                      value={newStageRole}
-                      onChange={(e) => setNewStageRole(e.target.value)}
-                      placeholder="Stage role (e.g. VP Engineering)"
-                      className="city-select"
-                    />
-                    <input
-                      type="text"
-                      value={newStageNote}
-                      onChange={(e) => setNewStageNote(e.target.value)}
-                      placeholder="Approval condition"
-                      className="city-select"
-                    />
-                    <button type="submit" className="btn-primary btn-xs-pad">
-                      <Plus size={12} /> Add Approval Stage
-                    </button>
-                  </form>
-                </div>
-                <div className="approval-stages-chips">
-                  {leaveApprovalStages.map((stg) => (
-                    <div key={stg.id} className="approval-stage-chip">
-                      <span>
-                        <b>L{stg.level}: {stg.role}</b> · {stg.rule}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-outline btn-xs btn-danger-ghost"
-                        onClick={() => handleDeleteApprovalStage(stg.id)}
-                        title="Delete Approval Stage (Admin Only)"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {!isHrAdmin && approvalStages}
 
-            <div className="table-scroll-wrap">
-              <table className="hrms-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Employee</th>
-                    <th>Leave Category</th>
-                    <th>Dates</th>
-                    <th>Days</th>
-                    <th>Who Will Approve</th>
-                    <th>Reason</th>
-                    <th>Status</th>
-                    {(isApprover || isAdmin) && <th>Admin / Manager Action</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {leaveRequests.map((req) => (
-                    <tr key={req.id}>
-                      <td>
-                        <strong>{req.id}</strong>
-                        {req.isProxy && <span className="pill-purple" style={{ marginLeft: 6 }}>Proxy</span>}
-                      </td>
-                      <td>{req.employee}</td>
-                      <td>{req.type}</td>
-                      <td>{req.from} &rarr; {req.to}</td>
-                      <td>{req.days}</td>
-                      <td><span className="muted-xs">{req.approverChain || 'L1 Manager → L2 HR Admin'}</span></td>
-                      <td>{req.reason}</td>
-                      <td>
-                        <span
-                          className={
-                            String(req.status).includes('Approved')
-                              ? 'pill-green'
-                              : req.status === 'Rejected'
-                              ? 'pill-red'
-                              : req.status === 'Withdrawn'
-                              ? 'pill-slate'
-                              : 'pill-amber'
-                          }
-                        >
-                          {req.status}
-                        </span>
-                        <DecisionNote item={req} />
-                        {req.status === 'Pending' && req.employeeId === currentEmployeeId && (
-                          <div className="action-btn-group leave-withdraw">
-                            {withdrawingId === req.id ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn-xs btn-reject"
-                                  onClick={() => {
-                                    setWithdrawingId('');
-                                    onWithdrawLeave?.(req.id);
-                                  }}
-                                >
-                                  Yes, withdraw
-                                </button>
-                                <button type="button" className="btn-outline btn-xs" onClick={() => setWithdrawingId('')}>
-                                  Keep it
-                                </button>
-                              </>
-                            ) : (
-                              <button type="button" className="btn-outline btn-xs" onClick={() => setWithdrawingId(req.id)}>
-                                <Undo2 size={12} /> Withdraw
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                      {(isApprover || isAdmin) && (
-                        <td>
-                          <div className="action-btn-group">
-                            {isApprover && req.status === 'Pending' && req.employeeId !== currentEmployeeId && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn-xs btn-approve"
-                                  onClick={() => onUpdateLeaveStatus(req.id, 'Approved')}
-                                >
-                                  <CheckCircle2 size={13} /> Accept
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-xs btn-reject"
-                                  onClick={() => onUpdateLeaveStatus(req.id, 'Rejected')}
-                                >
-                                  <XCircle size={13} /> Reject
-                                </button>
-                              </>
-                            )}
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                className="btn-outline btn-xs btn-danger-ghost"
-                                onClick={() => onDeleteLeaveRequest?.(req.id)}
-                                title="Delete leave request (Admin Only)"
-                              >
-                                <Trash2 size={12} /> Delete
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <LeaveRequestsTable
+              requests={isHrAdmin ? employeeRequests : leaveRequests}
+              currentEmployeeId={currentEmployeeId}
+              onWithdraw={onWithdrawLeave}
+              onDecide={isApprover ? onUpdateLeaveStatus : undefined}
+              onEdit={isHrAdmin ? setEditing : undefined}
+              onDelete={isAdmin ? onDeleteLeaveRequest : undefined}
+            />
           </div>
+          )}
         </div>
       )}
 
       {/* SECTION 2: ADMIN LEAVE RULE & ACCRUAL ENGINE (DROPDOWN, CREDIT, CARRY FORWARD, FREQUENCY, JOINING BASIS, SICK LEAVE, AUTO-LAPSE, GOVT CLAUSE) */}
       {showRulesAndLabour && (
         <div className="leave-rules-stack">
+          {isHrAdmin && <div className="hrms-card">{approvalStages}</div>}
           <div className="hrms-card">
             <div className="card-head">
               <h3>
@@ -1149,6 +1090,15 @@ export default function LeaveTrackerPage({
             </div>
           </form>
         </div>
+      )}
+
+      {editing && (
+        <EditLeaveModal
+          request={editing}
+          leaveTypes={leaveBalances.map((b) => b.type)}
+          onSave={onEditLeave}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   );

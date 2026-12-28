@@ -288,6 +288,8 @@ export function mapLeaveRequestRow(row) {
     isProxy: Boolean(row.is_proxy),
     status: row.status,
     ...decisionOf(row),
+    editedBy: row.edited_by || '',
+    editedAt: row.edited_at || '',
     appliedOn: row.applied_on,
   };
 }
