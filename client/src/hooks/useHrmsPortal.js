@@ -158,6 +158,17 @@ export function useHrmsPortal() {
     }
   }, [hydratePortal]);
 
+  /** The newest status, punches and requests of the team, without touching anything else on the screen. */
+  const refreshTeam = async () => {
+    const data = await hrmsApi.getBootstrap();
+    setEmployees(data.employees);
+    setTeamPunches(data.teamPunches);
+    setLeaveRequests(data.leaveRequests);
+    setRegularizations(data.regularizations);
+    setReimbursements(data.reimbursements);
+    setOffboardingRequests(data.offboardingRequests);
+  };
+
   const currentEmployeeId = authUser?.employeeId || '';
   const isAdminPersona = isAdminRole(persona);
   const isApproverPersona = isApproverRole(persona);
@@ -753,6 +764,7 @@ export function useHrmsPortal() {
     punchLogs,
     attendanceDays,
     teamPunches,
+    refreshTeam: safe(refreshTeam),
     isPunching,
     togglePunch,
     proxyPunch: decide(proxyPunch),

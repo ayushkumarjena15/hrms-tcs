@@ -26,6 +26,13 @@ const STEPS = [
     },
   },
   {
+    menu: 'my-team',
+    title: 'My Team',
+    points: {
+      manager: ['See everybody who works under you: who is working now, on leave or not in yet.', 'You also see their punch times and how many requests wait for you.'],
+    },
+  },
+  {
     menu: 'role-workspace',
     title: 'Role Governance',
     points: {

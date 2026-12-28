@@ -46,7 +46,8 @@ export default function TeamWorkSection({
   const pendingExpenses = reimbursements.filter(waiting);
   const pendingCorrections = regularizations.filter(waiting);
   const openHrTickets = hrRequests.filter((r) => r.status !== 'Resolved');
-  const presentCount = employees.filter((e) => e.status === 'Present' || e.status === 'Late').length;
+  const myTeam = employees.filter((e) => e.reportingManagerId === currentEmployeeId);
+  const presentCount = myTeam.filter((e) => e.status === 'Present' || e.status === 'Late').length;
 
   const leaveClaimsCard = (
     <div className="hrms-card">
@@ -188,11 +189,11 @@ export default function TeamWorkSection({
 
       {!isHrAdmin && (
         <section className="kpi-grid" aria-label="Organization Metrics">
-          <div className="kpi-card kpi-blue" onClick={() => onNavigate('employees')} role="button" tabIndex={0}>
+          <div className="kpi-card kpi-blue" onClick={() => onNavigate('my-team')} role="button" tabIndex={0}>
             <div className="kpi-icon-box blue"><Users size={18} /></div>
             <div className="kpi-content">
-              <span className="kpi-label">Total Staff</span>
-              <strong className="kpi-value">{employees.length}</strong>
+              <span className="kpi-label">My Team</span>
+              <strong className="kpi-value">{myTeam.length}</strong>
               <span className="kpi-meta">{presentCount} checked in today</span>
             </div>
             <ArrowUpRight size={15} className="kpi-arrow" />

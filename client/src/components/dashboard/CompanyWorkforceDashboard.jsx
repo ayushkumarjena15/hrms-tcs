@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CalendarOff, LogOut, Search, UserCheck, UserPlus, Users, Wallet } from 'lucide-react';
+import { EMPLOYMENT_LABELS, getEmployment } from '../../utils/myTeam';
 
 const ALL = 'All';
 
@@ -12,12 +13,6 @@ const OTHER_STATUS = { key: 'Other', label: 'Not in', color: '#64748b', ink: '#f
 
 const attendanceMeta = (status) => ATTENDANCE_STATUSES.find((s) => s.key === status) || OTHER_STATUS;
 
-const EMPLOYMENT_LABELS = {
-  active: { label: 'Active', className: 'pill-green' },
-  notice: { label: 'On notice', className: 'pill-amber' },
-  exited: { label: 'Exited', className: 'pill-muted' },
-};
-
 const TABS = [
   { key: 'all', label: 'All', match: () => true },
   { key: 'active', label: 'Active', match: (e) => e.employment !== 'exited' },
@@ -25,19 +20,6 @@ const TABS = [
   { key: 'notice', label: 'On notice', match: (e) => e.employment === 'notice' },
   { key: 'exited', label: 'Exited', match: (e) => e.employment === 'exited' },
 ];
-
-/**
- * Employee records carry no active/exited flag, so it is derived from offboarding:
- * exited = every level approved and the last working day is over;
- * on notice = any other resignation that was not rejected (still an active employee).
- */
-function getEmployment(exitRequest) {
-  if (!exitRequest || exitRequest.status.startsWith('Rejected')) return 'active';
-  const lastDay = new Date(exitRequest.lastWorkingDay);
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  return exitRequest.status === 'Approved for Relieving' && lastDay < startOfToday ? 'exited' : 'notice';
-}
 
 const uniqueSorted = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 

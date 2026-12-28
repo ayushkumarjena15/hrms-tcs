@@ -23,6 +23,7 @@ export function GlobalSearchModal({
   const page = (label, menu, sub) => ({ label, category: 'Page', action: () => onNavigate(menu, sub) });
   const items = [
     page('Dashboard', 'home'),
+    ...(personaKey === 'manager' ? [page('My Team', 'my-team')] : []),
     page('Organization Chart', 'org-chart'),
     page(personaKey === 'super_admin' ? 'Attendance & Corrections' : 'Attendance, Punch In / Punch Out & Corrections', 'attendance'),
     page('Attendance Calendar & Logs', 'attendance', 'view-all'),

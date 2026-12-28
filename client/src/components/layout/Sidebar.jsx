@@ -45,6 +45,7 @@ export default function Sidebar({
 
   const navItems = [
     { id: 'home', label: isAdmin ? `${roleLabel} Overview` : 'Dashboard', icon: LayoutDashboard },
+    ...(isManager ? [{ id: 'my-team', label: 'My Team', icon: Users }] : []),
     ...(isAdmin || isManager
       ? [{ id: 'role-workspace', label: 'Role Governance', icon: Crown }]
       : []),

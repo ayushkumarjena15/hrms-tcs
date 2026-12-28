@@ -41,6 +41,8 @@ import OrgChartView from './pages/people/OrgChartView';
 import { PoliciesView } from './pages/policies/PoliciesPage';
 import { DocumentsView, PersonalInfoView } from './pages/profile/ProfileAndDocsPages';
 import { getPersonalDocuments } from './utils/profileDetails';
+import MyTeamPage from './pages/people/MyTeamPage';
+import { teamOf } from './utils/myTeam';
 import DatabasePage from './pages/database/DatabasePage';
 import OnboardingPage from './pages/workforce/OnboardingPage';
 import OffboardingPage from './pages/workforce/OffboardingPage';
@@ -184,6 +186,16 @@ export default function App() {
     supportTickets:
       portal.authUser.role === 'super_admin' ? support.tickets.filter((t) => t.status !== 'Resolved').length : 0,
   };
+
+  const myTeam =
+    portal.persona === 'manager'
+      ? teamOf(portal.currentEmployeeId, {
+          employees: portal.employees,
+          teamPunches: portal.teamPunches,
+          offboardingRequests: portal.offboardingRequests,
+          waitingLists: [portal.leaveRequests, portal.regularizations, portal.reimbursements],
+        })
+      : [];
 
   const renderDashboard = () => (
     <DashboardView
@@ -482,6 +494,10 @@ export default function App() {
             onShowToast={portal.showToast}
           />
         );
+
+      case 'my-team':
+        if (portal.persona !== 'manager') return renderDashboard();
+        return <MyTeamPage team={myTeam} onRefresh={portal.refreshTeam} onNavigate={portal.selectMenu} />;
 
       case 'employees':
         return (

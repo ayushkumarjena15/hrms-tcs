@@ -490,7 +490,8 @@ export function createPortalRepository(driver) {
       companies: companyList,
       users: userRows.map(mapUserRow),
       employees: people.map(({ salaryMonthly, checkIn, ...person }) => {
-        return isAdmin ? { ...person, salaryMonthly, checkIn } : person;
+        if (isAdmin) return { ...person, salaryMonthly, checkIn };
+        return isManager && person.reportingManagerId === user.employeeId ? { ...person, checkIn } : person;
       }),
       profile: parseJsonSafe(profileRow?.profile_data, {}),
       verifiedContact: mapVerifiedContact(contactRow),

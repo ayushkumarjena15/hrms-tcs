@@ -652,6 +652,11 @@ textarea {
   box-shadow: 0 6px 16px rgba(15, 35, 75, 0.08);
 }
 
+.kpi-card.is-static {
+  cursor: default;
+  transform: none;
+}
+
 .kpi-blue {
   background: #f0f6ff;
   border-color: #dbeafe;
