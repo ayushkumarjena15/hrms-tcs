@@ -500,6 +500,8 @@ export default function App() {
         return <MyTeamPage team={myTeam} onRefresh={portal.refreshTeam} onNavigate={portal.selectMenu} />;
 
       case 'employees':
+        // Only HR Admin and Super Admin add or change employees.
+        if (!isAdminRole(portal.persona)) return renderDashboard();
         return (
           <EmployeeDirectoryView
             employees={portal.employees}
@@ -660,7 +662,7 @@ export default function App() {
       />
 
       <AddEmployeeModal
-        open={portal.modals.active === 'addEmployee'}
+        open={portal.modals.active === 'addEmployee' && isAdminRole(portal.persona)}
         employee={portal.modals.data}
         employees={portal.employees}
         users={portal.users}
