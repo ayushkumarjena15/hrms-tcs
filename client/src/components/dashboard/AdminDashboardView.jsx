@@ -241,7 +241,7 @@ export default function AdminDashboardView({
           <span className="admin-shield-badge">
             <Shield size={15} /> {roleMeta.label} Control Center
           </span>
-          <h1 className="dash-greeting">Welcome, {firstName} ({roleMeta.shortLabel})</h1>
+          <h1 className="dash-greeting">Welcome, {firstName}</h1>
           <p className="dash-subtitle">
             {isHrAdmin
               ? `${company.name} · Single-company HR overview`
