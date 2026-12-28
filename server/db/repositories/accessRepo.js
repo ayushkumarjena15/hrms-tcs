@@ -113,11 +113,10 @@ export function createAccessRepository(driver) {
     await assertCanDecideFor(user, employeeId, employee.company_id, activeCompanyId);
   }
 
-  /** The person, or HR within the same company, may remove a request that is still pending. */
+  /** Only the person who sent a request may remove it, and only while it is still pending. */
   async function assertCanWithdraw(user, kind, id, activeCompanyId) {
     const row = await getRecordOwner(kind, id);
     assertSameCompany(user, row.company_id, activeCompanyId);
-    if (ADMINS.includes(user.role)) return;
     if (row.employee_id !== user.employeeId) throw httpError(403, 'You can only remove your own request.');
     if (row.status !== 'Pending') throw httpError(400, 'Only a pending request can be removed.');
   }

@@ -5,8 +5,11 @@ import { correctionTimes } from '../../utils/attendanceCalendar';
 
 const PILLS = { Approved: 'pill-green', Rejected: 'pill-red' };
 
-/** Attendance correction requests: the ones to decide first, then the person's own and the decided ones. */
-export default function CorrectionRequests({ requests, currentEmployeeId, managerOf, isAdmin, onDecide, onDelete }) {
+/**
+ * Attendance correction requests: the ones to decide first, then the person's own and the decided ones.
+ * They are a record, so only the sender can delete one, and only while it is waiting.
+ */
+export default function CorrectionRequests({ requests, currentEmployeeId, managerOf, onDecide, onDelete }) {
   const isOwn = (r) => r.employeeId === currentEmployeeId;
   const canDecide = (r) => Boolean(onDecide) && r.status === 'Pending' && !isOwn(r);
   const sorted = [...requests].sort((a, b) => canDecide(b) - canDecide(a));
@@ -44,7 +47,7 @@ export default function CorrectionRequests({ requests, currentEmployeeId, manage
                   </button>
                 </>
               )}
-              {(isAdmin || (isOwn(r) && r.status === 'Pending')) && (
+              {onDelete && isOwn(r) && r.status === 'Pending' && (
                 <button type="button" className="btn-xs reg-withdraw-btn" onClick={() => onDelete(r.id)}>
                   <Trash2 size={12} /> Delete
                 </button>

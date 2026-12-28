@@ -436,8 +436,6 @@ export default function AttendancePage({
                 requests={regularizations}
                 currentEmployeeId={currentEmployeeId}
                 managerOf={managerOf}
-                isAdmin={isAdmin}
-                onDelete={onDeleteRegularization}
               />
             </div>
           ) : (
@@ -562,7 +560,6 @@ export default function AttendancePage({
                 requests={regularizations}
                 currentEmployeeId={currentEmployeeId}
                 managerOf={managerOf}
-                isAdmin={isAdmin}
                 onDecide={isApprover ? onUpdateRegularizationStatus : undefined}
                 onDelete={onDeleteRegularization}
               />
