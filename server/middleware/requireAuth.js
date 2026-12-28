@@ -41,6 +41,10 @@ function requireRole(isAllowed, message) {
   return (req, res, next) => (isAllowed(req.user?.role) ? next() : res.status(403).json({ error: message }));
 }
 
+export const requireStaff = requireRole(
+  (role) => role !== 'super_admin',
+  'A Super Admin does not punch in or out.'
+);
 export const requireSuperAdmin = requireRole(
   (role) => role === 'super_admin',
   'Only a Super Admin can do this.'

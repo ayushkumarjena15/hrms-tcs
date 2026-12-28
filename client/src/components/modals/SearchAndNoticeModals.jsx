@@ -24,7 +24,7 @@ export function GlobalSearchModal({
   const items = [
     page('Dashboard', 'home'),
     page('Organization Chart', 'org-chart'),
-    page('Attendance, Punch In / Punch Out & Corrections', 'attendance'),
+    page(personaKey === 'super_admin' ? 'Attendance & Corrections' : 'Attendance, Punch In / Punch Out & Corrections', 'attendance'),
     page('Attendance Calendar & Logs', 'attendance', 'view-all'),
     page('Digital ID Card', 'digital-id'),
     page('My Profile (Details, Bank, Family)', 'profile'),

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getStore } from '../db/pool.js';
-import { requireAdmin, requireApprover } from '../middleware/requireAuth.js';
+import { requireAdmin, requireApprover, requireStaff } from '../middleware/requireAuth.js';
 import { isPicture } from '../utils/pictures.js';
 import { asyncHandler, readDecision, readPlace, resolveCompanyScope } from './routeHelpers.js';
 
@@ -114,6 +114,7 @@ router.post(
 
 router.post(
   '/attendance/punch',
+  requireStaff,
   asyncHandler(async (req, res) => {
     const { employeeId } = req.user;
     const place = readPlace(req.body);
@@ -152,6 +153,7 @@ router.post(
 
 router.post(
   '/attendance/regularizations',
+  requireStaff,
   asyncHandler(async (req, res) => {
     const { activeCompanyId } = await resolveCompanyScope(req);
     const { mode, modeLabel, dates, summary, session, reason, inTime, outTime } = req.body;

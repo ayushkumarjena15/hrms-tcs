@@ -467,7 +467,7 @@ export default function AdminDashboardView({
         </section>
       )}
 
-      <section className={`dash-row-3 ${isHrAdmin || isManager ? 'cwd-queues' : ''}`}>
+      <section className={isHrAdmin || isManager ? 'dash-row-3 cwd-queues' : 'two-col-grid'}>
         {personaKey === 'super_admin' && (
           <div className="hrms-card">
             <div className="card-head">
@@ -507,14 +507,6 @@ export default function AdminDashboardView({
                 ))}
               </div>
             </div>
-
-            <NoticeBoardCard
-              announcements={announcements}
-              policies={[]}
-              personaKey={personaKey}
-              onOpenAnnouncements={() => onOpenModal('announcements')}
-              onOpenPostAnnouncement={() => onOpenModal('postAnnouncement')}
-            />
           </>
         ) : isHrAdmin ? (
           <>

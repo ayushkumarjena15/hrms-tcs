@@ -82,6 +82,8 @@ export default function AttendancePage({
 }) {
   const company = activeCompany || COMPANY;
   const isAdmin = isAdminRole(personaKey);
+  // A Super Admin only looks after the company: no punches, work hours or corrections of their own.
+  const isSuperAdmin = personaKey === 'super_admin';
   const isApprover = isApproverRole(personaKey) && Boolean(onUpdateRegularizationStatus);
   const canTakeProxyAttendance = (personaKey === 'manager' || personaKey === 'hr_admin') && Boolean(onProxyPunch);
 
@@ -109,13 +111,15 @@ export default function AttendancePage({
     leaveRequests,
     currentEmployeeId,
     personaName,
-    punchLogs,
-    attendanceDays,
-    punchState,
+    punchLogs: isSuperAdmin ? [] : punchLogs,
+    attendanceDays: isSuperAdmin ? [] : attendanceDays,
+    punchState: isSuperAdmin ? null : punchState,
     regularizations,
     nowMinutes: now.getHours() * 60 + now.getMinutes(),
   };
-  const includeAllTeam = isApprover && calendarScope === 'team';
+  const noteOf = (day) =>
+    isSuperAdmin && ['noRecord', 'upcoming'].includes(day.status) ? 'Working Day' : day.note;
+  const includeAllTeam = isSuperAdmin || (isApprover && calendarScope === 'team');
   const fullCalendar = buildAttendanceMonth({ ...calendarOptions, monthKey: calMonthKey, includeAllTeam });
 
   // The person's own attendance, also when the calendar above shows the team's leave.
@@ -148,7 +152,7 @@ export default function AttendancePage({
   const [picked, setPicked] = useState({ mode: 'single', single: todayYmd, multiple: [], from: todayYmd, to: todayYmd });
   const windowStart = earliestCorrectionYmd(todayYmd, attendanceConfig.maxWindowHours);
   const earliest = joinedOn > windowStart ? joinedOn : windowStart;
-  const canCorrect = (day) => attendanceConfig.regularizationEnabled && !day.isFuture && day.ymd >= earliest;
+  const canCorrect = (day) => !isSuperAdmin && attendanceConfig.regularizationEnabled && !day.isFuture && day.ymd >= earliest;
   const dayOf = (ymd) => buildAttendanceMonth({ ...calendarOptions, monthKey: ymd.slice(0, 7) }).days.find((d) => d.ymd === ymd);
   const managerOf = (employeeId) => {
     const managerId = employees.find((e) => e.id === employeeId)?.reportingManagerId;
@@ -213,7 +217,7 @@ export default function AttendancePage({
       {tab === 'overview' ? (
         <>
           {/* Restored Dark Navy Check-In Hero Card */}
-          <div className="hrms-card checkin-hero-card">
+          {!isSuperAdmin && <div className="hrms-card checkin-hero-card">
             <div className="checkin-hero-left">
               <div className="hero-date-row">
                 <strong>Active Attendance Shift</strong>
@@ -261,7 +265,7 @@ export default function AttendancePage({
             <div className="checkin-hero-art">
               <RocketWorkspaceArt />
             </div>
-          </div>
+          </div>}
 
           {/* Admin Configurable Regularization Policy Engine */}
           {isAdmin && (
@@ -342,7 +346,7 @@ export default function AttendancePage({
           )}
 
           {/* Crisp Weekly Work Hours Bar Chart + Punch Trail */}
-          <div className="two-col-grid">
+          {!isSuperAdmin && <div className="two-col-grid">
             <WeeklyHoursCard days={myWeek} />
 
             <div className="hrms-card">
@@ -372,7 +376,7 @@ export default function AttendancePage({
                 )}
               </div>
             </div>
-          </div>
+          </div>}
 
           {canTakeProxyAttendance && (
             <ProxyAttendancePanel
@@ -425,6 +429,18 @@ export default function AttendancePage({
           )}
 
           {/* Restored Two-Col Regularization Split Grid (Logs + Single/Multiple/Interval Form) */}
+          {isSuperAdmin ? (
+            <div className="hrms-card">
+              {regularizations.length === 0 && <div className="admin-empty-box">No attendance correction requests yet.</div>}
+              <CorrectionRequests
+                requests={regularizations}
+                currentEmployeeId={currentEmployeeId}
+                managerOf={managerOf}
+                isAdmin={isAdmin}
+                onDelete={onDeleteRegularization}
+              />
+            </div>
+          ) : (
           <div className="two-col-grid reg-split-grid">
             <div className="hrms-card">
               <div className="card-head reg-card-head">
@@ -552,6 +568,7 @@ export default function AttendancePage({
               />
             </div>
           </div>
+          )}
         </>
       ) : (
         /* VIEW ALL & FULL CALENDAR TAB */
@@ -614,9 +631,13 @@ export default function AttendancePage({
             </div>
 
             <div className="cal-legend-inline" style={{ marginBottom: 12 }}>
-              <span className="legend-dot-pill fixed">Present ({fullCalendar.stats.present})</span>
-              <span className="legend-dot-pill optional">Late ({fullCalendar.stats.late})</span>
-              <span className="legend-dot-pill red">Absent ({fullCalendar.stats.absent})</span>
+              {!isSuperAdmin && (
+                <>
+                  <span className="legend-dot-pill fixed">Present ({fullCalendar.stats.present})</span>
+                  <span className="legend-dot-pill optional">Late ({fullCalendar.stats.late})</span>
+                  <span className="legend-dot-pill red">Absent ({fullCalendar.stats.absent})</span>
+                </>
+              )}
               <span className="legend-dot-pill purple">Holiday ({fullCalendar.stats.holiday})</span>
               <span className="legend-dot-pill slate">W. Off ({fullCalendar.stats.weeklyOff})</span>
               {LEAVE_TYPE_ORDER.map((id) => {
@@ -658,7 +679,7 @@ export default function AttendancePage({
                           cell.isToday ? 'is-today' : ''
                         } ${selectedCalDay?.day === cell.day ? 'selected' : ''}`}
                         onClick={() => setSelectedCalDayNum(cell.day)}
-                        title={`${cell.day} ${fullCalendar.meta.label}: ${cell.note}`}
+                        title={`${cell.day} ${fullCalendar.meta.label}: ${noteOf(cell)}`}
                       >
                         <span>{cell.day}</span>
                         {subTag && <small className="cal-tile-sub">{subTag}</small>}
@@ -675,7 +696,7 @@ export default function AttendancePage({
                     </span>
                     {selectedCalDay.isToday && <span className="pill-green">Today</span>}
                   </div>
-                  <h4 style={{ margin: '8px 0' }}>{selectedCalDay.note}</h4>
+                  <h4 style={{ margin: '8px 0' }}>{noteOf(selectedCalDay)}</h4>
 
                   {selectedCalDay.holiday && (
                     <div className="cal-inspector-hol-card">
@@ -720,7 +741,7 @@ export default function AttendancePage({
                     </div>
                   )}
 
-                  <div className="kv-grid">
+                  {!isSuperAdmin && <div className="kv-grid">
                     <div>
                       <span>Status</span>
                       <strong style={{ textTransform: 'capitalize' }}>
@@ -730,7 +751,7 @@ export default function AttendancePage({
                     <div><span>Check-In</span><strong>{selectedCalDay.inTime}</strong></div>
                     <div><span>Check-Out</span><strong>{selectedCalDay.outTime}</strong></div>
                     <div><span>Duration</span><strong>{selectedCalDay.hours}</strong></div>
-                  </div>
+                  </div>}
 
                   {selectedCalDay.regularization && (
                     <div className="cal-inspector-reg-note">
@@ -758,7 +779,7 @@ export default function AttendancePage({
             </div>
           </div>
 
-          <AttendanceMonthLog calendar={myMonth} statusLabel={formatCalStatusLabel} />
+          {!isSuperAdmin && <AttendanceMonthLog calendar={myMonth} statusLabel={formatCalStatusLabel} />}
         </div>
       )}
     </div>
