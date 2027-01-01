@@ -124,9 +124,9 @@ const STEPS = [
     menu: 'settings',
     title: 'Settings',
     points: {
-      employee: ['Change your password and choose your notifications.'],
-      manager: ['Change your password and choose your notifications.'],
-      hr_admin: ['Change the company name, shift, cities and office address.', 'Change your password and choose your notifications.'],
+      employee: ['Press the gear at the top to change your password or choose your notifications.'],
+      manager: ['Press the gear at the top to change your password or choose your notifications.'],
+      hr_admin: ['Press the gear at the top to change the company name, shift, cities and office address.', 'Change your password and choose your notifications.'],
     },
   },
   {

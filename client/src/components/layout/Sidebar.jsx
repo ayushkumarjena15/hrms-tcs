@@ -12,7 +12,6 @@ import {
   Headphones,
   LifeBuoy,
   Users,
-  Settings,
   Crown,
   Database,
 } from 'lucide-react';
@@ -65,7 +64,6 @@ export default function Sidebar({
     { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy, badgeKey: 'supportTickets' },
     ...(isAdmin ? [{ id: 'employees', label: 'Employee Directory', icon: Users }] : []),
     ...(personaKey === 'super_admin' ? [{ id: 'database', label: 'Database', icon: Database }] : []),
-    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   const handleClick = (id, sub = '') => {

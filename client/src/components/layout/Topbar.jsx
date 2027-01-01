@@ -154,6 +154,7 @@ export default function Topbar({
         <button
           type="button"
           className="icon-btn"
+          data-tour="settings"
           onClick={() => onNavigate('settings')}
           aria-label="Settings"
           title="Settings"
