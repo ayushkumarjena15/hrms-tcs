@@ -287,14 +287,6 @@ export default function RoleGovernancePage({
       {/* 2. HR ADMIN PAGE */}
       {selectedRoleTab === 'hr_admin' && (
         <div className="role-stack">
-          <div className="hrms-card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <strong>Single-Company HR Administration — {company.name}</strong>
-              <div className="muted-xs">Manage company settings, staff directory, user access, payroll, leave rules, holidays, notice board &amp; regulations within {company.shortName || company.name}.</div>
-            </div>
-            <span className="pill-green-soft">{company.code || 'ACTIVE'}</span>
-          </div>
-
           {onUpdateCompany && (
             <div className="hrms-card">
               <div className="card-head">
