@@ -3880,19 +3880,6 @@ textarea {
   gap: 4px;
 }
 
-.admin-shield-badge {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #ede9fe;
-  color: #5b21b6;
-  font-size: 11px;
-  font-weight: 700;
-}
-
 .admin-row-2 {
   display: grid;
   grid-template-columns: 1.35fr 1fr 1fr;
@@ -9359,39 +9346,8 @@ textarea {
 }
 
 /* HR Admin company workforce dashboard */
-.cwd-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-.cwd-filters label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #475569;
-}
-
-.cwd-filters select {
-  height: 36px;
-  min-width: 180px;
-  padding: 0 10px;
-  border: 1px solid #d9e2ef;
-  border-radius: 8px;
-  background: #ffffff;
-  color: var(--text-main);
-  font-size: 13px;
-}
-
-.cwd-filters .card-link {
-  height: 36px;
-}
-
 .cwd-kpis {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .cwd-kpis .kpi-card {
@@ -9462,13 +9418,6 @@ textarea {
   visibility: visible;
 }
 
-.cwd-subhead {
-  margin: 14px 0 4px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #152238;
-}
-
 .cwd-split {
   display: flex;
   gap: 2px;
@@ -9520,27 +9469,6 @@ textarea {
 
 .cwd-table-tools {
   margin-bottom: 12px;
-}
-
-/* The team breakdown fills its card */
-.team-work-row .att-bar-widget {
-  flex: 1;
-  margin: 0;
-}
-
-.team-work-row .att-capsule-grid {
-  flex: 1;
-}
-
-.team-work-row .att-cap-track {
-  flex: 1;
-  min-height: 62px;
-  width: 34px;
-}
-
-.admin-queue-scroll {
-  max-height: 330px;
-  overflow-y: auto;
 }
 
 @media (max-width: 1200px) {

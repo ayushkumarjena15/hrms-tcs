@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import PasswordChecklist, { isPasswordReady } from '../auth/PasswordChecklist';
 import PasswordInput from '../auth/PasswordInput';
+import CompanyProfileForm from '../admin/CompanyProfileForm';
 
 export function SettingsView({
+  activeCompany,
+  onUpdateCompany,
   notificationPrefs,
   onSaveNotificationPrefs,
   authUser,
@@ -33,9 +36,12 @@ export function SettingsView({
       <div className="module-header">
         <div>
           <h2>Settings</h2>
-          <p>Your notifications and your password.</p>
+          <p>{onUpdateCompany ? 'Your company, your notifications and your password.' : 'Your notifications and your password.'}</p>
         </div>
       </div>
+      {onUpdateCompany && activeCompany && (
+        <CompanyProfileForm company={activeCompany} onUpdateCompany={onUpdateCompany} />
+      )}
       <div>
         <div className="hrms-card" data-unsaved="Notification Preferences">
           <div className="card-head"><h3>Notification Preferences</h3></div>

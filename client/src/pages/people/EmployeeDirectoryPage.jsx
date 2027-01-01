@@ -1,7 +1,17 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pencil, Search, Trash2, UserPlus } from 'lucide-react';
 import { NoManagerHint, ReportingManagerSelect } from '../../components/common/ReportingManagerSelect';
 import { ROLE_META } from '../../data/roles';
+import { EMPLOYMENT_LABELS, getEmployment } from '../../utils/myTeam';
+import EmployeeNumbers from './EmployeeNumbers';
+
+const TABS = [
+  { key: 'all', label: 'All', match: () => true },
+  { key: 'active', label: 'Active', match: (e) => e.employment !== 'exited' },
+  { key: 'leave', label: 'On leave', match: (e) => e.employment !== 'exited' && e.status === 'On Leave' },
+  { key: 'notice', label: 'On notice', match: (e) => e.employment === 'notice' },
+  { key: 'exited', label: 'Exited', match: (e) => e.employment === 'exited' },
+];
 
 function LoginActions({ login, disabled, onIssue, onSetActive }) {
   if (disabled) {
@@ -27,6 +37,9 @@ function LoginActions({ login, disabled, onIssue, onSetActive }) {
 export function EmployeeDirectoryView({
   employees = [],
   users = [],
+  onboardingRecords = [],
+  offboardingRequests = [],
+  onNavigate,
   personaKey = 'hr_admin',
   currentEmployeeId = '',
   activeCompany,
@@ -40,6 +53,9 @@ export function EmployeeDirectoryView({
 }) {
   const [query, setQuery] = useState('');
   const [dept, setDept] = useState('All');
+  const [city, setCity] = useState('All');
+  const [tab, setTab] = useState('all');
+  const listRef = useRef(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
 
   const isSuperAdmin = personaKey === 'super_admin';
@@ -47,15 +63,27 @@ export function EmployeeDirectoryView({
   const loginByEmployee = new Map(users.map((u) => [u.employeeId, u]));
   const nameOf = new Map(employees.map((e) => [e.id, e.name]));
 
-  const filtered = employees.filter((e) => {
+  const cities = [...new Set(employees.map((e) => e.city).filter(Boolean))].sort();
+  const inScope = (row) => (dept === 'All' || row.department === dept) && (city === 'All' || row.city === city);
+  const staff = employees.filter(inScope).map((emp) => {
+    // Requests arrive newest first, so this is the latest resignation.
+    const exitRequest = offboardingRequests.find((r) => r.employeeId === emp.id);
+    return { ...emp, employment: getEmployment(exitRequest), lastWorkingDay: exitRequest?.lastWorkingDay };
+  });
+  const showInList = (nextTab) => {
+    setTab(nextTab);
+    setQuery('');
+    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const filtered = staff.filter(TABS.find((t) => t.key === tab).match).filter((e) => {
     const q = query.toLowerCase();
-    const matchQ =
+    return (
       e.name.toLowerCase().includes(q) ||
       e.id.toLowerCase().includes(q) ||
       e.designation.toLowerCase().includes(q) ||
-      String(e.email || '').toLowerCase().includes(q);
-    const matchDept = dept === 'All' || e.department === dept;
-    return matchQ && matchDept;
+      String(e.email || '').toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -90,9 +118,33 @@ export function EmployeeDirectoryView({
             </button>
           ))}
         </div>
+        {cities.length > 1 && (
+          <select className="city-select" aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}>
+            <option value="All">All cities</option>
+            {cities.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        )}
       </div>
 
-      <div className="hrms-card">
+      {!isSuperAdmin && (
+        <EmployeeNumbers
+          staff={staff}
+          joiningCount={onboardingRecords.filter((r) => r.status !== 'Completed' && inScope(r)).length}
+          onShow={showInList}
+          onNavigate={onNavigate}
+        />
+      )}
+
+      <div className="hrms-card" ref={listRef}>
+        {!isSuperAdmin && (
+          <div className="tab-pills cwd-table-tools">
+            {TABS.map((t) => (
+              <button key={t.key} type="button" className={tab === t.key ? 'active' : ''} aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
+                {t.label} ({staff.filter(t.match).length})
+              </button>
+            ))}
+          </div>
+        )}
         {isSuperAdmin && employees.length > 0 && <NoManagerHint employees={employees} users={users} />}
         <div className="table-scroll-wrap">
           <table className="hrms-table">
@@ -169,6 +221,12 @@ export function EmployeeDirectoryView({
                         >
                           {emp.status}
                         </span>
+                        {emp.employment !== 'active' && (
+                          <div>
+                            <span className={EMPLOYMENT_LABELS[emp.employment].className}>{EMPLOYMENT_LABELS[emp.employment].label}</span>
+                            <div className="muted-xs">Last day {emp.lastWorkingDay}</div>
+                          </div>
+                        )}
                       </td>
                       <td>
                         {login ? (

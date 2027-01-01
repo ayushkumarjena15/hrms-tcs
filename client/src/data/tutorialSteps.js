@@ -16,12 +16,12 @@ const STEPS = [
         'This is your first page every day.',
         'Press Punch In when you start work and Punch Out when you finish. Allow location when the browser asks.',
         'You also see your leave balance, notices, documents and company rules here.',
-        'Scroll down to accept or reject the waiting requests of your team.',
+        'A number in the left menu means that requests wait for you on that page.',
       ],
       hr_admin: [
         'This is your first page every day.',
         'Press Punch In when you start work and Punch Out when you finish. Allow location when the browser asks.',
-        'Scroll down to accept or reject waiting requests and to see the numbers of the whole company.',
+        'A number in the left menu means that requests wait for you on that page.',
       ],
     },
   },
@@ -29,15 +29,7 @@ const STEPS = [
     menu: 'my-team',
     title: 'My Team',
     points: {
-      manager: ['See everybody who works under you: who is working now, on leave or not in yet.', 'You also see their punch times and how many requests wait for you.'],
-    },
-  },
-  {
-    menu: 'role-workspace',
-    title: 'Role Governance',
-    points: {
-      manager: ['Everything your team is waiting for is on one page: leave, claims and attendance corrections.', 'Press Accept or Reject on each one.'],
-      hr_admin: ['The HR Admin Control Center is at the top: leave rules, proxy attendance, payroll, policies, notices and new employees.', 'Below it: users and roles, company settings, notices, onboarding and exits.'],
+      manager: ['See everybody who works under you: who is working now, on leave or not in yet.', 'You also see their punch times and which requests wait for you. Press one to open its page.'],
     },
   },
   {
@@ -125,13 +117,17 @@ const STEPS = [
     menu: 'employees',
     title: 'Employee Directory',
     points: {
-      hr_admin: ['Press Add Employee, choose the role: Employee or Manager, and who they work under.', 'Copy the temporary password when it appears. It is shown only once.', 'You can also reset a password, block a login or edit details here.'],
+      hr_admin: ['The top shows the numbers of the whole company. Press a number to see those people.', 'Press Add Employee, choose the role: Employee or Manager, and who they work under.', 'Copy the temporary password when it appears. It is shown only once.', 'You can also reset a password, block a login or edit details here.'],
     },
   },
   {
     menu: 'settings',
     title: 'Settings',
-    points: ['Change your password and choose your notifications.'],
+    points: {
+      employee: ['Change your password and choose your notifications.'],
+      manager: ['Change your password and choose your notifications.'],
+      hr_admin: ['Change the company name, shift, cities and office address.', 'Change your password and choose your notifications.'],
+    },
   },
   {
     menu: 'profile',

@@ -19,7 +19,7 @@ export function getEmployment(exitRequest) {
 
 /**
  * The people who work under a manager, with how each stands right now.
- * teamPunches: today's punches. waitingLists: the lists of requests a manager decides on.
+ * teamPunches: today's punches. waitingLists: { menu, label, list } for each kind of request a manager decides on.
  */
 export function teamOf(managerId, { employees, teamPunches, offboardingRequests, waitingLists }) {
   return employees
@@ -43,7 +43,12 @@ export function teamOf(managerId, { employees, teamPunches, offboardingRequests,
         inTime: e.checkIn || punchIn?.time || '',
         outTime: punchOut?.time || '',
         place: (punchOut || punchIn)?.location || '',
-        waiting: waitingLists.flat().filter((r) => r.employeeId === e.id && r.status === 'Pending').length,
+        waiting: waitingLists
+          .map(({ list, ...page }) => ({
+            ...page,
+            count: list.filter((r) => r.employeeId === e.id && r.status === 'Pending').length,
+          }))
+          .filter((w) => w.count > 0),
       };
     });
 }

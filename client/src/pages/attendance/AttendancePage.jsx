@@ -17,6 +17,7 @@ import CorrectionForm from '../../components/attendance/CorrectionForm';
 import CorrectionRequests from '../../components/attendance/CorrectionRequests';
 import PunchPlace from '../../components/attendance/PunchPlace';
 import WeeklyHoursCard from '../../components/attendance/WeeklyHoursCard';
+import AttendanceToday from '../../components/attendance/AttendanceToday';
 import { isAdminRole, isApproverRole } from '../../data/roles';
 import DecisionNote from '../../components/common/DecisionNote';
 import { COMPANY } from '../../data/company';
@@ -63,6 +64,7 @@ export default function AttendancePage({
   punchLogs = [],
   attendanceDays = [],
   teamPunches = [],
+  offboardingRequests = [],
   isPunching = false,
   onTogglePunch,
   onProxyPunch,
@@ -266,6 +268,14 @@ export default function AttendancePage({
               <RocketWorkspaceArt />
             </div>
           </div>}
+
+          {canTakeProxyAttendance && (
+            <AttendanceToday
+              title={isAdmin ? 'Attendance of all employees' : 'Attendance of my team'}
+              employees={isAdmin ? employees : employees.filter((e) => e.reportingManagerId === currentEmployeeId)}
+              offboardingRequests={offboardingRequests}
+            />
+          )}
 
           {/* Admin Configurable Regularization Policy Engine */}
           {isAdmin && (

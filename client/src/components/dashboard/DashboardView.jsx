@@ -79,7 +79,7 @@ function AttendanceOverviewCompact({ stats, dayLabel, worked }) {
   );
 }
 
-/** Dashboard of employees, managers and HR Admin. children: the extra part for a manager and HR Admin. */
+/** Dashboard of employees, managers and HR Admin. Requests to approve are on their own pages: leave in Leave Tracker, and so on. */
 export default function DashboardView({
   persona,
   personaKey = 'employee',
@@ -108,7 +108,6 @@ export default function DashboardView({
   onOpenAckList,
   onQuickUploadPdf,
   onOpenModal,
-  children,
 }) {
   const company = activeCompany || COMPANY;
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -498,8 +497,6 @@ export default function DashboardView({
         </div>
       </section>
       </div>
-
-      {children}
 
       {/* Row 3: Company Policies (visible on scroll) */}
       <section className="dash-row-policies">

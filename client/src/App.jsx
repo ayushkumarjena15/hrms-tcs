@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Info } from 'lucide-react';
 import AdminDashboardView from './components/dashboard/AdminDashboardView';
 import DashboardView from './components/dashboard/DashboardView';
-import TeamWorkSection from './components/dashboard/TeamWorkSection';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
 import Tutorial from './components/tutorial/Tutorial';
@@ -179,9 +178,20 @@ export default function App() {
 
   const allowedRoles = getAllowedRoles(portal.authUser.role);
 
+  // Nobody decides their own request.
+  const countWaiting = (list) =>
+    list.filter((r) => r.status === 'Pending' && r.employeeId !== portal.currentEmployeeId).length;
+
   const sidebarBadges = {
-    pendingLeaves: portal.leaveRequests.filter((l) => l.status === 'Pending').length,
-    pendingExpenses: portal.reimbursements.filter((r) => r.status === 'Pending').length,
+    pendingLeaves: countWaiting(portal.leaveRequests),
+    pendingExpenses: countWaiting(portal.reimbursements),
+    pendingCorrections: countWaiting(portal.regularizations),
+    pendingExits: portal.offboardingRequests.filter(
+      (r) =>
+        r.employeeId !== portal.currentEmployeeId &&
+        !r.status.startsWith('Rejected') &&
+        r.approvals?.find((step) => step.status === 'Pending')?.roleKey === portal.persona
+    ).length,
     openTickets: portal.hrRequests.filter((r) => r.status !== 'Resolved').length,
     supportTickets:
       portal.authUser.role === 'super_admin' ? support.tickets.filter((t) => t.status !== 'Resolved').length : 0,
@@ -193,7 +203,11 @@ export default function App() {
           employees: portal.employees,
           teamPunches: portal.teamPunches,
           offboardingRequests: portal.offboardingRequests,
-          waitingLists: [portal.leaveRequests, portal.regularizations, portal.reimbursements],
+          waitingLists: [
+            { menu: 'leaves', label: 'leave', list: portal.leaveRequests },
+            { menu: 'attendance', label: 'attendance', list: portal.regularizations },
+            { menu: 'reimbursements', label: 'claim', list: portal.reimbursements },
+          ],
         })
       : [];
 
@@ -226,27 +240,7 @@ export default function App() {
       onOpenAckList={(pol) => portal.openModal('policyAck', pol)}
       onQuickUploadPdf={portal.uploadPolicyPdf}
       onOpenModal={portal.openModal}
-    >
-      {portal.persona !== 'employee' && (
-        <TeamWorkSection
-          personaKey={portal.persona}
-          currentEmployeeId={portal.currentEmployeeId}
-          employees={portal.employees}
-          onProxyPunch={portal.proxyPunch}
-          leaveRequests={portal.leaveRequests}
-          hrRequests={portal.hrRequests}
-          reimbursements={portal.reimbursements}
-          regularizations={portal.regularizations}
-          onboardingRecords={portal.onboardingRecords}
-          offboardingRequests={portal.offboardingRequests}
-          onUpdateLeaveStatus={portal.updateLeaveStatus}
-          onResolveHrRequest={portal.resolveHrRequest}
-          onUpdateReimbursementStatus={portal.updateReimbursementStatus}
-          onUpdateRegularizationStatus={portal.updateRegularizationStatus}
-          onNavigate={portal.selectMenu}
-        />
-      )}
-    </DashboardView>
+    />
   );
 
   const renderSuperAdminDashboard = () => (
@@ -270,6 +264,8 @@ export default function App() {
         return portal.persona === 'super_admin' ? renderSuperAdminDashboard() : renderDashboard();
 
       case 'role-workspace':
+        // HR Admin and managers have each tool on the page it belongs to.
+        if (portal.persona !== 'super_admin') return renderDashboard();
         return (
           <RoleGovernancePage
             personaKey={portal.persona}
@@ -287,7 +283,6 @@ export default function App() {
             onOpenAddEmployee={() => portal.openModal('addEmployee', null)}
             onOpenPostAnnouncement={() => portal.openModal('postAnnouncement')}
             onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
-            onProxyPunch={portal.proxyPunch}
             employees={portal.employees}
             leaveRequests={portal.leaveRequests}
             reimbursements={portal.reimbursements}
@@ -342,6 +337,7 @@ export default function App() {
             punchLogs={portal.punchLogs}
             attendanceDays={portal.attendanceDays}
             teamPunches={portal.teamPunches}
+            offboardingRequests={portal.offboardingRequests}
             isPunching={portal.isPunching}
             onTogglePunch={portal.togglePunch}
             onProxyPunch={portal.proxyPunch}
@@ -502,6 +498,9 @@ export default function App() {
         return (
           <EmployeeDirectoryView
             employees={portal.employees}
+            onboardingRecords={portal.onboardingRecords}
+            offboardingRequests={portal.offboardingRequests}
+            onNavigate={portal.selectMenu}
             users={portal.users}
             personaKey={portal.persona}
             currentEmployeeId={portal.currentEmployeeId}
@@ -567,6 +566,8 @@ export default function App() {
       case 'settings':
         return (
           <SettingsView
+            activeCompany={portal.activeCompany}
+            onUpdateCompany={portal.persona === 'hr_admin' ? portal.updateCompany : undefined}
             notificationPrefs={currentProfile.notificationPrefs}
             onSaveNotificationPrefs={(notificationPrefs) => portal.saveProfile({ ...currentProfile, notificationPrefs })}
             authUser={portal.authUser}

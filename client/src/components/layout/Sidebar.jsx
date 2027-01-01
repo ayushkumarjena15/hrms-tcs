@@ -46,10 +46,10 @@ export default function Sidebar({
   const navItems = [
     { id: 'home', label: isAdmin ? `${roleLabel} Overview` : 'Dashboard', icon: LayoutDashboard },
     ...(isManager ? [{ id: 'my-team', label: 'My Team', icon: Users }] : []),
-    ...(isAdmin || isManager
+    ...(isSuperAdmin
       ? [{ id: 'role-workspace', label: 'Role Governance', icon: Crown }]
       : []),
-    { id: 'attendance', label: 'Attendance', icon: Clock },
+    { id: 'attendance', label: 'Attendance', icon: Clock, badgeKey: isSuperAdmin ? undefined : 'pendingCorrections' },
     ...(!isSuperAdmin
       ? [
           { id: 'leaves', label: 'Leave Tracker', icon: CalendarRange, badgeKey: 'pendingLeaves', subs: personaKey === 'hr_admin' ? LEAVE_SUBS : [] },
@@ -57,7 +57,7 @@ export default function Sidebar({
           { id: 'reimbursements', label: 'Reimbursements', icon: Receipt, badgeKey: 'pendingExpenses' },
           { id: 'requests', label: 'HR Requests', icon: ClipboardList, badgeKey: 'openTickets' },
           ...(personaKey !== 'employee' ? [{ id: 'onboarding', label: 'Onboarding', icon: UserCheck }] : []),
-          { id: 'offboarding', label: 'Offboarding', icon: LogOut },
+          { id: 'offboarding', label: 'Offboarding', icon: LogOut, badgeKey: 'pendingExits' },
           { id: 'policies', label: 'Company Policy', icon: ShieldCheck },
           { id: 'helpdesk', label: 'Help Desk', icon: Headphones },
         ]

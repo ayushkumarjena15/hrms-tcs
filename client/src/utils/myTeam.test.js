@@ -21,14 +21,17 @@ test('shows only the own team with status, times and waiting requests', () => {
       { employeeId: 'D', status: 'Approved for Relieving', lastWorkingDay: '2020-01-01' },
       { employeeId: 'E', status: 'Pending L1 Reporting Manager', lastWorkingDay: '2020-01-01' },
     ],
-    waitingLists: [[{ employeeId: 'A', status: 'Pending' }, { employeeId: 'A', status: 'Approved' }], [{ employeeId: 'A', status: 'Pending' }]],
+    waitingLists: [
+      { menu: 'leaves', label: 'leave', list: [{ employeeId: 'A', status: 'Pending' }, { employeeId: 'A', status: 'Approved' }] },
+      { menu: 'attendance', label: 'attendance', list: [{ employeeId: 'B', status: 'Approved' }] },
+    ],
   });
   assert.deepEqual(rows.map((r) => [r.id, r.now.label, r.inTime, r.outTime, r.employment, r.waiting]), [
-    ['A', 'Working now', '10:20 AM', '', 'active', 2],
-    ['B', 'Work finished', '09:00 AM', '06:00 PM', 'active', 0],
-    ['C', 'On Leave', '', '', 'active', 0],
-    ['D', '—', '', '', 'exited', 0],
-    ['E', 'Not In Yet', '', '', 'notice', 0],
+    ['A', 'Working now', '10:20 AM', '', 'active', [{ menu: 'leaves', label: 'leave', count: 1 }]],
+    ['B', 'Work finished', '09:00 AM', '06:00 PM', 'active', []],
+    ['C', 'On Leave', '', '', 'active', []],
+    ['D', '—', '', '', 'exited', []],
+    ['E', 'Not In Yet', '', '', 'notice', []],
   ]);
   assert.deepEqual(teamOf('', { employees: [person('Z', { reportingManagerId: '' })], teamPunches: [], offboardingRequests: [], waitingLists: [] }), []);
 });

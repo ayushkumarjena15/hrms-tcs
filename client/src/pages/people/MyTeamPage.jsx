@@ -98,10 +98,14 @@ export default function MyTeamPage({ team, onRefresh, onNavigate }) {
                     </td>
                     <td>{showDate(e.joiningDate)}</td>
                     <td>
-                      {e.waiting > 0 ? (
-                        <button type="button" className="btn-outline btn-xs" onClick={() => onNavigate('role-workspace')}>
-                          {e.waiting} request{e.waiting === 1 ? '' : 's'}
-                        </button>
+                      {e.waiting.length > 0 ? (
+                        <div className="action-btn-group">
+                          {e.waiting.map((w) => (
+                            <button key={w.menu} type="button" className="btn-outline btn-xs" onClick={() => onNavigate(w.menu)}>
+                              {w.count} {w.label}
+                            </button>
+                          ))}
+                        </div>
                       ) : (
                         <span className="muted-xs">Nothing</span>
                       )}
