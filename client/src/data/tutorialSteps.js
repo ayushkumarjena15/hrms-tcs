@@ -37,7 +37,7 @@ const STEPS = [
     title: 'Role Governance',
     points: {
       manager: ['Everything your team is waiting for is on one page: leave, claims and attendance corrections.', 'Press Accept or Reject on each one.'],
-      hr_admin: ['Shortcuts for your HR work: users and roles, company settings, notices, onboarding and exits.'],
+      hr_admin: ['The HR Admin Control Center is at the top: leave rules, proxy attendance, payroll, policies, notices and new employees.', 'Below it: users and roles, company settings, notices, onboarding and exits.'],
     },
   },
   {

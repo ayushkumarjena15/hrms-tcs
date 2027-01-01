@@ -14,6 +14,7 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
+import HrControlCenter from '../../components/dashboard/HrControlCenter';
 import DecisionNote from '../../components/common/DecisionNote';
 import { correctionTimes } from '../../utils/attendanceCalendar';
 import { ROLE_META } from '../../data/roles';
@@ -35,6 +36,7 @@ export default function RoleGovernancePage({
   onOpenAddEmployee,
   onOpenPostAnnouncement,
   onOpenAddPolicy,
+  onProxyPunch,
   employees = [],
   leaveRequests = [],
   reimbursements = [],
@@ -287,6 +289,17 @@ export default function RoleGovernancePage({
       {/* 2. HR ADMIN PAGE */}
       {selectedRoleTab === 'hr_admin' && (
         <div className="role-stack">
+          {personaKey === 'hr_admin' && (
+            <HrControlCenter
+              employees={employees}
+              currentEmployeeId={currentEmployeeId}
+              onProxyPunch={onProxyPunch}
+              onOpenAddPolicy={onOpenAddPolicy}
+              onOpenPostAnnouncement={onOpenPostAnnouncement}
+              onOpenAddEmployee={onOpenAddEmployee}
+              onNavigate={onNavigate}
+            />
+          )}
           {onUpdateCompany && (
             <div className="hrms-card">
               <div className="card-head">
@@ -370,7 +383,7 @@ export default function RoleGovernancePage({
               </div>
               <p className="muted-sm">Set company leave rules, accrual limits, location holidays, and attendance regularization settings.</p>
               <div className="role-action-links">
-                <button type="button" className="btn-primary btn-xs-pad" onClick={() => onNavigate('leaves')}>Manage Leave Rules &amp; Holidays</button>
+                <button type="button" className="btn-primary btn-xs-pad" onClick={() => onNavigate('leaves', 'rules')}>Manage Leave Rules &amp; Holidays</button>
                 <button type="button" className="btn-outline btn-xs-pad" onClick={() => onNavigate('attendance')}>Attendance Rules Engine</button>
               </div>
             </div>

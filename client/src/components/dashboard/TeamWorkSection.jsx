@@ -4,12 +4,9 @@ import {
   UserCheck,
   CalendarClock,
   ClipboardCheck,
-  UserPlus,
-  Megaphone,
   CheckCircle2,
   XCircle,
   Shield,
-  ShieldCheck,
   ArrowUpRight,
   Crown,
 } from 'lucide-react';
@@ -19,7 +16,7 @@ import { ProxyAttendanceModal } from '../attendance/ProxyAttendancePanel';
 import CompanyWorkforceDashboard from './CompanyWorkforceDashboard';
 import OrgAttendanceVisual from './OrgAttendanceVisual';
 
-/** Second part of the dashboard for a manager and HR Admin: their tools, waiting approvals and team numbers. */
+/** Second part of the dashboard for a manager and HR Admin: waiting approvals and team numbers. HR Admin's tools are on the Role Governance page. */
 export default function TeamWorkSection({
   personaKey,
   currentEmployeeId,
@@ -35,7 +32,6 @@ export default function TeamWorkSection({
   onResolveHrRequest,
   onUpdateReimbursementStatus,
   onUpdateRegularizationStatus,
-  onOpenModal,
   onNavigate,
 }) {
   const isHrAdmin = personaKey === 'hr_admin';
@@ -150,42 +146,28 @@ export default function TeamWorkSection({
 
   return (
     <>
-      <div className="admin-banner">
-        <div className="admin-banner-left">
-          <span className="admin-shield-badge">
-            <Shield size={15} /> {ROLE_META[personaKey].label} Control Center
-          </span>
-        </div>
-        <div className="dash-header-actions">
-          <button type="button" className="btn-primary" onClick={() => onNavigate('leaves', 'rules')}>
-            <CalendarClock size={15} /> Leave Rules &amp; Holidays
-          </button>
-          <button type="button" className="btn-outline" onClick={() => onNavigate('role-workspace')}>
-            <Crown size={15} /> {isHrAdmin ? 'Company Settings & Access' : 'Role Governance'}
-          </button>
-          {onProxyPunch && (
-            <button type="button" className="btn-outline" onClick={() => setShowProxyModal(true)}>
-              <UserCheck size={15} /> Proxy Attendance
+      {!isHrAdmin && (
+        <div className="admin-banner">
+          <div className="admin-banner-left">
+            <span className="admin-shield-badge">
+              <Shield size={15} /> {ROLE_META[personaKey].label} Control Center
+            </span>
+          </div>
+          <div className="dash-header-actions">
+            <button type="button" className="btn-primary" onClick={() => onNavigate('leaves', 'rules')}>
+              <CalendarClock size={15} /> Leave Rules &amp; Holidays
             </button>
-          )}
-          {isHrAdmin && (
-            <>
-              <button type="button" className="btn-outline" onClick={() => onNavigate('payroll')}>
-                Payroll
+            <button type="button" className="btn-outline" onClick={() => onNavigate('role-workspace')}>
+              <Crown size={15} /> Role Governance
+            </button>
+            {onProxyPunch && (
+              <button type="button" className="btn-outline" onClick={() => setShowProxyModal(true)}>
+                <UserCheck size={15} /> Proxy Attendance
               </button>
-              <button type="button" className="btn-outline" onClick={() => onOpenModal('policyEditor', null)}>
-                <ShieldCheck size={15} /> Add Rule / Policy
-              </button>
-              <button type="button" className="btn-outline" onClick={() => onOpenModal('postAnnouncement')}>
-                <Megaphone size={15} /> Upload Notice
-              </button>
-              <button type="button" className="btn-outline" onClick={() => onOpenModal('addEmployee')}>
-                <UserPlus size={15} /> Add Employee
-              </button>
-            </>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {!isHrAdmin && (
         <section className="kpi-grid" aria-label="Organization Metrics">
@@ -256,7 +238,7 @@ export default function TeamWorkSection({
         />
       )}
 
-      {onProxyPunch && (
+      {!isHrAdmin && onProxyPunch && (
         <ProxyAttendanceModal
           open={showProxyModal}
           personaKey={personaKey}

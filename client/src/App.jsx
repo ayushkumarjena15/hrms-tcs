@@ -243,7 +243,6 @@ export default function App() {
           onResolveHrRequest={portal.resolveHrRequest}
           onUpdateReimbursementStatus={portal.updateReimbursementStatus}
           onUpdateRegularizationStatus={portal.updateRegularizationStatus}
-          onOpenModal={portal.openModal}
           onNavigate={portal.selectMenu}
         />
       )}
@@ -288,6 +287,7 @@ export default function App() {
             onOpenAddEmployee={() => portal.openModal('addEmployee', null)}
             onOpenPostAnnouncement={() => portal.openModal('postAnnouncement')}
             onOpenAddPolicy={() => portal.openModal('policyEditor', null)}
+            onProxyPunch={portal.proxyPunch}
             employees={portal.employees}
             leaveRequests={portal.leaveRequests}
             reimbursements={portal.reimbursements}
