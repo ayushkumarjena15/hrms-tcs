@@ -1,7 +1,7 @@
 import React from 'react';
-import { Users, UserCheck, UserPlus, Megaphone, Shield, ShieldCheck, ArrowUpRight, Crown, Building2 } from 'lucide-react';
-import { ROLE_META } from '../../data/roles';
+import { Users, UserCheck, ShieldCheck, ArrowUpRight, Building2 } from 'lucide-react';
 import { COMPANY } from '../../data/company';
+import Greeting from './Greeting';
 import OrgAttendanceVisual from './OrgAttendanceVisual';
 
 /** Dashboard of the Super Admin. Everybody else has DashboardView. */
@@ -9,12 +9,9 @@ export default function AdminDashboardView({
   persona,
   activeCompany,
   companies = [],
-  canSwitchCompany = false,
   onSwitchCompany,
-  isSwitchingCompany = false,
   employees = [],
   announcements = [],
-  onOpenModal,
   onNavigate,
 }) {
   const company = activeCompany || COMPANY;
@@ -25,57 +22,9 @@ export default function AdminDashboardView({
     <div className="dashboard-container">
       <div className="admin-banner">
         <div className="admin-banner-left">
-          <span className="admin-shield-badge">
-            <Shield size={15} /> {ROLE_META.super_admin.label} Control Center
-          </span>
-          <h1 className="dash-greeting">Welcome, {firstName}</h1>
-          <p className="dash-subtitle">
-            Managing {company.name} · Multi-company governance ({companies.length} companies)
-          </p>
-        </div>
-        <div className="dash-header-actions">
-          <button type="button" className="btn-primary" onClick={() => onNavigate('employees')}>
-            <Users size={15} /> Employee Directory
-          </button>
-          <button type="button" className="btn-outline" onClick={() => onNavigate('role-workspace')}>
-            <Crown size={15} /> Role Governance
-          </button>
-          <button type="button" className="btn-outline" onClick={() => onOpenModal('postAnnouncement')}>
-            <Megaphone size={15} /> Upload Notice
-          </button>
-          <button type="button" className="btn-outline" onClick={() => onOpenModal('addEmployee')}>
-            <UserPlus size={15} /> Add Employee
-          </button>
+          <Greeting name={firstName} withNight />
         </div>
       </div>
-
-      {canSwitchCompany && companies.length > 0 && (
-        <div className="admin-company-bar" aria-label="Super Admin Company Switcher">
-          <div className="admin-company-bar-label">
-            <Building2 size={15} className="txt-blue" />
-            <span>Switch Company ({companies.length}):</span>
-          </div>
-          <div className="admin-company-pills">
-            {companies.map((cmp) => (
-              <button
-                key={cmp.id}
-                type="button"
-                disabled={isSwitchingCompany}
-                className={`company-chip-btn ${company.id === cmp.id ? 'active' : ''}`}
-                onClick={() => onSwitchCompany?.(cmp.id)}
-              >
-                <strong>{cmp.shortName || cmp.name}</strong>
-                {typeof cmp.employeeCount === 'number' && (
-                  <span className="company-chip-count">{cmp.employeeCount} staff</span>
-                )}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="card-link" onClick={() => onNavigate('role-workspace')}>
-            Manage Companies
-          </button>
-        </div>
-      )}
 
       <section className="kpi-grid" aria-label="Organization Metrics">
         <div className="kpi-card kpi-indigo" onClick={() => onNavigate('role-workspace')} role="button" tabIndex={0}>

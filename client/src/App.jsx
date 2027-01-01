@@ -255,12 +255,9 @@ export default function App() {
       persona={activePersonaObj}
       activeCompany={portal.activeCompany}
       companies={portal.companies}
-      canSwitchCompany={portal.canSwitchCompany}
       onSwitchCompany={portal.switchCompany}
-      isSwitchingCompany={portal.isSwitchingCompany}
       employees={portal.employees}
       announcements={portal.announcements}
-      onOpenModal={portal.openModal}
       onNavigate={portal.selectMenu}
     />
   );
